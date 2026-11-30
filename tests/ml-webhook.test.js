@@ -21,6 +21,8 @@ inject('lib/store.js', {
     if (op === 'SADD') { if (!SETS.has(k)) SETS.set(k, new Set()); SETS.get(k).add(String(c[2])); return 1; }
     if (op === 'SREM') { if (SETS.has(k)) SETS.get(k).delete(String(c[2])); return 1; }
     if (op === 'SMEMBERS') return SETS.has(k) ? Array.from(SETS.get(k)) : [];
+    if (op === 'SUNION') { const u = new Set(); c.slice(1).forEach((x) => { const st = SETS.get(String(x)); if (st) st.forEach((m) => u.add(m)); }); return Array.from(u); }
+    if (op === 'MGET') return c.slice(1).map((x) => (KV.has(String(x)) ? KV.get(String(x)) : null));
     if (op === 'SCARD') return SETS.has(k) ? SETS.get(k).size : 0;
     if (op === 'LPUSH') { if (!LISTS.has(k)) LISTS.set(k, []); LISTS.get(k).unshift(typeof c[2] === 'string' ? c[2] : String(c[2])); return LISTS.get(k).length; }
     if (op === 'LTRIM') { if (LISTS.has(k)) { const a = LISTS.get(k), s = parseInt(c[2], 10) || 0, e = parseInt(c[3], 10); LISTS.set(k, a.slice(s, e + 1)); } return 'OK'; }
