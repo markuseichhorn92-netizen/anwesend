@@ -26,6 +26,7 @@ function create() {
       case 'SADD': { if (!SETS.has(k)) SETS.set(k, new Set()); c.slice(2).forEach((x) => SETS.get(k).add(String(x))); return 1; }
       case 'SREM': { if (SETS.has(k)) c.slice(2).forEach((x) => SETS.get(k).delete(String(x))); return 1; }
       case 'SMEMBERS': return SETS.has(k) ? Array.from(SETS.get(k)) : [];
+      case 'SUNION': { const u = new Set(); c.slice(1).forEach((x) => { const st = SETS.get(String(x)); if (st) st.forEach((m) => u.add(m)); }); return Array.from(u); }
       case 'SCARD': return SETS.has(k) ? SETS.get(k).size : 0;
       case 'SISMEMBER': return SETS.has(k) && SETS.get(k).has(String(c[2])) ? 1 : 0;
       case 'LPUSH': { if (!LISTS.has(k)) LISTS.set(k, []); c.slice(2).forEach((x) => LISTS.get(k).unshift(String(x))); return LISTS.get(k).length; }
