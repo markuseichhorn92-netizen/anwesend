@@ -5,12 +5,12 @@
  * Grundlage der Teilnahmebestätigung (A-0232): zählt die Magicline-Check-ins des
  * Mitglieds im Zeitraum je Kalendertag (Europe/Berlin, max. 1 pro Tag). Nur GET,
  * nichts wird gespeichert oder geloggt; die Antwort enthält nur Datumsangaben.
- * A-0233: Hat Magicline im Zeitraum keine Check-ins (oder liefert nicht), werden die
- * Trainingstage aus dem MyWellness-Kundenkalender genommen – nur Ersatz, nie gemischt.
- *   -> { ok:true, source:'magicline', from, to, checkins:N, days:N, dates:['YYYY-MM-DD', …] }
- *   -> { ok:true, source:'mywellness', from, to, checkins:0, days:N, dates:[…], magicline:'leer'|'fehler' }
- *   -> { ok:false, source:'none', magicline:'leer'|'fehler', mywellness:'nicht_gefunden'|'leer'|'fehler'|'nicht_eingerichtet' }
- *      dann lässt das Team-Backend das Feld leer, es wird nie geraten.
+ * A-0234: Magicline-Check-ins UND MyWellness-Trainingstage werden immer zusammengezählt
+ * (beide Quellen parallel, jeder Kalendertag einmal). Fällt eine Quelle aus, zählt die andere
+ * und `hinweis` sagt es deutlich. Liefert keine Quelle Tage, bleibt das Feld leer (nie raten).
+ *   -> { ok:true, source:'union', from, to, days:N, count:N, dates:[…], checkins:N, mlCount:N, mwCount:N, mwOnlyCount:N,
+ *        sources:{ magicline:'ok'|'fehler', mywellness:'ok'|'fehler'|'not_configured' }, hinweis:'' }
+ *   -> { ok:false, source:'none', sources, magicline, mywellness, hinweis }
  */
 
 const TA = require('../../lib/teamAuth');
