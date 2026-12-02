@@ -1219,9 +1219,9 @@ function membershipBlock(p){
 // ── Teilnahmebestätigung Fitnesstraining (A-0232) ──
 // Anzahl Trainingsbesuche im Zeitraum: aus den Magicline-Check-ins vorbefüllt
 // (je Kalendertag max. 1, Server zählt in Europe/Berlin), frei überschreibbar –
-// die Eingabe hat Vorrang. A-0233: Hat Magicline keine Check-ins, kommen die Trainingstage
-// aus dem MyWellness-Kundenkalender (nur Ersatz, nie gemischt). Liefert keine Quelle etwas,
-// bleibt das Feld leer (nie raten).
+// die Eingabe hat Vorrang. A-0234: Der Server zählt Magicline-Check-ins und die Trainingstage aus
+// dem MyWellness-Kundenkalender immer zusammen (je Kalendertag einmal). Liefert keine Quelle
+// etwas, bleibt das Feld leer (nie raten).
 function atPresetSilent(which){
   var now=new Date(), y=now.getFullYear();
   if(which==='6m'){ var a=new Date(now); a.setMonth(a.getMonth()-6); S.atFrom=ciYmd(a); S.atTo=ciYmd(now); }
@@ -1259,22 +1259,30 @@ function atResolve(){
   }
   return { n:auto, manual:false, auto:auto, invalid:false };
 }
-// Liste der Trainingstage nur mit Magicline-Zahl (bei Handeingabe nur die Zahl).
+// Liste der Trainingstage nur mit der geladenen Zahl (bei Handeingabe nur die Zahl).
 function atListDates(){ var r=atResolve(); return (S.atList&&!r.manual&&r.n!=null&&S.atData&&S.atData.ok&&Array.isArray(S.atData.dates))?S.atData.dates:null; }
-// Quelle der automatisch geladenen Zahl: 'magicline' | 'mywellness' (ältere Antworten ohne Feld = Magicline).
-function atSource(){ var d=S.atData; return (d&&d.ok)?(d.source==='mywellness'?'mywellness':'magicline'):''; }
+// Quelle der automatisch geladenen Zahl: 'union' (Magicline + MyWellness) | 'magicline' (ältere Antworten ohne Feld).
+function atSource(){ var d=S.atData; return (d&&d.ok)?(d.source==='union'?'union':'magicline'):''; }
+// „34 Tage: 2 aus Magicline, 32 nur aus MyWellness“ – je nach Verteilung kürzer.
+function atSplitText(d){
+  var tage=d.days+' '+(d.days===1?'Tag':'Tage');
+  if(atSource()!=='union') return 'aus Magicline: '+d.checkins+' Check-in'+(d.checkins===1?'':'s')+' an '+d.days+' '+(d.days===1?'Tag':'Tagen');
+  var ml=d.mlCount||0, mwo=d.mwOnlyCount||0;
+  if(mwo===0) return tage+' aus Magicline ('+d.checkins+' Check-in'+(d.checkins===1?'':'s')+')';
+  if(ml===0) return tage+' nur aus MyWellness';
+  return tage+': '+ml+' aus Magicline, '+mwo+' nur aus MyWellness';
+}
 function atHintHtml(){
   var r=atResolve(), d=S.atData;
-  if(S.atLoading) return '<span style="color:#8a929a">Trainingstage werden geladen (Magicline, sonst MyWellness) …</span>';
+  if(S.atLoading) return '<span style="color:#8a929a">Trainingstage werden geladen (Magicline + MyWellness) …</span>';
   if(r.invalid) return '<span style="color:#b05a14">Bitte eine ganze Zahl eintragen.</span>';
-  var src='';
-  if(d&&d.ok&&atSource()==='mywellness') src='aus MyWellness (Trainingskalender): '+d.days+' '+(d.days===1?'Tag':'Tage')+' – in Magicline '+(d.magicline==='fehler'?'nicht abrufbar':'keine Check-ins');
-  else if(d&&d.ok) src='aus Magicline: '+d.checkins+' Check-in'+(d.checkins===1?'':'s')+' an '+d.days+' '+(d.days===1?'Tag':'Tagen');
-  if(r.manual&&r.n!=null) return '<span style="color:#b05a14">von Hand geändert</span>'+(src?'<span style="color:#8a929a"> · '+src+'</span>':'');
-  if(d&&d.ok) return '<span style="color:'+(atSource()==='mywellness'?'#0a4958':'#176b37')+'">'+src+'</span><span style="color:#8a929a"> · je Kalendertag zählt 1 '+(atSource()==='mywellness'?'Training':'Besuch')+'</span>';
+  var src=(d&&d.ok)?atSplitText(d):'';
+  var warn=(d&&d.ok&&d.hinweis)?'<br><span style="color:#b05a14">'+esc(d.hinweis)+'</span>':'';
+  if(r.manual&&r.n!=null) return '<span style="color:#b05a14">von Hand geändert</span>'+(src?'<span style="color:#8a929a"> · '+src+'</span>':'')+warn;
+  if(d&&d.ok) return '<span style="color:#176b37">'+src+'</span><span style="color:#8a929a"> · je Kalendertag 1 Besuch</span>'+warn;
   if(d&&!d.ok){
     var ml=(d.magicline==='leer')?'In Magicline keine Check-ins':'Magicline hat keine Check-ins geliefert';
-    var mw={ nicht_gefunden:'in MyWellness nicht gefunden', leer:'in MyWellness keine Trainingstage', fehler:'MyWellness gerade nicht erreichbar', nicht_eingerichtet:'MyWellness noch nicht verbunden' }[d.mywellness]||'';
+    var mw={ nicht_gefunden:'in MyWellness nicht gefunden', leer:'in MyWellness keine Trainingstage', fehler:'MyWellness nicht erreichbar', nicht_eingerichtet:'MyWellness noch nicht verbunden' }[d.mywellness]||'';
     return '<span style="color:#b05a14">'+ml+(mw?', '+mw:'')+' – bitte Anzahl eintragen.</span>';
   }
   return '';
@@ -1294,19 +1302,19 @@ function attendanceBlock(p){
     '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">'+
       '<input type="text" inputmode="numeric" data-atcount value="'+esc(val)+'" placeholder="'+(S.atLoading?'lädt …':'Anzahl')+'" style="width:120px;padding:9px 11px;border:1.5px solid '+(r.manual?'#e8b27f':'#d6dee0')+';border-radius:10px;font-size:20px;font-weight:900;color:#0a4958;background:#fff" />'+
       '<span data-atpw style="font-size:13px;font-weight:700;color:#4a565c">'+(pw?('Ø '+pw+' pro Woche'):'')+'</span>'+
-      (r.auto!=null?'<button type="button" data-atauto="1" style="display:'+(r.manual?'inline':'none')+';border:none;background:none;color:#0a4958;font-size:12px;font-weight:800;text-decoration:underline;cursor:pointer;padding:0">'+(atSource()==='mywellness'?'MyWellness':'Magicline')+'-Wert übernehmen</button>':'')+
+      (r.auto!=null?'<button type="button" data-atauto="1" style="display:'+(r.manual?'inline':'none')+';border:none;background:none;color:#0a4958;font-size:12px;font-weight:800;text-decoration:underline;cursor:pointer;padding:0">Wert übernehmen</button>':'')+
     '</div>'+
     '<div data-athint style="font-size:12px;font-weight:700;margin-top:7px">'+atHintHtml()+'</div>'+
   '</div>';
   var canList=!!(S.atData&&S.atData.ok&&S.atData.days>0);
   var list='<label style="display:flex;align-items:center;gap:9px;font-size:13px;font-weight:700;color:'+(canList?'#15171B':'#a9b1b6')+';cursor:'+(canList?'pointer':'default')+'">'+
     '<input type="checkbox" data-atlist'+(S.atList?' checked':'')+(canList?'':' disabled')+' style="width:17px;height:17px;accent-color:'+TEAL+'" />Liste der Trainingstage mitdrucken</label>'+
-    '<div style="font-size:11px;color:#8a929a;margin:4px 0 0 26px">Nur mit den geladenen Tagen'+(atSource()?' ('+(atSource()==='mywellness'?'MyWellness':'Magicline')+')':'')+' – bei Handeingabe steht nur die Zahl auf dem PDF.</div>';
+    '<div style="font-size:11px;color:#8a929a;margin:4px 0 0 26px">Nur mit den geladenen Tagen (Magicline + MyWellness, je Kalendertag einmal) – bei Handeingabe steht nur die Zahl auf dem PDF.</div>';
   var actions='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">'+
     '<button data-atdownload="1" style="display:inline-flex;align-items:center;gap:8px;border:none;border-radius:12px;background:'+TEAL+';color:#fff;font-size:13.5px;font-weight:800;padding:11px 16px;cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></svg>Herunterladen</button>'+
     '<button data-atmail="1"'+(S.atMailBusy?' disabled':'')+' style="display:inline-flex;align-items:center;gap:8px;border:1.5px solid #d6dee0;border-radius:12px;background:#fff;color:#0a4958;font-size:13.5px;font-weight:800;padding:11px 16px;cursor:pointer">'+(S.atMailBusy?'<span class="spin" style="width:14px;height:14px;border-width:2px"></span>Wird gesendet …':'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0a4958" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Per E-Mail an Mitglied')+'</button>'+
     '</div>'+(S.atMsg?'<div style="font-size:12.5px;font-weight:700;color:#0a4958;margin-top:10px">'+esc(S.atMsg)+'</div>':'');
-  return '<div data-atblock="1">'+accWrap('teiln','Teilnahmebestätigung', presets+inputs+count+list+actions, 'Wie oft das Mitglied im Zeitraum trainiert hat – aus Magicline vorbefüllt (fehlen dort Check-ins: aus dem MyWellness-Trainingskalender), änderbar, als PDF mit Logo.')+'</div>';
+  return '<div data-atblock="1">'+accWrap('teiln','Teilnahmebestätigung', presets+inputs+count+list+actions, 'Wie oft das Mitglied im Zeitraum trainiert hat – aus Magicline und dem MyWellness-Trainingskalender zusammengezählt (jeder Kalendertag einmal), änderbar, als PDF mit Logo.')+'</div>';
 }
 // Vor dem PDF: ohne gültige Anzahl kein Dokument.
 function atCheck(){
@@ -1355,8 +1363,8 @@ function buildAttendancePdf(p){
   });
   y+=panelH+10;
 
-  // Keine Quelle aufs PDF (intern); ohne Check-ins (MyWellness) neutral „erfasste Trainingstage“.
-  var note='Diese Bescheinigung wurde auf Wunsch des Mitglieds ausgestellt und bestätigt die Teilnahme am Fitnesstraining im Fit-Inn Trier'+(r.manual?'.':(atSource()==='mywellness'?' auf Grundlage der im Studio erfassten Trainingstage; gezählt wird höchstens ein Training pro Kalendertag.':' auf Grundlage der Check-ins am Studioeingang; gezählt wird höchstens ein Besuch pro Kalendertag.'));
+  // Keine Quelle aufs PDF (intern); sind MyWellness-Tage dabei, neutral „erfasste Trainingstage“.
+  var note='Diese Bescheinigung wurde auf Wunsch des Mitglieds ausgestellt und bestätigt die Teilnahme am Fitnesstraining im Fit-Inn Trier'+(r.manual?'.':((atSource()==='union'&&S.atData.mwOnlyCount>0)?' auf Grundlage der im Studio erfassten Trainingstage; gezählt wird höchstens ein Training pro Kalendertag.':' auf Grundlage der Check-ins am Studioeingang; gezählt wird höchstens ein Besuch pro Kalendertag.'));
   doc.setFont('helvetica','normal'); doc.setFontSize(9.5); sT(MUT); var nl=doc.splitTextToSize(note,W-2*M); doc.text(nl,M,y); y+=nl.length*5+8;
 
   // Optional: Liste der Trainingstage (4 Spalten, bei Bedarf Folgeseiten)
