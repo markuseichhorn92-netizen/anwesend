@@ -127,7 +127,7 @@ async function run() {
   // ── 6. Frontend: Vorrang der Eingabe, leer bei Fehler, PDF ──
   const html = fs.readFileSync(path.resolve(ROOT, 'team-backend.html'), 'utf8');
   const code = ['esc', 'ci2', 'ciYmd', 'ciDate', 'ciToday', 'dpFmt', 'atPresetSilent', 'atSpanDays', 'atWeeks', 'atPerWeek', 'atResolve',
-    'atListDates', 'atHintHtml', 'atCheck', 'attendanceBlock', 'buildAttendancePdf'].map((nm) => grab(html, nm)).join('\n');
+    'atSource', 'atListDates', 'atHintHtml', 'atCheck', 'attendanceBlock', 'buildAttendancePdf'].map((nm) => grab(html, nm)).join('\n');
   function mk(S) {
     const texts = []; let pages = 1;
     const doc = new Proxy({}, { get: (_, k) => k === 'text' ? (t) => { texts.push([].concat(t).join(' ')); }
