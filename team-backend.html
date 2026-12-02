@@ -1230,19 +1230,31 @@ function atPresetSilent(which){
   else { var b=new Date(now); b.setFullYear(b.getFullYear()-1); S.atFrom=ciYmd(b); S.atTo=ciYmd(now); }   // 12m (Vorgabe)
   S.atPreset=which;
 }
-function atReset(){ S.atData=null; S.atLoading=false; S.atKey=''; S.atCount=null; S.atList=false; S.atMsg=''; S.atMailBusy=false; atPresetSilent('12m'); }
+function atReset(){ atProgStop(); S.atData=null; S.atLoading=false; S.atKey=''; S.atCount=null; S.atList=false; S.atMsg=''; S.atMailBusy=false; atPresetSilent('12m'); }
 // Zeitraum geändert -> Handeingabe verwerfen (gehörte zum alten Zeitraum) und neu laden.
 function atSetRange(from,to,preset){ S.atFrom=from; S.atTo=to; S.atPreset=preset||''; S.atCount=null; S.atMsg=''; render(); }
 async function atEnsure(p){
   if(!p||!S.atFrom||!S.atTo) return;
   var key=p.id+'|'+S.atFrom+'|'+S.atTo; if(S.atKey===key) return;
-  S.atKey=key; S.atLoading=true; S.atData=null; scheduleRender();
+  S.atKey=key; S.atLoading=true; S.atData=null; atProgStart(); scheduleRender();
   var d=null;
   try{ d=await tapi('/api/team/attendance?id='+encodeURIComponent(p.id)+'&from='+S.atFrom+'&to='+S.atTo); }catch(e){ d=null; }
   if(S.atKey!==key) return;   // inzwischen anderer Zeitraum/anderes Mitglied
   S.atData=(d&&d.ok&&typeof d.days==='number')?d:{ ok:false };
-  S.atLoading=false; scheduleRender();
+  atProgStop(); S.atLoading=false; scheduleRender();
 }
+// Fortschrittsanzeige beim Laden der Trainingstage. Die Abfrage (Magicline + MyWellness) ist EIN
+// Aufruf ohne Zwischenstände -> Fortschritt wird über die Zeit geschätzt (max. 95 %, bis die Antwort da ist).
+var atProgTimer=null;
+function atProgPct(){ var t=Date.now()-(S.atProgT0||Date.now()); return Math.min(95, Math.round(100*(1-Math.exp(-t/9000)))); }
+function atProgPaint(){
+  var pct=atProgPct();
+  document.querySelectorAll('[data-atprogbar]').forEach(function(el){ el.style.width=pct+'%'; });
+  document.querySelectorAll('[data-atprogpct]').forEach(function(el){ el.textContent=pct+' %'; });
+  document.querySelectorAll('[data-atcount]').forEach(function(el){ if(S.atLoading) el.placeholder=pct+' %'; });
+}
+function atProgStart(){ S.atProgT0=Date.now(); if(atProgTimer) clearInterval(atProgTimer); atProgTimer=setInterval(atProgPaint,200); }
+function atProgStop(){ if(atProgTimer){ clearInterval(atProgTimer); atProgTimer=null; } }
 // Tage im Zeitraum (beide eingeschlossen) und Wochen dafür (mind. 1).
 function atSpanDays(from,to){ var a=Date.parse(from+'T00:00:00Z'), b=Date.parse(to+'T00:00:00Z'); return (isFinite(a)&&isFinite(b)&&b>=a)?Math.round((b-a)/86400000)+1:0; }
 function atWeeks(from,to){ return Math.max(1, atSpanDays(from,to)/7); }
@@ -1274,7 +1286,11 @@ function atSplitText(d){
 }
 function atHintHtml(){
   var r=atResolve(), d=S.atData;
-  if(S.atLoading) return '<span style="color:#8a929a">Trainingstage werden geladen (Magicline + MyWellness) …</span>';
+  if(S.atLoading){ var pc=atProgPct();
+    return '<div style="display:flex;align-items:center;gap:10px;max-width:420px">'+
+      '<div style="flex:1;height:8px;background:#d6e4e7;border-radius:6px;overflow:hidden"><div data-atprogbar style="height:100%;width:'+pc+'%;background:'+TEAL+';border-radius:6px;transition:width .2s linear"></div></div>'+
+      '<span data-atprogpct style="min-width:44px;text-align:right;color:#0a4958;font-weight:900">'+pc+' %</span></div>'+
+      '<div style="color:#8a929a;margin-top:5px">Trainingstage aus Magicline und MyWellness werden gezählt …</div>'; }
   if(r.invalid) return '<span style="color:#b05a14">Bitte eine ganze Zahl eintragen.</span>';
   var src=(d&&d.ok)?atSplitText(d):'';
   var warn=(d&&d.ok&&d.hinweis)?'<br><span style="color:#b05a14">'+esc(d.hinweis)+'</span>':'';
@@ -1300,7 +1316,7 @@ function attendanceBlock(p){
   var count='<div style="padding:14px 16px;background:linear-gradient(165deg,#e7f1f3,#f2f8f9);border-radius:14px;margin-bottom:12px">'+
     '<label style="display:block;font-size:12px;font-weight:800;color:#5a636a;margin-bottom:6px">Anzahl Trainingsbesuche – erscheint auf dem PDF</label>'+
     '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">'+
-      '<input type="text" inputmode="numeric" data-atcount value="'+esc(val)+'" placeholder="'+(S.atLoading?'lädt …':'Anzahl')+'" style="width:120px;padding:9px 11px;border:1.5px solid '+(r.manual?'#e8b27f':'#d6dee0')+';border-radius:10px;font-size:20px;font-weight:900;color:#0a4958;background:#fff" />'+
+      '<input type="text" inputmode="numeric" data-atcount value="'+esc(val)+'" placeholder="'+(S.atLoading?(atProgPct()+' %'):'Anzahl')+'" style="width:120px;padding:9px 11px;border:1.5px solid '+(r.manual?'#e8b27f':'#d6dee0')+';border-radius:10px;font-size:20px;font-weight:900;color:#0a4958;background:#fff" />'+
       '<span data-atpw style="font-size:13px;font-weight:700;color:#4a565c">'+(pw?('Ø '+pw+' pro Woche'):'')+'</span>'+
       (r.auto!=null?'<button type="button" data-atauto="1" style="display:'+(r.manual?'inline':'none')+';border:none;background:none;color:#0a4958;font-size:12px;font-weight:800;text-decoration:underline;cursor:pointer;padding:0">Wert übernehmen</button>':'')+
     '</div>'+
