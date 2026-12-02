@@ -31,9 +31,9 @@ function run() {
   // QUARTER -> Woche = Quartal*4/52
   ok('7. QUARTER 130 -> 10,00/Woche', near(w(130, 'QUARTER'), 10));
 
-  // Unbekannte/leere Einheit -> als Wochenbeitrag interpretiert (Studio rechnet wöchentlich)
-  ok('8. leere Einheit -> Wochenbeitrag', near(w(9.9, null), 9.9));
-  ok('9. unbekannte Einheit -> Wochenbeitrag', near(w(9.9, 'FOO'), 9.9));
+  // Unbekannte/leere Einheit -> null (A-0231: keine stille Annahme "Woche")
+  ok('8. leere Einheit -> null', w(9.9, null) === null);
+  ok('9. unbekannte Einheit -> null', w(9.9, 'FOO') === null);
 
   // Ungültige/leere Preise -> null (Zeilen werden dann weggelassen)
   ok('10. 0 -> null', w(0, 'WEEK') === null);

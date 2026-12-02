@@ -553,7 +553,7 @@ async function openProfile(id){
   S.profileDocs=null; S.profileDocsAvailable=false; S.profileDocsLoading=false; S.docUploadBusy=false; S.docUploadMsg='';
   S.accessMedia=null; S.accessMediaAvailable=false; S.accessMediaLoading=false; S.accessMediumBusy='';
   S.memberCheckins=null; S.memberCheckinsLoading=false; S.ciMsg=''; S.ciMailBusy=false; ciPresetSilent('all');
-  S.mbMsg=''; S.mbMailBusy=false; S.mbWeekly=null;   // Mitgliedschaftsbestätigung: Zustand je Mitglied zurücksetzen (Wochenbeitrag neu vorbefüllen)
+  S.mbMsg=''; S.mbMailBusy=false; S.mbAmount=null; S.mbInterval=null;   // Mitgliedschaftsbestätigung: Zustand je Mitglied zurücksetzen (Betrag + Zahlweise neu aus dem Vertrag vorbefüllen)
   S.memberMsgs=null; S.memberMsgsLoading=false; S.memberMsgsTotal=0;
   S.profTab='ueber'; S.acc={};   // Profil öffnet auf „Übersicht"; alle Sektionen zugeklappt
   S._profId=String(id); mainScrollMap['members:'+id]=0;   // neues Profil beginnt oben
@@ -1122,10 +1122,11 @@ function buildMembershipPdf(p){
   var il=doc.splitTextToSize(intro,W-2*M); doc.text(il,M,y); y+=il.length*5.6+7;
 
   // Daten-Panel (2 Spalten, gestapelte Zellen)
-  // Wochenbeitrag: manuelle Eingabe (S.mbWeekly) hat Vorrang, sonst aus dem Vertrag.
-  var weekly=parseEuro(S.mbWeekly); if(!(weekly>0)) weekly=Number(c.weeklyPrice)||0;
+  // Beitrag + Zahlweise: manuelle Eingabe (S.mbAmount/S.mbInterval) hat Vorrang, sonst aus dem Vertrag.
+  var bt=mbBeitrag(c);
   var fields=[['Name',p.name],['Mitgliedsnummer',p.nr],['Geburtsdatum',p.birthday?ciDate(p.birthday):''],['Tarif',c.rateName],['Mitglied seit',c.startDate]];
-  if(weekly>0){ fields.push(['Beitrag pro Woche',money(weekly)]); fields.push(['Gesamt 52 Wochen (1 Jahr)',money(weekly*52)]); }
+  if(bt.amount>0&&bt.interval==='MONTH'){ fields.push(['Beitrag pro Monat',money(bt.amount)]); fields.push(['Gesamt 12 Monate (1 Jahr)',money(bt.amount*12)]); }
+  else if(bt.amount>0&&bt.interval==='WEEK'){ fields.push(['Beitrag pro Woche',money(bt.amount)]); fields.push(['Gesamt 52 Wochen (1 Jahr)',money(bt.amount*52)]); }
   var padX=9, padY=8, cellH=13, cols=2, rowsN=Math.ceil(fields.length/cols);
   var panelW=W-2*M, panelH=padY*2+rowsN*cellH-3;
   sF(PANEL); doc.roundedRect(M,y,panelW,panelH,3.5,3.5,'F');
@@ -1182,15 +1183,28 @@ function emailMembershipPdf(p){
       .catch(function(){ S.mbMailBusy=false; S.mbMsg='Versand fehlgeschlagen.'; render(); });
   });
 }
+// Beitrag für die Bestätigung: manuelle Eingabe schlägt Vertrag; Zahlweise nie still geraten (interval null = unbekannt).
+function mbBeitrag(c){
+  c=c||{}; var cb=c.beitrag||{};
+  var amt=parseEuro(S.mbAmount); if(!(amt>0)) amt=Number(cb.amount)||0;
+  var iv=(S.mbInterval==='WEEK'||S.mbInterval==='MONTH')?S.mbInterval:((cb.interval==='WEEK'||cb.interval==='MONTH')?cb.interval:null);
+  return {amount:amt, interval:iv, fromContract:!!(cb.amount>0), contractInterval:cb.interval||null};
+}
 function membershipBlock(p){
   var c=(p&&p.contract)||{}; var since=c.startDate||'—';
-  // Wochenbeitrag: aus dem Vertrag vorbefüllt, überschreibbar. oninput setzt NUR S.mbWeekly (kein render -> kein Fokusverlust).
-  var cw=(c.weeklyPrice!=null&&c.weeklyPrice>0)?(Math.round(c.weeklyPrice*100)/100).toFixed(2).replace('.',','):'';
-  var wk=(S.mbWeekly!=null)?S.mbWeekly:cw;
+  // Betrag + Zahlweise: aus dem Vertrag vorbefüllt, überschreibbar. oninput setzt NUR S.mbAmount (kein render -> kein Fokusverlust).
+  var bt=mbBeitrag(c);
+  var cw=(c.beitrag&&c.beitrag.amount>0)?(Math.round(c.beitrag.amount*100)/100).toFixed(2).replace('.',','):'';
+  var am=(S.mbAmount!=null)?S.mbAmount:cw;
+  function seg(v,l){ var on=bt.interval===v; return '<button type="button" data-mbinterval="'+v+'" style="border:1.5px solid '+(on?TEAL:'#d6dee0')+';background:'+(on?TEAL:'#fff')+';color:'+(on?'#fff':'#0a4958')+';font-size:13px;font-weight:800;padding:9px 14px;cursor:pointer;border-radius:'+(v==='WEEK'?'10px 0 0 10px':'0 10px 10px 0')+'">'+l+'</button>'; }
   var wField='<div style="margin-top:14px">'+
-    '<label style="display:block;font-size:12px;font-weight:800;color:#5a636a;margin-bottom:5px">Beitrag pro Woche (€) – erscheint auf dem PDF</label>'+
-    '<input type="text" inputmode="decimal" data-mbweekly value="'+esc(wk)+'" placeholder="z. B. 9,90" style="width:150px;padding:9px 11px;border:1.5px solid #d6dee0;border-radius:10px;font-size:14px;font-weight:700;color:#15171b;background:#fff" />'+
-    (cw?'':'<div style="font-size:11px;color:#8a929a;margin-top:5px">Kein Vertragspreis gefunden – bitte den Wochenbeitrag eintragen (Gesamt 52 Wochen wird berechnet).</div>')+
+    '<label style="display:block;font-size:12px;font-weight:800;color:#5a636a;margin-bottom:5px">Beitrag (€) und Zahlweise – erscheint auf dem PDF</label>'+
+    '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">'+
+    '<input type="text" inputmode="decimal" data-mbamount value="'+esc(am)+'" placeholder="z. B. 22,00" style="width:150px;padding:9px 11px;border:1.5px solid #d6dee0;border-radius:10px;font-size:14px;font-weight:700;color:#15171b;background:#fff" />'+
+    '<div style="display:inline-flex">'+seg('WEEK','pro Woche')+seg('MONTH','pro Monat')+'</div></div>'+
+    (!bt.fromContract?'<div style="font-size:11px;color:#8a929a;margin-top:5px">Kein Vertragspreis gefunden – bitte Beitrag eintragen und Zahlweise wählen.</div>':'')+
+    (!bt.interval?'<div style="font-size:12px;font-weight:700;color:#b05a14;margin-top:6px">Zahlweise nicht erkannt – bitte „pro Woche“ oder „pro Monat“ wählen (ohne Auswahl steht kein Beitrag im PDF).</div>':
+      '<div style="font-size:11px;color:#8a929a;margin-top:5px">'+(bt.interval==='MONTH'?'Gesamt 12 Monate (1 Jahr) wird berechnet.':'Gesamt 52 Wochen (1 Jahr) wird berechnet.')+'</div>')+
     '</div>';
   var actions='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">'+
     '<button data-mbdownload="1" style="display:inline-flex;align-items:center;gap:8px;border:none;border-radius:12px;background:'+TEAL+';color:#fff;font-size:13.5px;font-weight:800;padding:11px 16px;cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></svg>Herunterladen</button>'+
@@ -2809,7 +2823,8 @@ function membersNode(){
       var cdl=wrap.querySelector('[data-cidownload]'); if(cdl) cdl.onclick=function(){ downloadCheckinPdf(p); };
       var cml=wrap.querySelector('[data-cimail]'); if(cml) cml.onclick=function(){ emailCheckinPdf(p); };
       // Mitgliedschaftsbestätigung: PDF herunterladen oder an das Mitglied mailen.
-      var mbw=wrap.querySelector('[data-mbweekly]'); if(mbw) mbw.oninput=function(){ S.mbWeekly=this.value; };   // nur State, kein render -> kein Fokusverlust
+      var mbw=wrap.querySelector('[data-mbamount]'); if(mbw) mbw.oninput=function(){ S.mbAmount=this.value; };   // nur State, kein render -> kein Fokusverlust
+      wrap.querySelectorAll('[data-mbinterval]').forEach(function(b){ b.onclick=function(){ S.mbInterval=b.getAttribute('data-mbinterval'); render(); }; });
       var mbd=wrap.querySelector('[data-mbdownload]'); if(mbd) mbd.onclick=function(){ downloadMembershipPdf(p); };
       var mbm=wrap.querySelector('[data-mbmail]'); if(mbm) mbm.onclick=function(){ emailMembershipPdf(p); };
       // Nachrichtenverlauf: Bubble antippen -> Vorgang öffnen (antworten); Button -> neue Direktnachricht.
