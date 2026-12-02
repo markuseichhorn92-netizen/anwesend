@@ -5,15 +5,19 @@
  * Grundlage der Teilnahmebestätigung (A-0232): zählt die Magicline-Check-ins des
  * Mitglieds im Zeitraum je Kalendertag (Europe/Berlin, max. 1 pro Tag). Nur GET,
  * nichts wird gespeichert oder geloggt; die Antwort enthält nur Datumsangaben.
- *   -> { ok:true, from, to, checkins:N, days:N, dates:['YYYY-MM-DD', …] }
- *   -> { ok:false, error:'magicline' }  wenn Magicline nicht (vollständig) liefert –
- *      das Team-Backend lässt das Feld dann leer, es wird nie geraten.
+ * A-0233: Hat Magicline im Zeitraum keine Check-ins (oder liefert nicht), werden die
+ * Trainingstage aus dem MyWellness-Kundenkalender genommen – nur Ersatz, nie gemischt.
+ *   -> { ok:true, source:'magicline', from, to, checkins:N, days:N, dates:['YYYY-MM-DD', …] }
+ *   -> { ok:true, source:'mywellness', from, to, checkins:0, days:N, dates:[…], magicline:'leer'|'fehler' }
+ *   -> { ok:false, source:'none', magicline:'leer'|'fehler', mywellness:'nicht_gefunden'|'leer'|'fehler'|'nicht_eingerichtet' }
+ *      dann lässt das Team-Backend das Feld leer, es wird nie geraten.
  */
 
 const TA = require('../../lib/teamAuth');
 const Cap = require('../../lib/capabilities');
 const M = require('../../lib/members');
 const A = require('../../lib/attendance');
+const MW = require('../../lib/mwTrainingDays');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -29,10 +33,13 @@ module.exports = async function handler(req, res) {
   const range = A.checkRange(url.searchParams.get('from'), url.searchParams.get('to'));
   if (!range.ok) { res.statusCode = 400; return res.end(JSON.stringify({ ok: false, error: range.error })); }
 
-  let r;
-  try { r = await M.checkinsBetween(id, range.from, range.to); } catch (e) { r = { ok: false }; }
+  const loadMagicline = () => M.checkinsBetween(id, range.from, range.to);
+  const loadMyWellness = async () => {
+    const m = await M.getMember(id);
+    if (!m) return { ok: false, error: 'member' };
+    return MW.fetchTrainingDays({ id, firstName: m.firstName, lastName: m.lastName, dateOfBirth: m.dateOfBirth, email: m.email }, range.from, range.to);
+  };
+  const r = await A.resolveAttendance(range.from, range.to, loadMagicline, loadMyWellness);
   res.statusCode = 200;
-  if (!r || !r.ok) return res.end(JSON.stringify({ ok: false, error: 'magicline' }));
-  const c = A.countDays(r.checkins, range.from, range.to);
-  return res.end(JSON.stringify({ ok: true, from: range.from, to: range.to, checkins: c.checkins, days: c.days, dates: c.dates }));
+  return res.end(JSON.stringify(r));
 };
