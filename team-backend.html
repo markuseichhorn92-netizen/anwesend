@@ -205,7 +205,7 @@ var S={ token:null, role:null, meName:null, screen:'dash', convs:[], counts:{}, 
         // Check-ins / Anwesenheitsbestätigung im Mitgliedsprofil (Basis: Magicline-Check-ins)
         memberCheckins:null, memberCheckinsLoading:false, ciFrom:'', ciTo:'', ciMailBusy:false, ciMsg:'',
         // Teilnahmebestätigung (A-0232): Zeitraum, Magicline-Zählung, Handeingabe (hat Vorrang), Liste
-        atFrom:'', atTo:'', atPreset:'12m', atData:null, atLoading:false, atKey:'', atCount:null, atList:false, atMsg:'', atMailBusy:false,
+        atFrom:'', atTo:'', atPreset:'12m', atQYear:0, atData:null, atLoading:false, atKey:'', atCount:null, atList:false, atMsg:'', atMailBusy:false,
         memberCoaching:null, memberCoachingLoading:false,
         // Nachrichtenverlauf mit dem Mitglied (alle Vorgänge zusammengeführt)
         memberMsgs:null, memberMsgsLoading:false, memberMsgsTotal:0,
@@ -1227,6 +1227,13 @@ function atPresetSilent(which){
   if(which==='6m'){ var a=new Date(now); a.setMonth(a.getMonth()-6); S.atFrom=ciYmd(a); S.atTo=ciYmd(now); }
   else if(which==='lastyear'){ S.atFrom=(y-1)+'-01-01'; S.atTo=(y-1)+'-12-31'; }
   else if(which==='year'){ S.atFrom=y+'-01-01'; S.atTo=ciYmd(now); }
+  else if(which==='q'||which==='lq'||/^q\d{4}-[1-4]$/.test(which)){   // Quartale: dieses, letztes oder fest (qJJJJ-N)
+    var cq=Math.floor(now.getMonth()/3)+1, qy=y, qn=cq;
+    if(which==='lq'){ qn=cq-1; if(qn<1){ qn=4; qy=y-1; } }
+    else if(which!=='q'){ qy=+which.slice(1,5); qn=+which.slice(6); }
+    var qs=new Date(qy,(qn-1)*3,1), qe=new Date(qy,qn*3,0);
+    S.atFrom=ciYmd(qs); S.atTo=ciYmd(qe>now?now:qe); S.atQYear=qy;
+  }
   else { var b=new Date(now); b.setFullYear(b.getFullYear()-1); S.atFrom=ciYmd(b); S.atTo=ciYmd(now); }   // 12m (Vorgabe)
   S.atPreset=which;
 }
@@ -1306,7 +1313,14 @@ function atHintHtml(){
 function attendanceBlock(p){
   var r=atResolve();
   function chip(k,l){ var on=S.atPreset===k; return '<button type="button" data-atpreset="'+k+'" style="border:1.5px solid '+(on?TEAL:'#d6dee0')+';border-radius:9px;background:'+(on?TEAL:'#fff')+';color:'+(on?'#fff':'#0a4958')+';font-size:12px;font-weight:800;padding:6px 12px;cursor:pointer">'+l+'</button>'; }
-  var presets='<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px">'+chip('12m','Letzte 12 Monate')+chip('6m','Letzte 6 Monate')+chip('lastyear','Letztes Kalenderjahr')+chip('year','Dieses Jahr')+'</div>';
+  var presets='<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px">'+chip('12m','Letzte 12 Monate')+chip('6m','Letzte 6 Monate')+chip('lastyear','Letztes Kalenderjahr')+chip('year','Dieses Jahr')+chip('q','Dieses Quartal')+chip('lq','Letztes Quartal')+'</div>';
+  // Quartal frei wählen: Jahr + Q1–Q4 (künftige Quartale gesperrt; laufendes Quartal endet heute)
+  var qNow=new Date(), qYNow=qNow.getFullYear(), qCur=Math.floor(qNow.getMonth()/3)+1, qY=S.atQYear||qYNow;
+  var qSel='<select data-atqyear style="height:31px;border:1.5px solid #d6dee0;border-radius:9px;background:#fff;color:#0a4958;font-size:12px;font-weight:800;padding:0 8px">'+
+    [qYNow,qYNow-1,qYNow-2,qYNow-3].map(function(yy){ return '<option value="'+yy+'"'+(yy===qY?' selected':'')+'>'+yy+'</option>'; }).join('')+'</select>';
+  var qChips=[1,2,3,4].map(function(n){ var k='q'+qY+'-'+n, fut=(qY===qYNow&&n>qCur), on=S.atPreset===k;
+    return '<button type="button" '+(fut?'disabled ':'data-atpreset="'+k+'" ')+'style="border:1.5px solid '+(on?TEAL:'#d6dee0')+';border-radius:9px;background:'+(on?TEAL:'#fff')+';color:'+(fut?'#b9c1c5':(on?'#fff':'#0a4958'))+';font-size:12px;font-weight:800;padding:6px 12px;cursor:'+(fut?'default':'pointer')+'">Q'+n+'</button>'; }).join('');
+  presets+='<div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:12px"><span style="font-size:12px;font-weight:700;color:#6b7780">Quartal</span>'+qSel+qChips+'</div>';
   var inputs='<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px">'+
     '<div style="display:flex;flex-direction:column;gap:5px"><span style="font-size:12px;font-weight:700;color:#6b7780">Von</span>'+dateFieldHTML('atfrom', S.atFrom, 'Von …')+'</div>'+
     '<div style="display:flex;flex-direction:column;gap:5px"><span style="font-size:12px;font-weight:700;color:#6b7780">Bis</span>'+dateFieldHTML('atto', S.atTo, 'Bis …')+'</div>'+
@@ -3056,6 +3070,7 @@ function membersNode(){
       // Teilnahmebestätigung (A-0232): Zeitraum, Anzahl (Eingabe hat Vorrang), Liste, PDF/Mail.
       if(wrap.querySelector('[data-atblock]')&&accOpen('teiln')) atEnsure(p);
       wrap.querySelectorAll('[data-atpreset]').forEach(function(b){ b.onclick=function(){ var k=b.getAttribute('data-atpreset'); atPresetSilent(k); atSetRange(S.atFrom,S.atTo,k); }; });
+      wrap.querySelectorAll('[data-atqyear]').forEach(function(sel){ sel.onchange=function(){ S.atQYear=+sel.value; render(); }; });
       ['atfrom','atto'].forEach(function(fid){ var b=wrap.querySelector('[data-datefield="'+fid+'"]'); if(!b) return;
         wireDateField(b, { value:(fid==='atfrom'?S.atFrom:S.atTo), max:(fid==='atfrom'?(S.atTo||''):''), min:(fid==='atto'?(S.atFrom||''):''),
           onPick:function(iso){ if(!iso) return; atSetRange(fid==='atfrom'?iso:S.atFrom, fid==='atto'?iso:S.atTo, ''); } });
