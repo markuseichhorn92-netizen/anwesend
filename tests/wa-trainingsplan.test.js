@@ -3,7 +3,7 @@
 // erstellen (Stufe 3). Regeln: Anfänger nie Artis/Kurzhantel, jeder Ziel-Plan mit Cardio außer „nur Kraft",
 // Beschwerden → kein Automatik-Plan (und nichts gespeichert), Zuweisung nur bestätigt + 1×/Tag.
 process.env.MAGICLINE_MODE = 'mock';
-delete process.env.MW_ASSIGN_URL; delete process.env.MW_ASSIGN_TOKEN; delete process.env.WA_PLAENE; delete process.env.WA_PLAN_ASSIGN;
+delete process.env.MW_ASSIGN_URL; delete process.env.MW_ASSIGN_TOKEN; delete process.env.WA_PLAENE; delete process.env.WA_PLAN_ASSIGN; delete process.env.WA_PLAN_CUSTOM;
 const path = require('path');
 const fs = require('fs');
 const ROOT = path.resolve(__dirname, '..');
@@ -130,7 +130,9 @@ async function run() {
   // ── Lena-Werkzeuge ──
   delete process.env.MW_ASSIGN_URL; delete process.env.MW_ASSIGN_TOKEN;
   const names = (o) => WAG.activeTools(o).map((t) => t.name);
-  ok('13. Lena kennt plan_send und plan_custom', names({}).indexOf('plan_send') >= 0 && names({}).indexOf('plan_custom') >= 0);
+  ok('13. Ohne WA_PLAN_CUSTOM=1: nur plan_send (Stufe 3 aus)', names({}).indexOf('plan_send') >= 0 && names({}).indexOf('plan_custom') < 0 && /Trainingsplanung/.test(WAG.buildSys(false)));
+  process.env.WA_PLAN_CUSTOM = '1';
+  ok('13-. Mit WA_PLAN_CUSTOM=1: plan_custom da', names({}).indexOf('plan_custom') >= 0);
   ok('13a. plan_assign nur bei bestätigter Nummer UND laufendem Dienst', names({ verified: true }).indexOf('plan_assign') < 0);
   process.env.MW_ASSIGN_URL = 'https://bridge.example.invalid/zuweisen'; process.env.MW_ASSIGN_TOKEN = 'x'.repeat(40);
   ok('13b. … mit Dienst und bestätigt: angeboten; unbestätigt: nicht', names({ verified: true }).indexOf('plan_assign') >= 0 && names({ verified: false }).indexOf('plan_assign') < 0);
