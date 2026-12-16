@@ -86,7 +86,7 @@ async function run() {
   r = await SS.reply({ memberId: 1001, action: 'membership' });
   ok('3a. Mitgliedsbescheinigung → Link auf „Vertrag" (Aktion contract)', r.ok && links[1].action === 'contract' && /Mitgliedsbescheinigung/.test(r.text));
   r = await SS.reply({ memberId: 1001, action: 'referral' });
-  ok('3b. Freunde werben: Prämie aus der App + Link zum Code', r.ok && links[2].action === 'referral' && /4 Wochen beitragsfrei/.test(r.text) && /2 Wochen gratis/.test(r.text));
+  ok('3b. Freunde werben: Prämie aus der App + Link zum Code', r.ok && links[2].action === 'referral' && /4 Wochen beitragsfrei/.test(r.text) && /Probetraining/.test(r.text) && !/2 Wochen/.test(r.text));
 
   // 3) Shop ohne Zugang → fester Hinweis, kein Netz
   const calls = [];
