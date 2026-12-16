@@ -69,11 +69,11 @@ async function run() {
     ['Ich brauche eine Mitgliedsbescheinigung für meinen Arbeitgeber', 'membership'], ['Bestätigung, dass ich Mitglied bin?', 'membership'],
     ['Wie funktioniert Freunde werben?', 'referral'], ['Was ist mein Werbecode?', 'referral'], ['Kann ich euch weiterempfehlen und bekomme was?', 'referral'],
     ['Wo bleibt meine Bestellung?', 'shop'], ['Ist meine Shop-Bestellung schon verschickt?', 'shop'], ['Hast du eine Sendungsnummer für mich?', 'shop'],
-    ['Wo ist mein Paket?', 'shop'], ['Ich habe im Shop Whey bestellt, wann kommt das?', 'shop'],
+    ['Wo ist mein Paket?', 'shop'], ['Hast du die Trackingnummer?', 'shop'], ['Ich habe im Shop Whey bestellt, wann kommt das?', 'shop'],
   ];
   const wrong = cases.filter((c) => SS.detect(c[0]) !== c[1]).map((c) => c[0] + ' -> ' + SS.detect(c[0]));
   ok('1. Paket-2-Anliegen werden erkannt', wrong.length === 0, wrong.join(' | '));
-  const none = ['Kann ich einen Freund zum Training mitbringen?', 'Was kostet das Whey im Shop?', 'Habt ihr Kreatin?', 'Wie oft war ich diesen Monat da?', 'Wann habt ihr an Silvester offen?', 'Welche Übungen für den Rücken?'];
+  const none = ['Kann ich einen Freund zum Training mitbringen?', 'Was kostet das Whey im Shop?', 'Habt ihr Kreatin?', 'Wie oft war ich diesen Monat da?', 'Wann habt ihr an Silvester offen?', 'Welche Übungen für den Rücken?', 'Wie funktioniert das Tracking in der Technogym-App?', 'Ich habe beim Arzt einen Termin bestellt', 'Kann ich meine Bestellung im Studio abholen?', 'Die Bestellung der Getränke an der Theke', 'Kann ich die Bestellung vom Getränk ändern?', 'Bestätigung für die Kasse', 'Mein Paket ist schon unterwegs zur Abholstation?'];
   const fp = none.filter((t) => SS.detect(t));
   ok('2. Ähnliche Fragen ohne Anliegen lösen nichts aus', fp.length === 0, fp.map((t) => t + ' -> ' + SS.detect(t)).join(' | '));
   const hard = ['Meine Bestellung ist kaputt, ich will mein Geld zurück', 'Beschwerde: Paket nie angekommen', 'Ich widerrufe meine Shop-Bestellung'];
@@ -104,21 +104,24 @@ async function run() {
   ];
   global.fetch = shopifyFetch(nodes, calls);
   r = await SS.reply({ memberId: 1001, action: 'shop' });
-  ok('5. Shop: eigene Bestellung mit Status, Inhalt und Sendungsverfolgung', r.ok && r.count === 1 && /#2001 vom 10\.12\.2026: verschickt – unterwegs/.test(r.text) && /2× Whey/.test(r.text) && /Sendungsverfolgung \(DHL\): https:\/\/www\.dhl\.de/.test(r.text), r.text);
+  ok('5x. Nur an der Nummer erkannt: Status ja, aber kein Inhalt und keine Sendungsverfolgung', r.ok && r.count === 1 && /#2001 vom 10\.12\.2026: verschickt – unterwegs/.test(r.text) && !/Whey/.test(r.text) && !/dhl\.de/.test(r.text) && /Kundenkonto/.test(r.text), r.text);
+  r = await SS.reply({ memberId: 1001, action: 'shop', verified: true });
+  ok('5. Bestätigtes Mitglied: eigene Bestellung mit Status, Inhalt und Sendungsverfolgung', r.ok && r.count === 1 && /#2001 vom 10\.12\.2026: verschickt – unterwegs/.test(r.text) && /2× Whey/.test(r.text) && /Sendungsverfolgung \(DHL\): https:\/\/www\.dhl\.de/.test(r.text), r.text);
   ok('5a. Fremde Bestellung mit ähnlicher Adresse wird NICHT gezeigt (exakter Abgleich)', !/#2000/.test(r.text));
   const gq = calls.filter((c) => /graphql/.test(c.url));
-  ok('5b. Abfrage nur mit der E-Mail aus Magicline (klein geschrieben) und Zeitraum', gq.length === 1 && /email:\\"test\.muster@example\.org\\" created_at:>=/.test(gq[0].body), gq[0] && gq[0].body);
+  ok('5b. Abfrage nur mit der E-Mail aus Magicline (klein geschrieben) und Zeitraum', gq.length === 2 && gq.every((c) => /email:\\"test\.muster@example\.org\\" created_at:>=/.test(c.body)), gq[0] && gq[0].body);
   ok('5c. Keine Adresse, kein Betrag in der Antwort', !/Hirten|€|EUR|Straße/.test(r.text));
   MEMBER = Object.assign({}, MEMBER, { email: '' });
   r = await SS.reply({ memberId: 1001, action: 'shop' });
-  ok('6. Ohne E-Mail im Mitgliedskonto: keine Abfrage, Hinweis', r.ok && /keine E-Mail-Adresse/.test(r.text) && calls.filter((c) => /graphql/.test(c.url)).length === 1);
+  ok('6. Ohne E-Mail im Mitgliedskonto: keine Abfrage, Hinweis', r.ok && /keine E-Mail-Adresse/.test(r.text) && calls.filter((c) => /graphql/.test(c.url)).length === 2);
   MEMBER = Object.assign({}, MEMBER, { email: 'x" OR email:*@example.org' });
   r = await SS.reply({ memberId: 1001, action: 'shop' });
-  ok('6a. Unsaubere E-Mail wird nicht in die Suche übernommen', r.ok && calls.filter((c) => /graphql/.test(c.url)).length === 1 && SO.cleanEmail('x" OR email:*@a.de') === '');
+  ok('6a. Unsaubere E-Mail wird nicht in die Suche übernommen', r.ok && calls.filter((c) => /graphql/.test(c.url)).length === 2 && SO.cleanEmail('x" OR email:*@a.de') === '');
   MEMBER = Object.assign({}, MEMBER, { email: 'test.muster@example.org' });
   rateOk = false;
   r = await SS.reply({ memberId: 1001, action: 'shop' });
   ok('6b. Tageslimit für Shop-Abfragen', !r.ok && r.error === 'rate_limited');
+  ok('6d. Ohne Mitglied keine Abfrage', (await SS.shopReply({})).error === 'no_member');
   rateOk = true;
   process.env.WA_SHOP_ORDERS = '0';
   ok('6c. Notschalter WA_SHOP_ORDERS=0', SO.configured() === false);
@@ -130,7 +133,7 @@ async function run() {
   ok('7. WhatsApp: Teilnahmebestätigung → Antwort mit Link, kein Team-Alarm', replies.length === 1 && /alt=/.test(replies[0].text) && replies[0].opt.author === 'Lena' && alerts.length === 0, JSON.stringify({ replies: replies, alerts: alerts }));
   replies.length = 0;
   await WAA.handleInbound({ req: { headers: { host: 'x' } }, memberId: 1001, msg: { from: '+491700000000', text: 'Wo bleibt meine Bestellung?', id: 'p2-2' }, vorgang: { id: 'v1', messages: [] } });
-  ok('7a. WhatsApp: „Wo bleibt meine Bestellung?" → Bestellstatus', replies.length === 1 && /#2001/.test(replies[0].text), JSON.stringify(replies));
+  ok('7a. WhatsApp: „Wo bleibt meine Bestellung?" → Bestellstatus (ohne Details, Nummer nicht bestätigt)', replies.length === 1 && /#2001/.test(replies[0].text) && !/dhl\.de/.test(replies[0].text), JSON.stringify(replies));
 
   // 6) Werkzeuge der WhatsApp-KI
   const names = (o) => WAG.activeTools(o).map((t) => t.name);
