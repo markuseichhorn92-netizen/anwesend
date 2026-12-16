@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Trainingsplan freigeben · Fit-Inn Team</title>
+<style>
+  :root { --bg:#0f1412; --card:#18201c; --text:#eef3f0; --muted:#9db0a6; --green:#2fb36b; --red:#e2574c; --line:#26332c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:640px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font-size:22px; margin:4px 0 4px; }
+  .muted { color:var(--muted); font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin:14px 0; }
+  ol { padding-left:22px; margin:8px 0 0; } li { margin:4px 0; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; }
+  button { font:inherit; font-weight:700; border:0; border-radius:12px; padding:14px 18px; min-height:48px; cursor:pointer; flex:1 1 180px; }
+  .ok { background:var(--green); color:#04130a; } .no { background:transparent; color:var(--red); border:1px solid var(--red); }
+  label { display:flex; gap:10px; align-items:center; margin-top:14px; font-size:15px; }
+  .status { font-weight:700; } a { color:var(--green); }
+</style>
+</head>
+<body>
+<main>
+  <p class="muted">Fit-Inn Team · Vorschlag von Lena (WhatsApp)</p>
+  <h1>Trainingsplan prüfen</h1>
+  <div id="app" class="card">Lädt …</div>
+</main>
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var id = new URLSearchParams(location.search).get('id') || '';
+  var token = null; try { token = localStorage.getItem('fi_team_token'); } catch (e) {}
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function login() { app.innerHTML = 'Bitte zuerst im <a href="/team">Team-Backend anmelden</a> und diesen Link danach erneut öffnen.'; }
+  if (!token) return login();
+  function api(method, body) {
+    return fetch('/api/team/trainingsplan' + (method === 'GET' ? ('?id=' + encodeURIComponent(id)) : ''), {
+      method: method, headers: Object.assign({ Authorization: 'Bearer ' + token }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined,
+    }).then(function (r) { if (r.status === 401) { login(); throw new Error('401'); } return r.json(); });
+  }
+  function render(v) {
+    var p = v.vorschau || {};
+    var h = '<div class="status">' + esc(v.name) + '</div><p class="muted">' + esc([p.ziel, p.niveau, p.minuten + ' Min', p.tage + ' Tage/Woche', p.art, p.fokus].join(' · ')) + '</p>';
+    (p.einheiten || []).forEach(function (e) {
+      h += '<p><b>Einheit ' + esc(e.tag) + '</b> (' + esc(e.minuten) + ' Min) – 5 Min Aufwärmen' + (e.cardio ? ', danach ' + esc(e.cardio) + ' Cardio' : '') + '</p><ol>';
+      (e.uebungen || []).forEach(function (u) { h += '<li>' + esc(u) + '</li>'; });
+      h += '</ol>';
+    });
+    if (v.status !== 'offen') { h += '<p class="status">Schon entschieden: ' + esc(v.status) + (v.by ? ' (' + esc(v.by) + ')' : '') + '</p>'; app.innerHTML = h; return; }
+    h += v.direktMoeglich ? '<label><input type="checkbox" id="direkt" checked> Direkt in die Technogym-App des Mitglieds legen</label>' : '<p class="muted">Das Mitglied bekommt QR-Code und Anleitung per WhatsApp.</p>';
+    h += '<div class="row"><button class="ok" id="frei">Freigeben und schicken</button><button class="no" id="ab">Ablehnen – ich kläre es persönlich</button></div>';
+    app.innerHTML = h;
+    document.getElementById('frei').onclick = function () { decide('frei'); };
+    document.getElementById('ab').onclick = function () { decide('ab'); };
+  }
+  function decide(e) {
+    var d = document.getElementById('direkt');
+    app.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    api('POST', { id: id, entscheidung: e, direkt: !!(d && d.checked) }).then(function (r) {
+      if (!r.ok) { app.insertAdjacentHTML('beforeend', '<p class="status">Ging nicht (' + esc(r.error || 'Fehler') + ').</p>'); return; }
+      app.innerHTML = r.status === 'freigegeben'
+        ? '<p class="status">Freigegeben ✅</p><p>' + (r.zugestellt ? 'Plan ist per ' + esc(r.zugestellt === 'whatsapp' ? 'WhatsApp' : 'E-Mail') + ' unterwegs.' : 'Zustellung hat nicht geklappt – bitte im Posteingang nachsehen.') + '</p>'
+        : '<p class="status">Abgelehnt.</p><p>Bitte melde dich persönlich beim Mitglied (Vorgang im Posteingang).</p>';
+    }).catch(function () {});
+  }
+  api('GET').then(function (r) { if (r && r.ok) render(r.vorschlag); else app.textContent = 'Vorschlag nicht gefunden oder abgelaufen (14 Tage).'; }).catch(function () {});
+})();
+</script>
+</body>
+</html>
