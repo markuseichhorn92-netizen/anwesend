@@ -52,9 +52,10 @@ async function call(method, url, body) {
 
   SESSION = { role: 'admin', name: 'Anna' };
   r = await call('GET', '/api/team/journeys');
-  ok('4. Admin: Übersicht mit Journeys, Vorlagen, Kennzahlen', r.status === 200 && r.json.journeys.length === 5 && r.json.templates.length >= 15 && r.json.kpi && r.json.mode.on === true);
+  ok('4. Admin: Übersicht mit Journeys, Vorlagen, Kennzahlen', r.status === 200 && r.json.journeys.length === 6 && r.json.templates.length >= 15 && r.json.kpi && r.json.mode.on === true);
   ok('4a. Testnummern nur maskiert', JSON.stringify(r.json).indexOf('4915199990001') < 0 && r.json.mode.testNumbers[0] === '…01', JSON.stringify(r.json.mode));
   ok('4b. Einladung standardmäßig aus', r.json.journeys.find((j) => j.key === 'invite').on === false);
+  ok('4c. Termin-Erinnerung standardmäßig aus (A-0337)', r.json.journeys.find((j) => j.key === 'reminder').on === false);
 
   r = await call('POST', '/api/team/journeys', { action: 'template', key: 'fi_trial_24h', sid: 'HX123' });
   ok('5. ungültige Content-SID abgelehnt', r.status === 400 && r.json.error === 'bad_sid');

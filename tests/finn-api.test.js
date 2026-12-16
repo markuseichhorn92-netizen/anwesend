@@ -86,11 +86,21 @@ async function call(handler, method, body, url, headers) { const res = res0(); B
   // ── 3. WhatsApp-Adapter ──
   Mock.reset(); calls.length = 0;
   const v = { id: '42', messages: [] };
-  script = [{ content: [T('get_contract', {})] }, { content: [T('get_cancel_reasons', {})] }, { content: [X('Dein Vertrag endet zum 31.01.2027.'), T('cancel_contract', { contractId: '5001', cancelationReasonId: '12', cancelationDate: '2027-01-31' })] }];
-  let w = await Channels.whatsapp({ memberId: '1001', vorgang: v, text: 'Ich möchte meinen Vertrag kündigen', phone: '+491700000000', history: [] });
+  // Bestätigungs-Knöpfe im WhatsApp-Kanal (umkehrbare Aktion: Terminbuchung).
+  script = [{ content: [X('Ich buche dir den Termin.'), T('book_appointment', { typeId: '301', start: '2030-01-02T09:00:00.000Z', end: '2030-01-02T10:00:00.000Z', title: 'Stoffwechselanalyse' })] }];
+  let w = await Channels.whatsapp({ memberId: '1001', vorgang: v, text: 'Buch mir die Stoffwechselanalyse am 2.1. um 10', phone: '+491700000000', history: [] });
   ok('3. WhatsApp: Vorschlag als Buttons + nummerierter Text', w.handled && w.buttons && w.buttons.options.length === 2 && /^finn:ok:/.test(w.buttons.options[0].id) && /1\) Ja, bestätigen/.test(w.text), JSON.stringify(w).slice(0, 300));
+  const before = (await ML.appointments.mine('1001')).data.length;
   w = await Channels.whatsapp({ memberId: '1001', vorgang: v, text: 'Ja, bestätigen', phone: '+491700000000', history: [] });
-  ok('3a. Button-Titel „Ja, bestätigen" löst die Aktion aus', w.handled && /Erledigt/.test(w.text) && (await ML.contract.get('1001')).data.cancelled === true, JSON.stringify(w));
+  ok('3a. Button-Titel „Ja, bestätigen" löst die Aktion aus', w.handled && /Erledigt/.test(w.text) && (await ML.appointments.mine('1001')).data.length === before + 1, JSON.stringify(w));
+  // A-0337: Kündigung/Bank/Kontakt per WhatsApp NICHT direkt in Magicline – nur der Link.
+  calls.length = 0;
+  script = [{ content: [T('get_contract', {})] }, { content: [X('Dein Vertrag endet zum 31.01.2027.'), T('cancel_contract', { contractId: '5001', cancelationReasonId: '12', cancelationDate: '2027-01-31' })] }, { content: [X('Nutze bitte den Link.')] }];
+  w = await Channels.whatsapp({ memberId: '1001', vorgang: v, text: 'Ich möchte meinen Vertrag kündigen', phone: '+491700000000', history: [] });
+  const offered = (calls[0] && calls[0].tools) || [];
+  ok('3x. WhatsApp: cancel_contract/update_payment nicht angeboten, self_service_link schon; nichts gekündigt, keine Bestätigungs-Knöpfe',
+    offered.indexOf('cancel_contract') < 0 && offered.indexOf('update_payment') < 0 && offered.indexOf('create_pause') < 0 && offered.indexOf('self_service_link') >= 0
+    && !(w && w.buttons) && (await ML.contract.get('1001')).data.cancelled !== true, JSON.stringify({ offered: offered, w: w }).slice(0, 400));
   calls.length = 0;
   w = await Channels.whatsapp({ memberId: '1001', vorgang: v, text: 'Ich will mit einem Mitarbeiter sprechen', phone: '+491700000000', history: [] });
   ok('3b. Eskalation nutzt den bestehenden Vorgang (Alarm + Notiz), kein KI-Aufruf', w.handled && alerts.indexOf('42') >= 0 && notes.some((n) => n.id === '42' && /übergeben/.test(n.text)) && calls.length === 0, JSON.stringify({ alerts: alerts, notes: notes.length }));
@@ -129,7 +139,7 @@ async function call(handler, method, body, url, headers) { const res = res0(); B
   r = await call(teamFinn, 'GET', {}, '/api/team/finn?view=status');
   ok('5a. Angestellte: Status verboten (admin.manage)', r.status === 403 && !Cap.can(TEAMSESS, 'admin.manage'));
   r = await call(teamFinn, 'GET', {}, '/api/team/finn?view=timeline&customerId=1001');
-  ok('5b. Angestellte: Timeline mit member.read erlaubt', r.status === 200 && r.json.ok && Array.isArray(r.json.items) && r.json.items.some((e) => /kündigen/.test(e.title)), JSON.stringify(r.json).slice(0, 200));
+  ok('5b. Angestellte: Timeline mit member.read erlaubt', r.status === 200 && r.json.ok && Array.isArray(r.json.items) && r.json.items.some((e) => /kündigen|Termin|buch|Stoffwechsel/i.test(e.title)), JSON.stringify(r.json).slice(0, 200));
   r = await call(teamFinn, 'GET', {}, '/api/team/finn?view=timeline&customerId=abc');
   ok('5c. Ungültige customerId -> 400', r.status === 400);
   TEAMSESS = { role: 'admin', user: 'chef' };
