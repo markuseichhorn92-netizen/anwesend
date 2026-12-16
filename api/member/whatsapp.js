@@ -35,7 +35,7 @@ async function status(cid) {
 }
 
 module.exports = async function handler(req, res) {
-  const sess = await M.getSession(M.bearer(req));
+  const sess = await M.getSession(M.bearer(req), { ep: 'whatsapp', req });
   if (!sess) return json(res, 401, { ok: false, error: 'unauthorized' });
   const cid = String(sess.id);
   if (req.method === 'GET') return json(res, 200, await status(cid));

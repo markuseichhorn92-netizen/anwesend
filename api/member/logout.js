@@ -24,7 +24,7 @@ module.exports = async function handler(req, res) {
 
   try {
     // Push-Abmeldung nur, solange die Sitzung noch auflösbar ist (Mitglieds-ID nötig).
-    const sess = await M.getSession(token);
+    const sess = await M.getSession(token, { ep: 'logout', req });
     const pushToken = String((body && body.pushToken) || '').trim();
     if (sess && pushToken) {
       try { await Push.unregisterToken(sess.id, pushToken); } catch (e) {}

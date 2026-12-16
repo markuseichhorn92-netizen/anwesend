@@ -51,7 +51,7 @@ async function buildExport(id) {
 }
 
 module.exports = async function handler(req, res) {
-  const sess = await M.getSession(M.bearer(req));
+  const sess = await M.getSession(M.bearer(req), { ep: 'privacy', req });
   if (!sess) return json(res, 401, { ok: false, error: 'unauthorized' });
   const id = String(sess.id);
 

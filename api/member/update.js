@@ -10,6 +10,7 @@
  */
 
 const M = require('../../lib/members');
+const LinkScope = require('../../lib/linkScope');
 const Bank = require('../../lib/bank');
 const Inbox = require('../../lib/inbox');
 const SR = require('../../lib/studioReply');
@@ -84,13 +85,17 @@ module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'POST') { res.statusCode = 405; return res.end(JSON.stringify({ error: 'method_not_allowed' })); }
-  const sess = await M.getSession(M.bearer(req));
+  const sess = await M.getSession(M.bearer(req), { ep: 'update', req });
   if (!sess) { res.statusCode = 401; return res.end(JSON.stringify({ error: 'unauthorized' })); }
 
   const body = await M.readBody(req);
   const data = body.data || {};
   if (body.type !== 'address' && body.type !== 'payment' && body.type !== 'contact') {
     res.statusCode = 400; return res.end(JSON.stringify({ error: 'unknown_type' }));
+  }
+  // Aktions-Link-Sitzung: nur die Änderung, für die der Link gedacht ist (lib/linkScope).
+  if (!LinkScope.allowsUpdate(sess.scope, body.type)) {
+    res.statusCode = 403; return res.end(JSON.stringify({ ok: false, error: 'scope', message: 'Mit diesem Link ist nur die angefragte Änderung möglich.' }));
   }
   const m = await M.getMember(sess.id);
   if (!m) { res.statusCode = 404; return res.end(JSON.stringify({ error: 'not_found' })); }

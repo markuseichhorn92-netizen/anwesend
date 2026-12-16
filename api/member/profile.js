@@ -17,7 +17,7 @@ const Profile = require('../../lib/memberProfile');
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'private, no-store');
-  const sess = await M.getSession(M.bearer(req));
+  const sess = await M.getSession(M.bearer(req), { ep: 'profile', req });
   if (!sess) { res.statusCode = 401; return res.end(JSON.stringify({ ok: false, error: 'unauthorized' })); }
 
   if (req.method === 'GET') {

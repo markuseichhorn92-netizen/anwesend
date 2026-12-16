@@ -14,7 +14,7 @@ const Inbox = require('../../lib/inbox');
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
   if (req.method !== 'POST') { res.statusCode = 405; return res.end(JSON.stringify({ error: 'method_not_allowed' })); }
-  const sess = await M.getSession(M.bearer(req));
+  const sess = await M.getSession(M.bearer(req), { ep: 'payment-instrument', req });
   if (!sess) { res.statusCode = 401; return res.end(JSON.stringify({ error: 'unauthorized' })); }
 
   let body = {}; try { body = await M.readBody(req); } catch (e) {}

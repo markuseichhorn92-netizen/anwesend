@@ -50,7 +50,7 @@ module.exports = async function handler(req, res) {
       return res.end(JSON.stringify(out));
     }
     res.statusCode = 200;
-    return res.end(JSON.stringify({ ok: true, token: r.token, go: r.screen, sub: r.sub }));
+    return res.end(JSON.stringify({ ok: true, token: r.token, go: r.screen, sub: r.sub, scope: r.scope, label: r.label, ttlSec: r.ttlSec }));
   }
 
   res.statusCode = 405; return res.end(JSON.stringify({ ok: false, error: 'method_not_allowed' }));

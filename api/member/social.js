@@ -21,7 +21,7 @@ const Social = require('../../lib/social');
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'no-store');
-  const sess = await M.getSession(M.bearer(req));
+  const sess = await M.getSession(M.bearer(req), { ep: 'social', req });
   if (!sess) { res.statusCode = 401; return res.end(JSON.stringify({ ok: false, error: 'unauthorized' })); }
   const id = sess.id;
   const j = (o) => { res.statusCode = 200; return res.end(JSON.stringify(o)); };

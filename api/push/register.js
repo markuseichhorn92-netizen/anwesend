@@ -15,7 +15,7 @@ const Push = require('../../lib/push');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
-  const sess = await M.getSession(M.bearer(req));
+  const sess = await M.getSession(M.bearer(req), { ep: 'push-register', req });
   if (!sess) { res.statusCode = 401; return res.end(JSON.stringify({ ok: false, error: 'unauthorized' })); }
 
   if (req.method === 'GET') {

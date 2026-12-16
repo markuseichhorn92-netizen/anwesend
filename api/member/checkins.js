@@ -11,7 +11,7 @@ const M = require('../../lib/members');
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'private, no-store');
-  const sess = await M.getSession(M.bearer(req));
+  const sess = await M.getSession(M.bearer(req), { ep: 'checkins', req });
   if (!sess) { res.statusCode = 401; return res.end(JSON.stringify({ error: 'unauthorized' })); }
   // Lena Journeys: Durchlauf aus App-Verkehr anstoßen (wartet nicht, siehe lib/journeys/autotick).
   try { require('../../lib/journeys/autotick').maybe('checkins'); } catch (e) {}

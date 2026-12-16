@@ -60,7 +60,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'private, no-store');
 
-  const sess = await M.getSession(M.bearer(req));
+  const sess = await M.getSession(M.bearer(req), { ep: 'inbody', req });
   if (!sess) return j(res, 401, { ok: false, error: 'unauthorized' });
   if (!hasStore) return j(res, 200, { ok: true, available: false });
   const id = sess.id;

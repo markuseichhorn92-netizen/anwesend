@@ -46,7 +46,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'no-store');
 
-  const sess = await M.getSession(M.bearer(req));
+  const sess = await M.getSession(M.bearer(req), { ep: 'coach-insights', req });
   if (!sess) return j(res, 401, { ok: false, error: 'unauthorized' });
   if (req.method !== 'POST') return j(res, 405, { ok: false, error: 'method_not_allowed' });
   if (!AI.hasAI) return j(res, 200, { ok: false, error: 'no_ai', message: 'Lena ist gerade nicht verfügbar.' });
