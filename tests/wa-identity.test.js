@@ -17,8 +17,11 @@ const PEOPLE = {
   4713: { id: 4713, firstName: 'Ben', lastName: 'Muster', customerNumber: 'K3', dateOfBirth: '1988-11-11', phoneMobile: '+4915100000002' },
   4714: { id: 4714, firstName: 'Eva', lastName: 'Alt', customerNumber: 'K4', dateOfBirth: '1970-01-01', phoneMobile: '+4915100000003' },
 };
-const BYPHONE = { '4915100000001': [4711], '4915100000002': [4712, 4713], '4915100000003': [4714] };
-const ACTIVE = { 4711: true, 4712: true, 4713: true, 4714: false };
+// 8. Nummer mit vielen Einträgen derselben Person (alte Interessenten), Mitglied erst an Position 8
+for (let i = 0; i < 9; i++) PEOPLE[5000 + i] = { id: 5000 + i, firstName: 'Tom', customerNumber: 'P' + i, status: 'PROSPECT', dateOfBirth: i % 2 ? '1992-12-28' : '1985-01-01', phoneMobile: '+4915100000088' };
+PEOPLE[5100] = { id: 5100, firstName: 'Tom', customerNumber: 'M1', status: 'MEMBER', dateOfBirth: '1992-12-28', phoneMobile: '+4915100000088' };
+const BYPHONE = { '4915100000088': [5000, 5001, 5002, 5003, 5004, 5005, 5006, 5100, 5007, 5008], '4915100000001': [4711], '4915100000002': [4712, 4713], '4915100000003': [4714] };
+const ACTIVE = { 5100: true, 4711: true, 4712: true, 4713: true, 4714: false };
 inject('lib/members.js', {
   findAllByPhone: async (p) => (BYPHONE[String(p).replace(/\D/g, '')] || []).map((id) => PEOPLE[id]),
   findByPhone: async (p) => (BYPHONE[String(p).replace(/\D/g, '')] || []).map((id) => PEOPLE[id])[0] || null,
@@ -104,6 +107,14 @@ const inbound = (from, text, memberId) => WAA.handleInbound({ req: { headers: { 
   // 5. Geburtsdatum-Formate
   ok('5. Formate', WAI.parseDob('24.05.1990') === '1990-05-24' && WAI.parseDob('24.5.90') === '1990-05-24' && WAI.parseDob('1990-05-24') === '1990-05-24'
     && WAI.parseDob('24/05/1990') === '1990-05-24' && WAI.parseDob('31.02.1990') === null && WAI.parseDob('hallo') === null);
+
+  // 8. viele Einträge, gleiches Geburtsdatum → Mitglied mit laufendem Vertrag wird gewählt (auch jenseits Platz 6)
+  replies.length = 0;
+  const w8 = await WAI.resolve({ from: '4915100000088' });
+  await WAI.pickTurn({ msg: { from: '4915100000088', text: 'Wann kann ich kündigen?' }, memberId: w8.memberId, vorgang: { id: 'p8' }, pick: w8.pick });
+  const r8 = await WAI.pickTurn({ msg: { from: '4915100000088', text: '28. Dezember 1992' }, memberId: w8.memberId, vorgang: { id: 'p8' }, pick: w8.pick });
+  ok('8. 10 Einträge, 5× gleiches Geburtsdatum → aktives Mitglied gewählt', r8 && r8.picked === '5100' && r8.replay === 'Wann kann ich kündigen?', JSON.stringify(r8));
+  ok('8a. ausgeschriebener Monat', WAI.parseDob('28. Dezember 1992') === '1992-12-28' && WAI.parseDob('3 Mai 90') === '1990-05-03' && WAI.parseDob('28.Dez.1992') === '1992-12-28');
 
   // 6. Gesundheitsdaten nur nach „Ja"
   replies.length = 0; waCalls.length = 0;
