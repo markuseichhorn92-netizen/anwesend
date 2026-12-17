@@ -112,7 +112,7 @@ const other = { actor: { kind: 'member', id: '2002' }, channel: 'web', securityS
   const bk = await Tools.execute(Object.assign({}, member, { agent: 'appointment' }), 'book_appointment', { typeId: '301', start: slots.data[0].start, end: slots.data[0].end, title: 'Stoffwechselanalyse' }, { confirmed: true });
   ok('5a. Buchung ausgeführt und in der Liste gefunden', bk.ok && bk.validated.ok && (await ML.appointments.mine('1001')).data.length === 2);
   const foreign = await Tools.execute(Object.assign({}, member, { agent: 'appointment' }), 'cancel_appointment', { bookingId: '424242' }, { confirmed: true });
-  ok('5b. Fremde Buchung kann nicht storniert werden', !foreign.ok && foreign.error === 'not_your_booking');
+  ok('5b. Fremde/geratene Buchung kann nicht storniert werden (A-0367: unklar -> Rückfrage statt Raten)', !foreign.ok && (foreign.error === 'not_your_booking' || foreign.error === 'ambiguous'));
   const cn = await Tools.execute(Object.assign({}, member, { agent: 'appointment' }), 'cancel_appointment', { bookingId: '9001', title: 'Einführungstraining' }, { confirmed: true });
   ok('5c. Eigene Buchung storniert und nachgeprüft', cn.ok && cn.validated.ok && !(await ML.appointments.mine('1001')).data.some((a) => String(a.bookingId) === '9001'));
 
