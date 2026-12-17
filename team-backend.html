@@ -564,7 +564,7 @@ async function openProfile(id){
   S.profileLoading=true; S.profile=null; syncUrl(true); render();   // URL -> /team/mitglieder/<id>
   try{ var r=await tapi('/api/team/members?id='+encodeURIComponent(id)); if(r.ok) S.profile=r.profile; }
   catch(e){} S.profileLoading=false; render();
-  if(S.profile){ loadMemberFinn(id); loadMemberJourneys(id); loadProfileTags(id); loadProfileDocs(id); loadAccessMedia(id); loadMemberCheckins(id);  loadMemberMessages(id); if(isAdmin()&&!S.rhOffersLoaded) loadRetentionOffers(); }
+  if(S.profile){ loadMemberFinn(id); loadMemberJourneys(id); loadProfileTags(id); loadProfileDocs(id); loadAccessMedia(id); loadMemberCheckins(id);  loadMemberMessages(id); }
 }
 // ---------- Mitglieder-Tags ----------
 // Tags des offenen Profils laden (GET ?memberId). Ohne Store -> leere Liste, kein Fehler.
@@ -2004,7 +2004,6 @@ function moreSheet(openCount, apptCount){
     {k:'journeys',    l:'WhatsApp-Journeys',ic:IC.msg},
     {k:'msg',         l:'Nachrichten',    ic:IC.msg},
     {k:'leads',       l:'Leads',          ic:IC.leads},
-    {k:'wb',          l:'Rückholung',     ic:IC.wb},
     {k:'shoporders',  l:'Bestellungen',   ic:IC.shop},
     {k:'kassenbuch',  l:'Kassenbuch',     ic:IC.kassenbuch},
     {k:'feedback',    l:'App-Feedback',   ic:IC.feedback},
@@ -2083,7 +2082,6 @@ var IC={
   burger:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#15171B" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   dots:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#0a4958" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>',
   assist:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7z"/><path d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
-  wb:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 8v4l3 2"/></svg>'
 };
 
 function renderShell(content, title, sub){
@@ -2118,7 +2116,6 @@ function renderShell(content, title, sub){
       (canSee('tester')?navItem('tester','App-Tester',IC.tester):'')+
       (canSee('kassenbuch')?navItem('kassenbuch','Kassenbuch',IC.kassenbuch):'')+
       (canSee('feedback')?navItem('feedback','App-Feedback',IC.feedback):'')+
-      (canSee('wb')?navItem('wb','Rückholung',IC.wb):'')+
       navItem('shoporders','Bestellungen',IC.shop)+
       (canSee('community')?navItem('community','Community',IC.members):'')+
     '</nav>'+
@@ -2177,7 +2174,7 @@ function renderShell(content, title, sub){
     {k:'dash',l:'Übersicht',ic:IC.dash,on:sc==='dash'},
     {k:'inbox',l:'Posteingang',ic:IC.inbox,on:(sc==='inbox'||sc==='thread'),badge:open},
     {k:'members',l:'Mitglieder',ic:IC.members,on:(sc==='members'||sc==='profile')},
-    {k:'__more',l:'Mehr',ic:IC.dots,on:(['newmembers','appts','trial','help','stats','msg','leads','tester','kassenbuch','feedback','wb','shoporders','finn','journeys','community'].indexOf(sc)>=0)}
+    {k:'__more',l:'Mehr',ic:IC.dots,on:(['newmembers','appts','trial','help','stats','msg','leads','tester','kassenbuch','feedback','shoporders','finn','journeys','community'].indexOf(sc)>=0)}
   ];
   var bnav=el('<nav class="bottomnav" style="align-items:stretch;padding:6px 8px"></nav>');
   bnav.innerHTML=bnDefs.map(function(it){ var c=it.on?'#0a4958':'#9aa6aa';
@@ -2780,7 +2777,6 @@ function dashNode(){
         '<div style="width:44px;height:44px;border-radius:50%;background:#fff;color:#0a4958;font-weight:900;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0">FI</div>'+
       '</div>'+
     '</div>'+
-    dashRetentionCard()+
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:13px;margin-top:4px">'+
     kpis.map(function(k){ return '<div class="qtile" data-gokpi="'+esc(k[3])+'" style="background:#fff;border-radius:18px;box-shadow:0 12px 32px rgba(4,33,40,.09);padding:17px;cursor:pointer"><div style="display:flex;align-items:center;justify-content:space-between"><div style="width:38px;height:38px;border-radius:12px;background:'+k[2]+';display:flex;align-items:center;justify-content:center">'+k[4]+'</div><span style="font-size:28px;font-weight:900;color:#15171B;letter-spacing:-.5px">'+k[1]+'</span></div><div style="font-size:13px;font-weight:700;color:#42454b;margin-top:10px">'+k[0]+'</div></div>'; }).join('')+'</div>'+
     '<div class="prof-grid" style="display:grid;grid-template-columns:1.5fr 1fr;gap:18px;margin-top:6px;align-items:start">'+
@@ -2807,7 +2803,6 @@ function dashNode(){
     wrap.querySelectorAll('[data-gokpi]').forEach(function(b){ b.onclick=function(){ S.filter=b.getAttribute('data-gokpi')||'open'; S.screen='inbox'; render(); }; });
     wrap.querySelectorAll('[data-churnprof]').forEach(function(b){ b.onclick=function(){ var id=b.getAttribute('data-churnprof'); if(id){ S.screen='members'; openProfile(id); } }; });
     wrap.querySelectorAll('[data-duesprof]').forEach(function(b){ b.onclick=function(){ var id=b.getAttribute('data-duesprof'); if(id){ S.screen='members'; openProfile(id); } }; });
-    wrap.querySelectorAll('[data-rhprof]').forEach(function(b){ b.onclick=function(){ var id=b.getAttribute('data-rhprof'); if(id){ S.screen='members'; openProfile(id); } }; });
   },0);
   return wrap;
 }
@@ -2997,7 +2992,7 @@ function membersNode(){
     if(curTab==='docs'){
       tabHtml=membershipBlock(p)+attendanceBlock(p)+docsCard(p)+accessMediumCard(p);
     } else if(curTab==='komm'){
-      tabHtml=messagesBlock(p)+memberOffersCard(p)+finnVerlaufCard(p)+
+      tabHtml=messagesBlock(p)+finnVerlaufCard(p)+
         '<div style="margin-top:16px;background:#fff;border-radius:20px;box-shadow:0 14px 38px rgba(4,33,40,.09);padding:20px 24px"><div style="font-size:15px;font-weight:900;letter-spacing:-.2px;margin-bottom:4px;color:#15171B">Vorgangs-Historie</div>'+histRows+'</div>';
     } else {
       tabHtml=tagsRowHTML()+handledLineHTML(p)+
@@ -3020,14 +3015,13 @@ function membersNode(){
         (isAdmin()?'<button data-msgsend="1" style="display:inline-flex;align-items:center;gap:8px;border:none;border-radius:12px;background:'+TEAL+';color:#fff;font-size:13.5px;font-weight:800;padding:11px 16px;cursor:pointer">'+IC.send+'Nachricht senden</button>':'')+
         '<button data-accessinfo="1" style="display:inline-flex;align-items:center;gap:8px;border:1.5px solid #d6dee0;border-radius:12px;background:#fff;color:#0a4958;font-size:13.5px;font-weight:800;padding:11px 16px;cursor:pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0a4958" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Zugangs-Info senden</button>'+
         '<button data-actionlink="1" style="display:inline-flex;align-items:center;gap:8px;border:1.5px solid #d6dee0;border-radius:12px;background:#fff;color:#0a4958;font-size:13.5px;font-weight:800;padding:11px 16px;cursor:pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0a4958" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.5-1.5"/></svg>Aktions-Link senden</button>'+
-        (isAdmin()?'<button data-rhooffer="1" style="display:inline-flex;align-items:center;gap:8px;border:1.5px solid #d6dee0;border-radius:12px;background:#fff;color:#0a4958;font-size:13.5px;font-weight:800;padding:11px 16px;cursor:pointer">↩ Rückhol-Angebot</button>':'')+
         (isAdmin()?'<button data-loginas="1" title="Zu Support-Zwecken direkt im Mitgliederbereich anmelden" style="display:inline-flex;align-items:center;gap:8px;border:1.5px solid #f0c9a6;border-radius:12px;background:#fff;color:#a8571f;font-size:13.5px;font-weight:800;padding:11px 16px;cursor:pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a8571f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>Als Mitglied einloggen</button>':'')+
       '</div>'+
       tabBar+
       tabHtml+
       // DSGVO-Zone: bewusst dezent, ganz unten – Anonymisieren ist unwiderruflich (nur Admin).
       (isAdmin()?'<div style="margin-top:20px;display:flex;justify-content:flex-end;padding:0 2px"><button data-anon="1" style="display:inline-flex;align-items:center;gap:7px;border:1.5px solid #e3b8b1;background:#fff;color:#b5402f;border-radius:11px;font-size:12.5px;font-weight:800;padding:9px 14px;cursor:pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b5402f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>DSGVO: Mitglied anonymisieren</button></div>':'')+
-    '</div>'+dmModalHTML()+cxModalHTML()+apModalHTML()+wbModalHTML()+rhoModalHTML()+alkModalHTML()+pxModalHTML();
+    '</div>'+dmModalHTML()+cxModalHTML()+apModalHTML()+alkModalHTML()+pxModalHTML();
     setTimeout(function(){
       var b=wrap.querySelector('[data-back]'); if(b) b.onclick=backToMembers;
       // Tabs umschalten (Scroll oben) + aufklappbare Sektionen toggeln.
@@ -3095,8 +3089,6 @@ function membersNode(){
       var cxo=wrap.querySelector('[data-cxopen]'); if(cxo) cxo.onclick=function(){ openCancel(p); };
       var cxw=wrap.querySelector('[data-cxwithdraw]'); if(cxw) cxw.onclick=function(){ doWithdrawCancel(p); };
       var cxr=wrap.querySelector('[data-cxrevoke]'); if(cxr) cxr.onclick=function(){ doRevoke(p); };
-      var wbo=wrap.querySelector('[data-wbopen]'); if(wbo) wbo.onclick=function(){ openWinback(p); };
-      var rhoo=wrap.querySelector('[data-rhooffer]'); if(rhoo) rhoo.onclick=function(){ openRho(p); };
       var alo=wrap.querySelector('[data-actionlink]'); if(alo) alo.onclick=function(){ openActionLink(p); };
       var las=wrap.querySelector('[data-loginas]'); if(las) las.onclick=function(){ loginAsMember(p); };
       var pxo=wrap.querySelector('[data-pxopen]'); if(pxo) pxo.onclick=function(){ openPause(p); };
@@ -3105,8 +3097,6 @@ function membersNode(){
       wireDm(wrap);
       wireCx(wrap, p);
       wireAp(wrap);
-      wireWb(wrap);
-      wireRho(wrap);
     },0);
     return wrap;
   }
@@ -4903,159 +4893,6 @@ function wireDm(scope){
   var sd=scope.querySelector('[data-dmsend]'); if(sd) sd.onclick=doSendDirect;
 }
 
-// ---------- Rückholaktion vermerken (Team) ----------
-// Hält fest, dass dem Mitglied ein Rückhol-Angebot gemacht wurde: Eintrag in die
-// Magicline-Kundenhistorie (falls Scope aktiv) + interne Notiz. Keine Vertragsänderung.
-var WB_PRESETS=['Persönliches Gespräch','1 Monat gratis','Beitragspause angeboten','Rabatt angeboten','Gutschein','Vertragsverlängerung'];
-function openWinback(p){
-  S.wbMemberId=p.id; S.wbMemberName=p.name; S.wbOffer=''; S.wbNote=''; S.wbBusy=false; S.wbResult=null; S.wbOpen=true;
-  render(); setTimeout(function(){ var t=document.getElementById('wbnote'); if(t) t.focus(); },30);
-}
-function closeWinback(){ if(S.wbBusy) return; S.wbOpen=false; S.wbResult=null; render(); }
-async function doWinback(){
-  if(S.wbBusy||!S.wbMemberId) return;
-  var offer=(S.wbOffer||'').trim(), note=(S.wbNote||'').trim();
-  if(!offer && !note){ alert('Bitte kurz beschreiben, was angeboten wurde.'); return; }
-  S.wbBusy=true; render();
-  try{
-    var r=await tapi('/api/team/winback',{method:'POST',body:{id:S.wbMemberId,offer:offer,note:note}});
-    S.wbBusy=false;
-    if(r && r.ok){ S.wbResult=r; }
-    else { alert((r&&r.message)||'Konnte nicht vermerkt werden.'); }
-  }catch(e){ S.wbBusy=false; alert('Verbindung fehlgeschlagen.'); }
-  render();
-}
-function wbModalHTML(){
-  if(!S.wbOpen) return '';
-  var chips=WB_PRESETS.map(function(x){ var on=S.wbOffer===x;
-    return '<button data-wboffer="'+esc(x)+'" style="border:1.5px solid '+(on?TEAL:'#d6dee0')+';background:'+(on?TEAL:'#fff')+';color:'+(on?'#fff':'#0a4958')+';border-radius:20px;font-size:12.5px;font-weight:800;padding:7px 13px;cursor:pointer">'+esc(x)+'</button>';
-  }).join('');
-  var result=S.wbResult
-    ? '<div style="margin-top:14px;background:#e7f6ec;border-radius:12px;padding:13px 15px;font-size:13px;font-weight:700;color:#1d7a3e;line-height:1.5">Vermerkt.'+(S.wbResult.magiclineLogged?' In der Magicline-Kundenhistorie eingetragen ✓':' <span style="color:#8a6d1f">Hinweis: In Magicline konnte es nicht protokolliert werden (Scope fehlt) – lokal ist es festgehalten.</span>')+'</div>'
-    : '';
-  return '<div data-wboverlay="1" style="position:fixed;inset:0;background:rgba(0,18,22,.5);z-index:70;display:flex;align-items:center;justify-content:center;padding:20px">'+
-    '<div data-wbcard="1" style="width:100%;max-width:460px;background:#fff;border-radius:20px;box-shadow:0 30px 70px rgba(0,0,0,.3);padding:22px 24px;max-height:90vh;overflow-y:auto">'+
-      '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px">'+
-        '<div style="min-width:0"><div style="font-size:16px;font-weight:900;letter-spacing:-.3px">Rückholaktion vermerken</div>'+
-          '<div style="font-size:12.5px;color:#8a929a;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">für '+esc(S.wbMemberName||'Mitglied')+'</div></div>'+
-        '<button data-wbx="1" style="border:none;background:#f1f5f6;border-radius:9px;width:32px;height:32px;font-size:18px;line-height:1;color:#6b7780;cursor:pointer;flex-shrink:0">×</button></div>'+
-      '<div style="font-size:12px;font-weight:800;color:#8a929a;margin-bottom:8px">Was wurde angeboten?</div>'+
-      '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px">'+chips+'</div>'+
-      '<textarea id="wbnote" rows="3" maxlength="1000" placeholder="Details (optional) – z. B. „2 Monate 50 %, Rückmeldung bis Freitag"" style="width:100%;padding:11px 13px;border:1.5px solid #dce3e4;border-radius:11px;font-size:14px;background:#fbfcfc;resize:vertical;line-height:1.5">'+esc(S.wbNote||'')+'</textarea>'+
-      '<div style="font-size:11px;color:#a9b1b6;font-weight:600;margin-top:8px;line-height:1.5">Das hält nur fest, dass ein Angebot gemacht wurde (Magicline-Kundenhistorie + interne Notiz). Ein Rabatt/Tarif wird dadurch nicht automatisch gebucht.</div>'+
-      result+
-      '<div style="display:flex;gap:9px;margin-top:16px">'+
-        '<button data-wbcancel="1" style="flex:1;border:1.5px solid #d6dee0;border-radius:11px;background:#fff;color:#42454b;font-weight:800;font-size:13.5px;padding:11px;cursor:pointer">'+(S.wbResult?'Schließen':'Abbrechen')+'</button>'+
-        (S.wbResult?'':'<button data-wbsave="1"'+(S.wbBusy?' disabled':'')+' style="flex:1;border:none;border-radius:11px;background:'+TEAL+';color:#fff;font-weight:800;font-size:13.5px;padding:11px;cursor:pointer">'+(S.wbBusy?'Speichert …':'Vermerken')+'</button>')+
-      '</div>'+
-    '</div></div>';
-}
-function wireWb(scope){
-  if(!S.wbOpen) return;
-  var ov=scope.querySelector('[data-wboverlay]'); if(ov) ov.onclick=closeWinback;
-  var card=scope.querySelector('[data-wbcard]'); if(card) card.onclick=function(e){ e.stopPropagation(); };
-  var x=scope.querySelector('[data-wbx]'); if(x) x.onclick=closeWinback;
-  var cc=scope.querySelector('[data-wbcancel]'); if(cc) cc.onclick=closeWinback;
-  scope.querySelectorAll('[data-wboffer]').forEach(function(b){ b.onclick=function(){ var v=b.getAttribute('data-wboffer'); S.wbOffer=(S.wbOffer===v?'':v); render(); }; });
-  var nt=scope.querySelector('#wbnote'); if(nt) nt.oninput=function(){ S.wbNote=nt.value; };
-  var sv=scope.querySelector('[data-wbsave]'); if(sv) sv.onclick=doWinback;
-}
-
-// ---------- Rückhol-Angebot senden (Admin) – ECHTES Angebot mit rechtssicherem Annahme-Link ----------
-// Öffnet sich aus dem Mitglieds-Profil. Nur Leistungen im Rahmen; Server prüft nochmals hart.
-function openRho(p){
-  S.rhoMemberId=p.id; S.rhoName=p.name; S.rhoBusy=false; S.rhoResult=null; S.rhoMsg='';
-  S.rhoDisc=0; S.rhoDiscWk=0; S.rhoFree=0; S.rhoWaive=false; S.rhoPause=0; S.rhoMsgEdited=false;
-  S.rhoFrame=S.wbFrame||null; S.rhoSuggesting=false; S.rhoOpen=true; render();
-  var suggest=function(){
-    if(!S.rhoFrame||!S.rhoFrame.active) return;   // ohne aktiven Rahmen kein Vorschlag
-    S.rhoSuggesting=true; render();
-    tapi('/api/team/retention',{method:'POST',body:{action:'suggest-offer',memberId:p.id,memberName:p.name}}).then(function(r){
-      S.rhoSuggesting=false;
-      if(r&&r.ok && S.rhoOpen && S.rhoMemberId===p.id){ var d=r.details||{}; S.rhoDisc=d.discountPct||0; S.rhoDiscWk=d.discountWeeks||0; S.rhoFree=d.freeWeeks||0; S.rhoWaive=!!d.waiveActivation; S.rhoPause=d.pauseWeeks||0; if(r.message) S.rhoMsg=r.message; }
-      render();
-    }).catch(function(){ S.rhoSuggesting=false; render(); });
-  };
-  if(!S.rhoFrame){ tapi('/api/team/retention').then(function(r){ if(r&&r.ok){ S.wbFrame=r.frame; S.rhoFrame=r.frame; } render(); suggest(); }).catch(function(){ render(); }); }
-  else suggest();
-}
-function closeRho(){ if(S.rhoBusy) return; S.rhoOpen=false; S.rhoResult=null; render(); }
-function rhoSend(){
-  if(S.rhoBusy||!S.rhoMemberId) return;
-  var details={ discountPct:S.rhoDisc||0, discountWeeks:S.rhoDiscWk||0, freeWeeks:S.rhoFree||0, waiveActivation:!!S.rhoWaive, pauseWeeks:S.rhoPause||0 };
-  if(!details.discountPct && !details.freeWeeks && !details.waiveActivation && !details.pauseWeeks){ alert('Bitte mindestens eine Leistung auswählen.'); return; }
-  S.rhoBusy=true; render();
-  tapi('/api/team/retention',{method:'POST',body:{action:'create-offer',memberId:S.rhoMemberId,memberName:S.rhoName,message:S.rhoMsg||'',details:details}}).then(function(r){
-    S.rhoBusy=false;
-    if(r&&r.ok){ S.rhoResult=r; }
-    else if(r&&r.error==='out_of_frame'){ alert('Über dem Rahmen:\n'+((r.violations||[]).join('\n'))); }
-    else { alert((r&&r.message)||'Angebot konnte nicht erstellt werden.'); }
-    render();
-  }).catch(function(){ S.rhoBusy=false; alert('Verbindung fehlgeschlagen.'); render(); });
-}
-// Ansprache-Text an die aktuellen Werte anpassen (Lena schreibt neu) – ohne Voll-Render,
-// damit die Zahlen-Eingabe den Fokus behält.
-var rhoTimer=null;
-function rhoDetails(){ return { discountPct:S.rhoDisc||0, discountWeeks:S.rhoDiscWk||0, freeWeeks:S.rhoFree||0, waiveActivation:!!S.rhoWaive, pauseWeeks:S.rhoPause||0 }; }
-function rhoRedraft(){
-  var d=rhoDetails();
-  if(!d.discountPct && !d.freeWeeks && !d.waiveActivation && !d.pauseWeeks) return;
-  var h=document.getElementById('rho_msghint'); if(h){ h.textContent='Lena passt den Text an …'; h.style.color='#8a929a'; }
-  tapi('/api/team/retention',{method:'POST',body:{action:'draft-message',memberId:S.rhoMemberId,memberName:S.rhoName,details:d}}).then(function(r){
-    var hint=document.getElementById('rho_msghint');
-    if(r&&r.ok&&r.message){ S.rhoMsg=r.message; S.rhoMsgEdited=false; var ta=document.getElementById('rho_msg'); if(ta) ta.value=r.message; if(hint){ hint.textContent='✓ Text angepasst'; hint.style.color='#1d7a3e'; setTimeout(function(){ var hh=document.getElementById('rho_msghint'); if(hh&&hh.textContent==='✓ Text angepasst') hh.textContent=''; },1800); } }
-    else if(hint){ hint.textContent=''; }
-  }).catch(function(){ var hint=document.getElementById('rho_msghint'); if(hint) hint.textContent=''; });
-}
-function rhoScheduleRedraft(){ if(rhoTimer) clearTimeout(rhoTimer); rhoTimer=setTimeout(function(){ if(S.rhoOpen && !S.rhoMsgEdited) rhoRedraft(); }, 900); }
-function rhoModalHTML(){
-  if(!S.rhoOpen) return '';
-  var f=S.rhoFrame, inner;
-  if(!f){ inner='<div style="text-align:center;padding:34px"><span class="spin"></span></div>'; }
-  else if(!f.active){ inner='<div style="background:#fff6ec;border-radius:12px;padding:14px 16px;font-size:13.5px;font-weight:700;color:#9a6d1f;line-height:1.55">Die Rückholung ist noch nicht aktiviert. Aktiviere sie zuerst im Bereich „Rückholung" und lege den Rahmen fest.</div>'; }
-  else if(S.rhoResult){ var url=(S.rhoResult.offer&&S.rhoResult.offer.url)||''; inner='<div style="background:#e7f6ec;border-radius:12px;padding:14px 16px;font-size:13.5px;font-weight:700;color:#1d7a3e;line-height:1.55">Angebot verschickt ✓<div style="font-size:12px;color:#3a7d52;font-weight:600;margin-top:7px;word-break:break-all">Annahme-Link: '+esc(url)+'</div><div style="font-size:12px;color:#6b7780;font-weight:600;margin-top:7px">Bei Annahme landet ein Vorgang im Posteingang („in Magicline umsetzen"). Den Verlauf siehst du unter „Rückholung".</div></div>'; }
-  else if(S.rhoSuggesting){ inner='<div style="text-align:center;padding:34px 10px"><span class="spin"></span><div style="font-size:12.5px;color:#8a929a;font-weight:600;margin-top:12px">Lena bereitet einen Vorschlag im Rahmen vor …</div></div>'; }
-  else {
-    var numInp=function(id,val,max){ return '<input type="number" id="'+id+'" min="0"'+(max?(' max="'+max+'"'):'')+' value="'+esc(String(val))+'" style="width:80px;padding:9px 11px;border:1.5px solid #dce3e4;border-radius:10px;font-size:14.5px;font-weight:800;text-align:center;background:#fbfcfc;color:#15171B">'; };
-    var row=function(label,hint,ctrl){ return '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #f0f3f3"><div><div style="font-size:12.5px;font-weight:800;color:#15171B">'+label+'</div><div style="font-size:11px;color:#8a929a;font-weight:600">'+hint+'</div></div>'+ctrl+'</div>'; };
-    var fields='';
-    if(f.maxDiscountPct>0){ fields+=row('Rabatt %','max '+f.maxDiscountPct+'%',numInp('rho_disc',S.rhoDisc,f.maxDiscountPct))+row('… für Wochen','max '+f.maxDiscountWeeks,numInp('rho_discwk',S.rhoDiscWk,f.maxDiscountWeeks)); }
-    if(f.maxFreeWeeks>0){ fields+=row('Gratis Wochen','max '+f.maxFreeWeeks,numInp('rho_free',S.rhoFree,f.maxFreeWeeks)); }
-    if(f.maxPauseWeeks>0){ fields+=row('Pause Wochen','max '+f.maxPauseWeeks,numInp('rho_pause',S.rhoPause,f.maxPauseWeeks)); }
-    if(f.waiveActivation){ fields+=row('Aktivierungsgebühr erlassen','39 €','<input type="checkbox" id="rho_waive"'+(S.rhoWaive?' checked':'')+' style="width:22px;height:22px;accent-color:'+TEAL+'">'); }
-    if(!fields) fields='<div style="font-size:12.5px;color:#9a6d1f;font-weight:700;padding:8px 0">Im Rahmen ist aktuell keine Leistung freigegeben. Passe den Rahmen unter „Rückholung" an.</div>';
-    inner='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px"><div style="font-size:12px;font-weight:800;color:#8a929a">Leistungen (nur im Rahmen)</div><span style="font-size:10.5px;font-weight:800;color:#0a4958;background:#e7f1f3;border-radius:20px;padding:3px 9px">✨ Vorschlag von Lena – anpassbar</span></div>'+fields+
-      '<div style="margin-top:14px"><div style="font-size:12px;font-weight:800;color:#8a929a;margin-bottom:7px">Nachricht ans Mitglied</div>'+
-      '<textarea id="rho_msg" rows="3" placeholder="Persönlicher Text – z. B. „Schade, dass du gehen willst! Wir hätten da ein Angebot für dich …"" style="width:100%;padding:11px 13px;border:1.5px solid #dce3e4;border-radius:11px;font-size:14px;background:#fbfcfc;resize:vertical;line-height:1.5;color:#15171B">'+esc(S.rhoMsg||'')+'</textarea>'+
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px"><span id="rho_msghint" style="font-size:11.5px;font-weight:700;color:#8a929a">Ändere die Werte – der Text passt sich an.</span><button data-rhoredraft="1" type="button" style="border:1px solid #cfe0e4;background:#f2f8f9;color:#0a4958;border-radius:9px;font-size:11.5px;font-weight:800;padding:7px 11px;cursor:pointer;flex-shrink:0">↻ Text anpassen</button></div></div>'+
-      '<div style="margin-top:12px;background:#f2f8f9;border-radius:11px;padding:11px 13px;font-size:12px;color:#0a4958;font-weight:700;line-height:1.5">Das Mitglied bekommt eine Nachricht mit persönlichem Annahme-Link – rechtssicher, mit Speicherung von Zeitpunkt + IP bei Annahme.</div>';
-  }
-  var canSend=f&&f.active&&!S.rhoResult&&!S.rhoSuggesting;
-  return '<div data-rhooverlay="1" style="position:fixed;inset:0;background:rgba(0,18,22,.5);z-index:70;display:flex;align-items:center;justify-content:center;padding:20px">'+
-    '<div data-rhocard="1" style="width:100%;max-width:470px;background:#fff;border-radius:20px;box-shadow:0 30px 70px rgba(0,0,0,.3);padding:22px 24px;max-height:90vh;overflow-y:auto">'+
-      '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px"><div><div style="font-size:16px;font-weight:900;letter-spacing:-.3px">Rückhol-Angebot senden</div><div style="font-size:12.5px;color:#8a929a;font-weight:600;margin-top:2px">an '+esc(S.rhoName||'Mitglied')+'</div></div>'+
-      '<button data-rhox="1" style="border:none;background:#f1f5f6;border-radius:9px;width:32px;height:32px;font-size:18px;line-height:1;color:#6b7780;cursor:pointer;flex-shrink:0">×</button></div>'+
-      inner+
-      '<div style="display:flex;gap:9px;margin-top:16px">'+
-        '<button data-rhocancel="1" style="flex:1;border:1.5px solid #d6dee0;border-radius:11px;background:#fff;color:#42454b;font-weight:800;font-size:13.5px;padding:11px;cursor:pointer">'+(S.rhoResult?'Schließen':'Abbrechen')+'</button>'+
-        (canSend?'<button data-rhosend="1"'+(S.rhoBusy?' disabled':'')+' style="flex:1;border:none;border-radius:11px;background:'+TEAL+';color:#fff;font-weight:800;font-size:13.5px;padding:11px;cursor:pointer">'+(S.rhoBusy?'Sendet …':'Angebot senden')+'</button>':'')+
-      '</div>'+
-    '</div></div>';
-}
-function wireRho(scope){
-  if(!S.rhoOpen) return;
-  var ov=scope.querySelector('[data-rhooverlay]'); if(ov) ov.onclick=closeRho;
-  var card=scope.querySelector('[data-rhocard]'); if(card) card.onclick=function(e){ e.stopPropagation(); };
-  var x=scope.querySelector('[data-rhox]'); if(x) x.onclick=closeRho;
-  var cc=scope.querySelector('[data-rhocancel]'); if(cc) cc.onclick=closeRho;
-  var sd=scope.querySelector('[data-rhosend]'); if(sd) sd.onclick=rhoSend;
-  var bindN=function(id,key){ var e=scope.querySelector('#'+id); if(e) e.oninput=function(){ S[key]=parseInt(e.value,10)||0; rhoScheduleRedraft(); }; };
-  bindN('rho_disc','rhoDisc'); bindN('rho_discwk','rhoDiscWk'); bindN('rho_free','rhoFree'); bindN('rho_pause','rhoPause');
-  var w=scope.querySelector('#rho_waive'); if(w) w.onchange=function(){ S.rhoWaive=w.checked; rhoScheduleRedraft(); };
-  var mg=scope.querySelector('#rho_msg'); if(mg) mg.oninput=function(){ S.rhoMsg=mg.value; S.rhoMsgEdited=true; };
-  var rb=scope.querySelector('[data-rhoredraft]'); if(rb) rb.onclick=function(){ S.rhoMsgEdited=false; rhoRedraft(); };
-}
-
 // ---------- Aktions-Link (Team -> Mitglied, Self-Service per Auto-Login) ----------
 var ALK_ACTIONS=[
   ['payment','Zahlungsdaten & Bankverbindung','IBAN / Zahlungsart ändern','<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>'],
@@ -5158,11 +4995,7 @@ function vertragCard(p){
     }
     if(btns.length) actions='<div style="margin-top:12px;padding-top:12px;border-top:1px solid #f0f3f4;display:flex;gap:9px;flex-wrap:wrap">'+btns.join('')+'</div>';
   }
-  // Rückholaktion vermerken – reines Festhalten; der Server verlangt admin.manage, daher nur für Admins (A-0397).
-  var retention = (ct.contractId && isAdmin())
-    ? '<div style="'+(actions?'margin-top:9px':'margin-top:12px;padding-top:12px;border-top:1px solid #f0f3f4')+'"><button data-wbopen="1" style="display:inline-flex;align-items:center;gap:7px;border:1.5px solid #cfe0e4;border-radius:10px;background:#f2f8f9;color:#0a4958;font-weight:800;font-size:12.5px;padding:9px 13px;cursor:pointer">↩ Rückholaktion vermerken</button></div>'
-    : '';
-  return profileCard('Vertrag', rows+actions+retention);
+  return profileCard('Vertrag', rows+actions);
 }
 function openCancel(p){
   var ct=p.contract||{};
@@ -5722,107 +5555,6 @@ function placeholderNode(title){
 }
 
 // ---------- main render ----------
-// ---------- Rückholung: Angebots-Rahmen für die KI (nur Admin) ----------
-function loadWb(){
-  S.wbLoaded=true;
-  tapi('/api/team/retention').then(function(r){ if(r&&r.ok){ S.wbFrame=r.frame||null; S.wbOffers=r.offers||[]; S.wbStored=(r.stored!==false); S.rhOffersLoaded=true; } render(); }).catch(function(){ render(); });
-}
-// Angebote leicht nachladen (für Dashboard-Karte & Profil-Nachweis).
-function loadRetentionOffers(){
-  if(!isAdmin()){ S.rhOffersLoaded=true; return; }
-  tapi('/api/team/retention').then(function(r){ if(r&&r.ok){ S.wbFrame=r.frame; S.wbOffers=r.offers||[]; S.wbStored=(r.stored!==false); } S.rhOffersLoaded=true; scheduleRender(); }).catch(function(){ S.rhOffersLoaded=true; });
-}
-// Prominente Dashboard-Karte: angenommene Rückhol-Angebote.
-function dashRetentionCard(){
-  var accepted=(S.wbOffers||[]).filter(function(o){ return o.status==='accepted'; }).sort(function(a,b){ return (b.acceptedAt||0)-(a.acceptedAt||0); });
-  if(!accepted.length) return '';
-  var dshort=function(ts){ if(!ts) return ''; try{ return new Date(ts).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'}); }catch(e){ return ''; } };
-  var rows=accepted.slice(0,5).map(function(o){
-    return '<div class="lrow" data-rhprof="'+esc(o.memberId)+'" style="display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid rgba(255,255,255,.16);cursor:pointer"><div style="width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0">🎉</div><div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(o.memberName||('Mitglied '+o.memberId))+'</div><div style="font-size:12px;color:#d5f2e2;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(o.summary||'')+(o.acceptedAt?(' · '+dshort(o.acceptedAt)):'')+'</div></div><span style="font-size:17px;color:#fff;opacity:.7;flex-shrink:0">›</span></div>';
-  }).join('');
-  return '<div style="background:linear-gradient(150deg,#1d9a4e,#127a3c);border-radius:20px;box-shadow:0 14px 34px rgba(18,122,60,.3);padding:18px 20px;margin-bottom:16px">'+
-    '<div style="display:flex;align-items:center;gap:12px"><div style="width:42px;height:42px;border-radius:13px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">🎉</div><div style="min-width:0"><div style="font-size:16.5px;font-weight:900;color:#fff;letter-spacing:-.3px">'+accepted.length+' Rückhol-Angebot'+(accepted.length===1?'':'e')+' angenommen</div><div style="font-size:12.5px;color:#d5f2e2;font-weight:600;margin-top:1px">Diese Mitglieder bleiben – jetzt in Magicline umsetzen.</div></div></div>'+
-    rows+'</div>';
-}
-// Profil-Karte: Rückhol-Angebote dieses Mitglieds inkl. rechtsverbindlichem Nachweis.
-function memberOffersCard(p){
-  if(!isAdmin()) return '';
-  var offers=(S.wbOffers||[]).filter(function(o){ return String(o.memberId)===String(p.id); }).sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
-  if(!offers.length) return '';
-  var stColor={sent:'#C77A2E',accepted:'#1d7a3e',declined:'#8a929a',expired:'#8a929a'};
-  var stLabel={sent:'Verschickt',accepted:'Angenommen',declined:'Abgelehnt',expired:'Abgelaufen'};
-  var dfull=function(ts){ if(!ts) return ''; try{ return new Date(ts).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } };
-  var accepted=offers.filter(function(o){ return o.status==='accepted'; }).length;
-  var rows=offers.map(function(o){ var c=stColor[o.status]||'#8a929a';
-    var proof=(o.status==='accepted'&&o.acceptedAt)?'<div style="margin-top:9px;background:#e7f6ec;border:1px solid #bfe6cd;border-radius:12px;padding:11px 13px"><div style="font-size:12.5px;font-weight:900;color:#1d7a3e">✓ Rechtsverbindlich angenommen</div><div style="font-size:11.5px;color:#3a7d52;font-weight:600;margin-top:3px">am '+esc(dfull(o.acceptedAt))+' Uhr'+(o.acceptIp?('<br>Nachweis-IP: '+esc(o.acceptIp)):'')+'</div></div>':'';
-    var msg=o.message?'<div style="font-size:12px;color:#6b7780;font-weight:600;margin-top:6px;line-height:1.45;white-space:pre-wrap;background:#f6f8f9;border-radius:9px;padding:9px 11px">„'+esc(o.message)+'"</div>':'';
-    return '<div style="padding:13px 0;border-top:1px solid #f0f3f3"><div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:800;color:#0a4958">'+esc(o.summary||'')+'</div><div style="font-size:11px;color:#9aa6aa;font-weight:600;margin-top:2px">von '+esc(o.createdBy||'—')+(o.createdAt?(' · '+dfull(o.createdAt)):'')+'</div></div><span style="font-size:11px;font-weight:800;color:'+c+';background:'+c+'18;border-radius:20px;padding:4px 10px;flex-shrink:0">'+(stLabel[o.status]||o.status)+'</span></div>'+msg+proof+'</div>';
-  }).join('');
-  var head=accepted?'<span style="font-size:11px;font-weight:800;color:#1d7a3e;background:#e7f6ec;border-radius:20px;padding:3px 10px">'+accepted+'× angenommen</span>':'';
-  return '<div style="margin-top:18px;background:#fff;border-radius:20px;box-shadow:0 14px 38px rgba(4,33,40,.09);padding:20px 24px"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><div style="font-size:15px;font-weight:900;letter-spacing:-.2px;color:#15171B">Rückhol-Angebote</div><div style="font-size:11.5px;color:#8a929a;font-weight:600;margin-top:1px">Verbindliche Annahme mit Zeit + IP als Nachweis.</div></div>'+head+'</div>'+rows+'</div>';
-}
-function wbSave(){
-  if(S.wbSaving) return;
-  var g=function(id){ var e=document.getElementById(id); return e; };
-  var iv=function(id){ var e=g(id); return e?(parseInt(e.value,10)||0):0; };
-  var frame={
-    active: g('wb_active')?g('wb_active').checked:false,
-    autopilot: g('wb_autopilot')?g('wb_autopilot').checked:false,
-    maxDiscountPct: iv('wb_disc'), maxDiscountWeeks: iv('wb_discwk'),
-    maxFreeWeeks: iv('wb_free'), maxPauseWeeks: iv('wb_pause'),
-    waiveActivation: g('wb_waive')?g('wb_waive').checked:false,
-    notes: g('wb_notes')?g('wb_notes').value:''
-  };
-  S.wbSaving=true; S.wbSaved=false; render();
-  tapi('/api/team/retention',{method:'POST',body:{action:'set-frame',frame:frame}}).then(function(r){ S.wbSaving=false; if(r&&r.ok){ S.wbFrame=r.frame; S.wbSaved=true; S.wbStored=(r.stored!==false); } else { alert('Speichern fehlgeschlagen.'); } render(); }).catch(function(){ S.wbSaving=false; alert('Verbindung fehlgeschlagen.'); render(); });
-}
-function wbNode(){
-  var node=el('<div class="scrl" style="flex:1;min-height:0;overflow-y:auto;padding:24px 28px 44px"></div>');
-  if(!S.wbFrame){ node.innerHTML='<div style="display:flex;align-items:center;justify-content:center;padding:70px"><span class="spin"></span></div>'; return node; }
-  var f=S.wbFrame;
-  var CARD='background:#fff;border-radius:16px;box-shadow:0 10px 26px rgba(4,33,40,.07);padding:18px 20px;margin-bottom:16px';
-  var lbl='font-size:12.5px;font-weight:800;color:#15171B';
-  var hint='font-size:11.5px;color:#8a929a;font-weight:600;margin-top:2px';
-  var inp='width:90px;padding:10px 12px;border:1.5px solid #dce3e4;border-radius:10px;font-size:15px;font-weight:800;color:#15171B;background:#fbfcfc;text-align:center';
-  var toggle=function(id,checked){ return '<label style="position:relative;display:inline-block;width:46px;height:27px;flex-shrink:0"><input type="checkbox" id="'+id+'"'+(checked?' checked':'')+' style="opacity:0;width:0;height:0"><span style="position:absolute;inset:0;background:'+(checked?TEAL:'#cfd8da')+';border-radius:20px;transition:.2s"></span><span style="position:absolute;top:3px;left:'+(checked?'22px':'3px')+';width:21px;height:21px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)"></span></label>'; };
-  var row=function(labelTxt,hintTxt,control){ return '<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid #f0f3f3"><div style="min-width:0"><div style="'+lbl+'">'+labelTxt+'</div><div style="'+hint+'">'+hintTxt+'</div></div>'+control+'</div>'; };
-
-  var intro='<div style="'+CARD+'"><div style="display:flex;align-items:center;gap:12px"><div style="width:44px;height:44px;border-radius:13px;background:linear-gradient(150deg,#0e6072,#063540);display:flex;align-items:center;justify-content:center;color:#fff">'+IC.wb+'</div><div><div style="font-size:16px;font-weight:900;color:#15171B">Rückhol-Rahmen</div><div style="font-size:12.5px;color:#6b7780;font-weight:600;margin-top:2px">Deine Obergrenzen. Die KI verhandelt nur innerhalb – nie darüber.</div></div></div></div>';
-
-  var settings='<div style="'+CARD+'">'+
-    '<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:4px"><div><div style="'+lbl+'">Rückholung aktiv</div><div style="'+hint+'">Solange aus, darf die KI keine Angebote machen.</div></div>'+toggle('wb_active',f.active)+'</div>'+
-    row('Auto-Pilot','KI antwortet im Rahmen selbst, eskaliert bei Deal/Überschreitung.',toggle('wb_autopilot',f.autopilot))+
-    row('Max. Rabatt','in Prozent','<input type="number" id="wb_disc" min="0" max="100" value="'+esc(String(f.maxDiscountPct))+'" style="'+inp+'">')+
-    row('… für max. Wochen','Dauer des Rabatts','<input type="number" id="wb_discwk" min="0" value="'+esc(String(f.maxDiscountWeeks))+'" style="'+inp+'">')+
-    row('Max. gratis Wochen','freie Trainingswochen','<input type="number" id="wb_free" min="0" value="'+esc(String(f.maxFreeWeeks))+'" style="'+inp+'">')+
-    row('Max. Beitragspause','Wochen, statt Kündigung','<input type="number" id="wb_pause" min="0" value="'+esc(String(f.maxPauseWeeks))+'" style="'+inp+'">')+
-    row('Aktivierungsgebühr erlassen','39 € dürfen erlassen werden',toggle('wb_waive',f.waiveActivation))+
-    '<div style="padding-top:14px;border-top:1px solid #f0f3f3"><div style="'+lbl+';margin-bottom:8px">Leitplanken für die KI (optional)</div><textarea id="wb_notes" rows="3" placeholder="z. B. Rabatt nur bei Kündigung; nicht für Flex-Tarif; freundlich bleiben." style="width:100%;padding:12px 14px;border:1.5px solid #dce3e4;border-radius:12px;font-size:14px;background:#fbfcfc;resize:vertical;font-family:inherit;color:#15171B">'+esc(f.notes||'')+'</textarea></div>'+
-    (S.wbStored===false?'<div style="margin-top:12px;background:#fdecec;border:1px solid #f0c7c1;border-radius:11px;padding:11px 13px;font-size:12.5px;font-weight:700;color:#b5402f;line-height:1.5">⚠️ Der Speicher ist gerade nicht erreichbar – Änderungen bleiben evtl. nicht erhalten. Bitte KV/Upstash in Vercel prüfen.</div>':'')+
-    '<div style="display:flex;align-items:center;gap:12px;margin-top:16px"><button data-wbsave="1"'+(S.wbSaving?' disabled':'')+' style="flex:1;border:none;border-radius:12px;background:'+TEAL+';color:#fff;font-weight:800;font-size:14.5px;padding:13px;cursor:pointer">'+(S.wbSaving?'Speichert …':'Rahmen speichern')+'</button>'+(S.wbSaved?'<span style="font-size:13px;font-weight:800;color:#1d7a3e;white-space:nowrap">✓ Gespeichert</span>':'')+'</div>'+
-  '</div>';
-
-  var offers=S.wbOffers||[];
-  var stColor={sent:'#C77A2E',accepted:'#1d7a3e',declined:'#8a929a',expired:'#8a929a'};
-  var stLabel={sent:'Verschickt',accepted:'Angenommen',declined:'Abgelehnt',expired:'Abgelaufen'};
-  var dfmt=function(ts){ if(!ts) return ''; try{ return new Date(ts).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'}); }catch(e){ return ''; } };
-  var offHtml=offers.length? offers.map(function(o){
-    var c=stColor[o.status]||'#8a929a';
-    var meta='von '+esc(o.createdBy||'—')+(o.createdAt?(' · '+dfmt(o.createdAt)):'');
-    var msg=o.message?'<div style="font-size:12px;color:#4a5560;font-weight:600;margin-top:7px;line-height:1.45;white-space:pre-wrap;background:#f6f8f9;border-radius:9px;padding:9px 11px">„'+esc(o.message)+'"</div>':'';
-    var proof=(o.status==='accepted'&&o.acceptedAt)?'<div style="font-size:11.5px;color:#1d7a3e;font-weight:800;margin-top:7px">✓ Angenommen '+esc(dfmt(o.acceptedAt))+(o.acceptIp?(' · Nachweis-IP '+esc(o.acceptIp)):'')+'</div>':'';
-    return '<div style="padding:13px 0;border-top:1px solid #f0f3f3"><div style="display:flex;align-items:flex-start;gap:12px"><div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:800;color:#15171B">'+esc(o.memberName||('Mitglied '+o.memberId))+'</div><div style="font-size:12.5px;color:#0a4958;font-weight:700;margin-top:2px">'+esc(o.summary||'')+'</div><div style="font-size:11px;color:#9aa6aa;font-weight:600;margin-top:2px">'+meta+'</div></div><span style="font-size:11px;font-weight:800;color:'+c+';background:'+c+'18;border-radius:20px;padding:4px 10px;flex-shrink:0">'+(stLabel[o.status]||o.status)+'</span></div>'+msg+proof+'</div>';
-  }).join('') : '<div style="font-size:13px;color:#8a929a;font-weight:600;padding:16px 0">Noch keine Angebote verschickt. Öffne ein Mitglied und tippe auf „↩ Rückhol-Angebot".</div>';
-  var offersCard='<div style="'+CARD+'"><div style="font-size:13px;font-weight:900;color:#15171B;letter-spacing:-.2px;margin-bottom:2px">Angebote &amp; Verlauf</div><div style="font-size:11.5px;color:#8a929a;font-weight:600;margin-bottom:4px">Jedes Angebot: was, von wem, der Text ans Mitglied und – bei Annahme – Zeit + IP als Nachweis. Den kompletten Chatverlauf findest du im Posteingang.</div>'+offHtml+'</div>';
-
-  node.innerHTML='<div style="max-width:640px">'+intro+settings+offersCard+'</div>';
-  setTimeout(function(){
-    var b=node.querySelector('[data-wbsave]'); if(b) b.onclick=wbSave;
-    // Sofortige optische Rückmeldung beim Umlegen der Schalter (sonst wirkt es „tot").
-    ['wb_active','wb_autopilot','wb_waive'].forEach(function(id){ var cb=node.querySelector('#'+id); if(cb){ cb.onchange=function(){ S.wbSaved=false; var sp=cb.parentNode.querySelectorAll('span'); if(sp[0]) sp[0].style.background=cb.checked?TEAL:'#cfd8da'; if(sp[1]) sp[1].style.left=cb.checked?'22px':'3px'; }; } });
-  },0);
-  return node;
-}
 // ---------- Lena & Magicline (Admin) ----------
 // Integrationsstatus: Scopes (grün = gesehen, gelb = unbekannt, rot = 403 gemerkt),
 // Webhook-Zähler, Event-Bus (Duplikate/Fehler), Audit der Agenten, Metriken.
@@ -6145,8 +5877,8 @@ function journeyStatusCard(p){
 function render(){
   if(!S.token){ renderLogin(); return; }
   if(!canSee(S.screen)) S.screen='dash';   // kein Admin-Bereich für Angestellte (Sicherheitsnetz)
-  var titles={dash:'Übersicht',inbox:'Posteingang',members:'Mitglieder',newmembers:'Neue Mitglieder',appts:'Termine',trial:'Probetraining',help:'Hilfe-Artikel',stats:'Statistiken',msg:'Nachrichten',leads:'Leads',tester:'App-Tester',kassenbuch:'Kassenbuch',feedback:'App-Feedback',wb:'Rückholung',community:'Community',shoporders:'Bestellungen',finn:'Lena & Magicline',journeys:'WhatsApp-Journeys'};
-  var subs={dash:'Dein Studio auf einen Blick',inbox:'Alle Vorgänge & Anfragen',members:'Mitgliederverwaltung',newmembers:'Zuletzt beigetreten – automatisch aus Magicline',appts:'Anfragen & Buchungen',trial:'Schnell ein Probetraining buchen',help:'Wissensdatenbank verwalten',stats:'Auswertungen & Trends',msg:'Rundnachricht & Direktnachricht',leads:'Interessenten-Pipeline',tester:'Anmeldungen für den geschlossenen App-Test',kassenbuch:'Barkasse führen, prüfen & Monate abschließen',feedback:'Anonymes Kunden-Feedback aus der App',wb:'Angebots-Rahmen für die KI-Rückholung',community:'Trainingspartner moderieren',shoporders:'Bestellungen aus dem Online-Shop',finn:'Agenten, Scopes, Webhooks und Prüfpfad',journeys:'Leads, Onboarding, Motivation und Comeback per WhatsApp'};
+  var titles={dash:'Übersicht',inbox:'Posteingang',members:'Mitglieder',newmembers:'Neue Mitglieder',appts:'Termine',trial:'Probetraining',help:'Hilfe-Artikel',stats:'Statistiken',msg:'Nachrichten',leads:'Leads',tester:'App-Tester',kassenbuch:'Kassenbuch',feedback:'App-Feedback',community:'Community',shoporders:'Bestellungen',finn:'Lena & Magicline',journeys:'WhatsApp-Journeys'};
+  var subs={dash:'Dein Studio auf einen Blick',inbox:'Alle Vorgänge & Anfragen',members:'Mitgliederverwaltung',newmembers:'Zuletzt beigetreten – automatisch aus Magicline',appts:'Anfragen & Buchungen',trial:'Schnell ein Probetraining buchen',help:'Wissensdatenbank verwalten',stats:'Auswertungen & Trends',msg:'Rundnachricht & Direktnachricht',leads:'Interessenten-Pipeline',tester:'Anmeldungen für den geschlossenen App-Test',kassenbuch:'Barkasse führen, prüfen & Monate abschließen',feedback:'Anonymes Kunden-Feedback aus der App',community:'Trainingspartner moderieren',shoporders:'Bestellungen aus dem Online-Shop',finn:'Agenten, Scopes, Webhooks und Prüfpfad',journeys:'Leads, Onboarding, Motivation und Comeback per WhatsApp'};
   var content;
   if(S.screen==='inbox') content=inboxNode();
   else if(S.screen==='dash') content=dashNode();
@@ -6161,7 +5893,6 @@ function render(){
   else if(S.screen==='kassenbuch') content=kassenbuchNode();
   else if(S.screen==='feedback') content=feedbackNode();
   else if(S.screen==='newmembers') content=newMembersNode();
-  else if(S.screen==='wb') content=wbNode();
   else if(S.screen==='community') content=communityNode();
   else if(S.screen==='shoporders') content=shopOrdersNode();
   else if(S.screen==='finn') content=finnNode();
@@ -6174,7 +5905,7 @@ function render(){
 // Profil zu /team/mitglieder/<interne-id>. So sind Ansichten teilbar/bookmarkbar
 // und Reload/Zurück führen wieder dorthin. Greift nur, wenn die Seite wirklich
 // unter /team ausgeliefert wird (Guard) – beim direkten Öffnen der Datei bleibt die URL unberührt.
-var SCREEN2SLUG={ dash:'', inbox:'posteingang', members:'mitglieder', newmembers:'neue-mitglieder', appts:'termine', trial:'probetraining', help:'hilfe', stats:'statistiken', msg:'nachrichten', leads:'leads', tester:'tester', kassenbuch:'kassenbuch', feedback:'feedback', wb:'rueckholung', community:'community', finn:'finn', journeys:'journeys', shoporders:'bestellungen' };
+var SCREEN2SLUG={ dash:'', inbox:'posteingang', members:'mitglieder', newmembers:'neue-mitglieder', appts:'termine', trial:'probetraining', help:'hilfe', stats:'statistiken', msg:'nachrichten', leads:'leads', tester:'tester', kassenbuch:'kassenbuch', feedback:'feedback', community:'community', finn:'finn', journeys:'journeys', shoporders:'bestellungen' };
 var SLUG2SCREEN={}; Object.keys(SCREEN2SLUG).forEach(function(k){ if(SCREEN2SLUG[k]) SLUG2SCREEN[SCREEN2SLUG[k]]=k; });
 var urlRestoring=false;   // true während Boot/Popstate/Login-Restore -> replaceState statt pushState
 function underTeam(){ try{ return /^\/team(\/|$)/.test(location.pathname||''); }catch(e){ return false; } }
@@ -6217,7 +5948,7 @@ function goScreen(k){
   if(!canSee(k)) k='dash';   // Angestellte werden aus Admin-Bereichen sanft umgeleitet
   if(k!=='inbox' && S.selMode){ S.selMode=false; S.selected={}; S.bulkMenu=''; }   // Auswahlmodus beim Verlassen des Postfachs beenden
   S.screen=k; S.navOpen=false; syncUrl(true);
-  if(k==='dash'){ loadUtil(); loadLiveCheckins(); if(isAdmin()){ loadChurn(); loadDues(); loadRetentionOffers(); } if(!S.convs.length && !S.loading) loadInbox(); }
+  if(k==='dash'){ loadUtil(); loadLiveCheckins(); if(isAdmin()){ loadChurn(); loadDues(); } if(!S.convs.length && !S.loading) loadInbox(); }
   if(k==='members'){ S.profile=null; if(!S.membersLoaded){ loadMembers(); return; } }
   if(k==='appts' && !S.convs.length && !S.loading){ loadInbox(); return; }
   if(k==='trial'){ if(S.trSlots==null){ loadTrialSlots(); return; } }
@@ -6229,7 +5960,6 @@ function goScreen(k){
   if(k==='kassenbuch'){ if(!S.kbLoaded){ loadKassenbuch(); return; } }
   if(k==='feedback'){ if(!S.fbLoaded){ loadFeedback(); return; } }
   if(k==='newmembers'){ if(!S.newMembersLoaded){ loadNewMembers(); return; } }
-  if(k==='wb'){ if(!S.wbLoaded){ loadWb(); return; } }
   if(k==='community'){ if(!S.commLoaded){ loadCommunity(); return; } }
   if(k==='finn'){ loadFinn(); return; }
   if(k==='journeys'){ loadJourneys(); return; }
