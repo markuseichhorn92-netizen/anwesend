@@ -56,7 +56,7 @@ const COACH = { ok: true, available: true, enrolled: true, week: 2, totalWeeks: 
 const VORGANG = { id: 'v1', ref: 'FI-1', subject: 'Frage', status: 'offen', unread: false, createdAt: Date.now() - 8e5, messages: [{ from: 'team', text: 'Hallo!', at: Date.now() - 7e5 }] };
 const ME = { ok: true, profile: { firstName: 'Max', lastName: 'Muster' }, contract: { rateName: 'Premium', active: true }, membershipActive: true };
 
-const SCREENS = ['home', 'tag', 'ern', 'coach', 'profil', 'data', 'contract', 'account', 'appt', 'checkin', 'referral', 'checkins', 'postfach', 'help', 'settings', 'card', 'fort', 'figur', 'inbody', 'morning', 'abo', 'recht', 'impressum', 'datenschutz', 'agb', 'blog', 'insta', 'social', 'finnusage'];
+const SCREENS = ['home', 'tag', 'ern', 'coach', 'profil', 'data', 'contract', 'account', 'appt', 'checkin', 'referral', 'checkins', 'postfach', 'help', 'settings', 'card', 'fort', 'figur', 'inbody', 'morning', 'abo', 'recht', 'impressum', 'datenschutz', 'agb', 'blog', 'social', 'finnusage'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webp': 'image/webp', '.ico': 'image/x-icon' };
 
 // Eigener Server statt page.route: Request-Interception schaltet in Chromium den
