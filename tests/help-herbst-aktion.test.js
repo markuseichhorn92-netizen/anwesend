@@ -106,7 +106,7 @@ const OLD = /0651 603 443 42|0651 493 688 19|49368819/;
   const seedArts = require(path.join(ROOT, 'lib/helpSeed.js'));
   const html = fs.readFileSync(path.join(ROOT, 'mitglieder.html'), 'utf8');
   ok('5. eingebaute Artikel und Erstbefüllung ohne alte Nummer', !help.some((a) => OLD.test(a.body)) && !seedArts.some((a) => OLD.test(a.body)) && help.some((a) => a.body.indexOf(NEW) >= 0));
-  ok('5a. Mitglieder-App ohne alte Nummer, Impressum mit neuer, kein öffentlicher WhatsApp-Link (16.11.2026)', !OLD.test(html) && /tel:'0651 308524'/.test(html) && !/wa\.me\//.test(html));
+  ok('5a. Mitglieder-App ohne alte Nummer, Impressum mit neuer, öffentlicher WhatsApp-Link nur auf Lena-Nummer 17756184723 (A-0364, 17.12.2026)', !OLD.test(html) && /tel:'0651 308524'/.test(html) && (html.match(/wa\.me\/[0-9]+/g) || []).every((m) => m === 'wa.me/17756184723'));
   const Rt = require(path.join(ROOT, 'lib/finn/runtime.js'));
   ok('5b. Lena (BRAND) nennt die neue Nummer', Rt.BRAND.indexOf('Tel. ' + NEW) >= 0 && !OLD.test(Rt.BRAND));
   const ai = fs.readFileSync(path.join(ROOT, 'lib/ai.js'), 'utf8');
