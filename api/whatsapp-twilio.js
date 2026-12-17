@@ -114,7 +114,7 @@ module.exports = async function handler(req, res) {
       // Übernahme durch einen Menschen (A-0365): Lena schweigt komplett (keine KI, kein Lead-Agent,
       // keine Auto-Antwort, keine Links). Nachricht + Medien still protokollieren, Team alarmieren.
       if (v.takeover && v.takeover.by) {
-        await Inbox.reply(memberId, v.id, msg.text || '', null, { media: msg.media });
+        await Inbox.reply(memberId, v.id, msg.text || '', null, { media: msg.media, voice: !!msg.voice });
         handled++; WAAssistant.waLog('takeover', { provider: 'twilio' });
         continue;
       }
@@ -146,7 +146,7 @@ module.exports = async function handler(req, res) {
         if (lr && lr.handled) { handled++; continue; }
       }
       if (isLead) {
-        await SR.applyMemberReply(memberId, v.id, msg.text); handled++;
+        await SR.applyMemberReply(memberId, v.id, msg.text, { voice: !!msg.voice, media: msg.voice ? msg.media : undefined }); handled++;
         const fresh = await Inbox.get(memberId, v.id);
         await LF.onLeadMessage({ memberId: memberId, vorgang: fresh || v, phone: msg.from, profileName: msg.name, firstContact: firstContact });
       } else if (WA_ASSISTANT && AI.hasAI && WA.hasWhatsApp) {
@@ -155,7 +155,7 @@ module.exports = async function handler(req, res) {
         handled++;
         try { await WAAssistant.handleInbound({ req: req, memberId: memberId, msg: inMsg, vorgang: v }); } catch (e) { WAAssistant.waLog('error', { name: String(e && e.name) }); }
       } else {
-        await SR.applyMemberReply(memberId, v.id, msg.text); handled++;
+        await SR.applyMemberReply(memberId, v.id, msg.text, { voice: !!msg.voice, media: msg.voice ? msg.media : undefined }); handled++;
       }
     } catch (e) { WAAssistant.waLog('loop_error', { name: String(e && e.name) }); }
   }
