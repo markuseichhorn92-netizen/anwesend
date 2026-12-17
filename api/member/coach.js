@@ -86,7 +86,7 @@ const SCREENS = {
   appt: 'Termine', checkins: 'Check-in-Verlauf', fort: 'Fortschritt',
   card: 'Mitgliedskarte', referral: 'Freunde werben', postfach: 'Postfach',
   help: 'Hilfe & Kontakt', settings: 'Einstellungen', home: 'Übersicht',
-  inbody: 'InBody-Analyse', figur: 'Figur-Check', ern: 'Ernährung (Upfit)',
+  inbody: 'InBody-Analyse', figur: 'Figur-Check', ern: 'Ernährung',
 };
 function extractLink(answer) {
   let link = null;

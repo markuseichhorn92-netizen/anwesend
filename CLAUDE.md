@@ -251,6 +251,8 @@ Jetzt: **18 Jahre für Probetraining und Mitgliedschaft, ohne Ausnahme.**
 
 ## Partner Upfit – Ernährung protokollieren (September 2026)
 
+> **17.12.2026 (A-0393): UpFit wird nicht mehr genutzt und nie mehr empfohlen.** Lena (App-Coach, WhatsApp, FINN-Wissen) verweist bei Ernährung auf das Ernährungsmodul der Fit-Inn-Trier-App (Texte zentral in `lib/ernModul.js`). Der Upfit-Tab/-Einstieg in der Web-App ist noch da; abschalten ohne Deployment mit `FEATURE_UPFIT=0`. Rückweg dieser Änderung: `git revert` des A-0393-Commits.
+
 Fit-Inn hat eine Partnerschaft mit Upfit (Up Gesundheit GmbH, Hamburg). Das
 Partnerportal `https://fit-inn-trier.upfit.io/` ist ein White-Label-Portal mit
 eigenem Konto, eigener App, eigenen AGB.
