@@ -28,6 +28,7 @@ async function run() {
   const r = await AI.askHelp('Wann habt ihr offen?', [{ t: 'Öffnungszeiten', body: 'Mo–Fr 6–23 Uhr.' }]);
   ok('4. Aufruf geht an api.anthropic.com/v1/messages', call && call.url === 'https://api.anthropic.com/v1/messages' && call.headers['x-api-key'] === 'test-key');
   ok('5. Antwort kommt zurück', r.ok === true && /23 Uhr/.test(r.answer));
+  ok('5b. 5er-Modell bekommt kein temperature (API lehnt es ab)', !('temperature' in call.body));
   ok('6. Sicherheitsregeln stehen im System-Text', JSON.stringify(call.body.system).includes('SICHERHEITSREGELN'));
 
   // 3) Ausgabe-Regeln
