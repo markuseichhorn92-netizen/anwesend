@@ -133,6 +133,13 @@ module.exports = async function handler(req, res) {
     const con = await require('../../lib/journeys/consent').get(p);
     return J({ ok: true, service: !!con.service, marketing: !!con.marketing, suppressed: !!con.suppressed, src: con.src || null });
   }
+  // Nummer zum Probetraining-Haken (A-0377): die Prüfung der Bestätigungen holt sie über die E-Mail der Buchung.
+  if (req.method === 'GET' && q.view === 'optin') {
+    if (!Cap.requireCap(sess, 'member.read', res)) return;
+    const o = await require('../../lib/journeys/optin').lookup(String(q.email || ''));
+    if (!o) return J({ ok: true, found: false });
+    return J({ ok: true, found: true, phone: o.phone, at: o.at, src: o.src });
+  }
   if (!Cap.requireCap(sess, 'admin.manage', res)) return;
   if (!TA.isAdmin(sess)) return J({ ok: false, error: 'forbidden' }, 403);
 
