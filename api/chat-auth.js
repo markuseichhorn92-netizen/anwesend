@@ -46,7 +46,7 @@ module.exports = async function handler(req, res) {
       case 'status': { const s = await Auth.getSession(o); return out(200, s.ok ? { ok: true, vorname: s.firstName, stufe: s.level, frisch: s.fresh, gueltigBis: s.expiresAt } : { ok: false }); }
       case 'abmelden': return out(200, await Auth.logout(o));
       case 'erneuern': return out(200, await Auth.startRenew(o));
-      case 'dokument': return out(200, await Auth.document(Object.assign(o, { kind: d.art, range: d.zeitraum })));
+      case 'dokument': return out(200, await Auth.document(Object.assign(o, { kind: d.art, text: d.text })));
       case 'link': return out(200, await Auth.personalLink(Object.assign(o, { screen: d.ziel })));
       default: return out(400, { ok: false });
     }
