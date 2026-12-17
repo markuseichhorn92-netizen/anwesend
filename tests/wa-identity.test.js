@@ -108,12 +108,15 @@ const inbound = (from, text, memberId) => WAA.handleInbound({ req: { headers: { 
   ok('5. Formate', WAI.parseDob('24.05.1990') === '1990-05-24' && WAI.parseDob('24.5.90') === '1990-05-24' && WAI.parseDob('1990-05-24') === '1990-05-24'
     && WAI.parseDob('24/05/1990') === '1990-05-24' && WAI.parseDob('31.02.1990') === null && WAI.parseDob('hallo') === null);
 
-  // 8. viele Einträge, gleiches Geburtsdatum → Mitglied mit laufendem Vertrag wird gewählt (auch jenseits Platz 6)
+  // 8. viele Einträge an einer Nummer (9× Interessent + 1 Mitglied) → GENAU EIN aktives Mitglied wird ohne Rückfrage gewählt (A-0379)
   replies.length = 0;
   const w8 = await WAI.resolve({ from: '4915100000088' });
-  await WAI.pickTurn({ msg: { from: '4915100000088', text: 'Wann kann ich kündigen?' }, memberId: w8.memberId, vorgang: { id: 'p8' }, pick: w8.pick });
-  const r8 = await WAI.pickTurn({ msg: { from: '4915100000088', text: '28. Dezember 1992' }, memberId: w8.memberId, vorgang: { id: 'p8' }, pick: w8.pick });
-  ok('8. 10 Einträge, 5× gleiches Geburtsdatum → aktives Mitglied gewählt', r8 && r8.picked === '5100' && r8.replay === 'Wann kann ich kündigen?', JSON.stringify(r8));
+  ok('8. 10 Einträge, nur einer MEMBER mit laufendem Vertrag → der wird gewählt', w8.via === 'phone' && w8.memberId === '5100' && !w8.pick, JSON.stringify(w8).slice(0, 200));
+  // 8b. zwei aktive Mitglieder an einer Nummer → weiter mit Geburtsdatum-Frage (nie raten)
+  ACTIVE[5000] = true; PEOPLE[5000].status = 'MEMBER'; await R.store.del && R.store.del('wa:act:5000').catch(() => {});
+  const w8b = await WAI.resolve({ from: '4915100000088' });
+  ok('8b. zwei aktive Mitglieder → Auswahl per Geburtsdatum', w8b.via === 'choose' && w8b.pick && w8b.pick.reason === 'shared', JSON.stringify(w8b).slice(0, 200));
+  ACTIVE[5000] = false; PEOPLE[5000].status = 'PROSPECT';
   ok('8a. ausgeschriebener Monat', WAI.parseDob('28. Dezember 1992') === '1992-12-28' && WAI.parseDob('3 Mai 90') === '1990-05-03' && WAI.parseDob('28.Dez.1992') === '1992-12-28');
 
   // 6. Gesundheitsdaten nur nach „Ja"

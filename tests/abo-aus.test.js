@@ -49,10 +49,10 @@ process.env.ANTHROPIC_API_KEY = 'test-key';
 const AI = frisch('lib/ai.js');
 const sys = AI.coachSystem({ firstName: 'Max' }, []);
 ok('5. Lena kennt seine drei Aufgaben', /MITGLIEDSCHAFT/.test(sys) && /TERMINE/.test(sys) && /COACHING/.test(sys));
-ok('5b. … verweist Ernaehrung an Upfit statt ans eigene Tagebuch', /Upfit/.test(sys) && /kein Ernährungstagebuch/.test(sys));
+ok('5b. … verweist Ernaehrung auf das Ernährungsmodul der Fit-Inn-App, nie auf UpFit', /Ernährungsmodul der Fit-Inn-Trier-App/.test(sys) && /ernaehrungsplan-trier/.test(sys) && /führt die Fit-Inn-Trier-App selbst nicht/.test(sys) && !/UpFit/.test(sys.replace(/Nenne nie UpFit[^.]*\./, '')));
 ok('5c. … verweist Training an die Technogym-App', /Technogym-App/.test(sys) && /keine Trainingspläne in dieser App/.test(sys));
 ok('5d. … und sagt: kein Abo, kein Premium', /kein Abo, kein Premium/.test(sys));
-ok('5e. … kann auf Upfit, InBody und Figur-Check verlinken', /ern=Ernährung \(Partner Upfit\)/.test(sys) && /inbody=/.test(sys) && /figur=/.test(sys));
+ok('5e. … kann auf Ernährung, InBody und Figur-Check verlinken', /ern=Ernährung \(Tab zum Ernährungsmodul/.test(sys) && /inbody=/.test(sys) && /figur=/.test(sys));
 ok('5f. … und nicht mehr als „Ernährungsberater" auf das eigene Modul', !/UND Ernährungsberater/.test(sys));
 
 // Schaltet jemand die Module zurueck, redet Lena wieder darueber - die Saetze

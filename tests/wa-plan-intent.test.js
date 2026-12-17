@@ -51,5 +51,5 @@ ok(Router.route('Erstelle mir einen Trainingsplan für Muskelaufbau und Fett Red
 
 // 6) Verdrahtung in waAssistant
 const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'waAssistant.js'), 'utf8');
-ok(/waPlanIntent'\)\.wanted/.test(src) && /agentsOn\(\) && !/.test(src), 'waAssistant überspringt Agenten bei Plan-Wunsch');
+ok(/waPlanIntent'\)\.wanted/.test(src) && /agentsOn\(\) && \(interrupted \|\| !/.test(src), 'waAssistant überspringt Agenten bei Plan-Wunsch');
 console.log('wa-plan-intent: ' + n + ' ✓');

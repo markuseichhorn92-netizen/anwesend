@@ -92,7 +92,7 @@ async function run() {
   rateOk = true;
   global.fetch = async () => ({ status: 200, json: async () => ({ ok: false, error: 'needs_weight' }) });
   const a2 = await TP.planAssign({ memberId: 1001, prog, verified: true });
-  ok('8c. Stufe 2: fehlen Angaben im Technogym-Konto → QR-Anleitung statt Fehler', a2.error === 'needs_weight' && /Scanner/.test(TP.assignReply(a2, prog, K.basis[0].name)));
+  ok('8c. Stufe 2: fehlen Angaben im Technogym-Konto → Trainer-Hinweis, kein QR als Lösung', a2.error === 'needs_weight' && /Trainer hinterlegt/.test(TP.assignReply(a2, prog, K.basis[0].name)) && !/plan-qr|Scanner/.test(TP.assignReply(a2, prog, K.basis[0].name)));
   ok('8d. Stufe 2: aktiver Plan wird nicht ersetzt', /ersetze ich nicht/.test(TP.assignReply({ ok: false, error: 'has_plan' }, prog, 'x')));
   ok('8e. Protokoll nur Zähler', bumps.every((b) => /^wa_plan_[a-z_]+$/.test(b)));
 
