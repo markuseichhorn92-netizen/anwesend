@@ -34,6 +34,17 @@ async function seedWelcome(memberId, firstName) {
   });
 }
 
+// Interne Felder (Twilio-Medien-URL, Übernahme-Flag) nie an Mitglieder ausgeben (A-0365).
+function pub(v) {
+  if (!v) return null;
+  const o = Object.assign({}, v); delete o.takeover;
+  if (Array.isArray(o.messages)) o.messages = o.messages.map((m) => {
+    if (!m || !m.media) return m;
+    const c = Object.assign({}, m); c.media = m.media.map((x) => ({ type: x.type, ct: x.ct })); return c;
+  });
+  return o;
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'private, no-store');
@@ -50,7 +61,7 @@ module.exports = async function handler(req, res) {
     if (id) {
       const v = await Inbox.markRead(sess.id, id);
       res.statusCode = 200;
-      return res.end(JSON.stringify({ ok: !!v, vorgang: v || null }));
+      return res.end(JSON.stringify({ ok: !!v, vorgang: pub(v) }));
     }
     let vorgaenge = await Inbox.list(sess.id);
     if (!vorgaenge.length) {
@@ -58,7 +69,7 @@ module.exports = async function handler(req, res) {
       vorgaenge = await Inbox.list(sess.id);
     }
     res.statusCode = 200;
-    return res.end(JSON.stringify({ ok: true, vorgaenge: vorgaenge, unread: vorgaenge.filter((v) => v.unread).length }));
+    return res.end(JSON.stringify({ ok: true, vorgaenge: vorgaenge.map(pub), unread: vorgaenge.filter((v) => v.unread).length }));
   }
 
   if (req.method !== 'POST') { res.statusCode = 405; return res.end(JSON.stringify({ ok: false, error: 'method_not_allowed' })); }
@@ -68,12 +79,12 @@ module.exports = async function handler(req, res) {
 
   if (body.action === 'read') {
     const v = await Inbox.markRead(sess.id, id);
-    res.statusCode = 200; return res.end(JSON.stringify({ ok: !!v, vorgang: v || null }));
+    res.statusCode = 200; return res.end(JSON.stringify({ ok: !!v, vorgang: pub(v) }));
   }
 
   if (body.action === 'resolve') {
     const v = await Inbox.resolve(sess.id, id);
-    res.statusCode = 200; return res.end(JSON.stringify({ ok: !!v, vorgang: v || null }));
+    res.statusCode = 200; return res.end(JSON.stringify({ ok: !!v, vorgang: pub(v) }));
   }
 
   if (body.action === 'reply') {
@@ -100,7 +111,7 @@ module.exports = async function handler(req, res) {
       } catch (e) {}
     }
     res.statusCode = 200;
-    return res.end(JSON.stringify({ ok: true, vorgang: v }));
+    return res.end(JSON.stringify({ ok: true, vorgang: pub(v) }));
   }
 
   res.statusCode = 400;

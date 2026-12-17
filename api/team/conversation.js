@@ -15,6 +15,10 @@
  *   close                             -> Vorgang abschließen
  *   reopen                            -> wieder öffnen
  *   read                              -> als (team-)gelesen markieren
+ *   takeover                          -> Mensch übernimmt: Lena schweigt in diesem WhatsApp-Vorgang (A-0365)
+ *   release                           -> zurück an Lena
+ *   template { templateId }           -> freigegebene WhatsApp-Vorlage (env WA_TEAM_TEMPLATES)
+ *   reply { text, strict:true }       -> nur WhatsApp, Fenster zu -> { ok:false, error:'window_closed' }
  */
 
 const TA = require('../../lib/teamAuth');
@@ -24,6 +28,9 @@ const M = require('../../lib/members');
 const SR = require('../../lib/studioReply');
 const View = require('../../lib/teamView');
 const LF = require('../../lib/leadflow');
+const Tpl = require('../../lib/waTeamTemplates');
+
+async function full(v, m) { return View.fullConversation(v, m, await View.windowFor(v)); }
 
 // Absender (Telefon/E-Mail) eines Vorgangs künftig einem Kunden zuordnen, damit
 // eingehende Nachrichten nicht wieder ein neues Ticket öffnen. Nie auf Pseudo-IDs
@@ -95,7 +102,7 @@ module.exports = async function handler(req, res) {
     await Inbox.markTeamRead(m, id);
     v.teamUnread = false;
     res.statusCode = 200;
-    return res.end(JSON.stringify({ ok: true, conversation: View.fullConversation(v, m) }));
+    return res.end(JSON.stringify({ ok: true, templates: Tpl.publicList(), conversation: await full(v, m) }));
   }
 
   if (req.method !== 'POST') { res.statusCode = 405; return res.end(JSON.stringify({ ok: false, error: 'method_not_allowed' })); }
@@ -116,8 +123,13 @@ module.exports = async function handler(req, res) {
     }
     const text = String(body.text || '').trim();
     if (!text) { res.statusCode = 200; return res.end(JSON.stringify({ ok: false, message: 'Bitte gib eine Nachricht ein.' })); }
+    const strict = body.strict === true;
     const wantCh = (body.channel === 'whatsapp' || body.channel === 'email') ? body.channel : undefined;
-    const r = await SR.applyOwnerReply(m, id, text, { channel: wantCh, author: author });
+    const r = await SR.applyOwnerReply(m, id, text, { channel: strict ? 'whatsapp' : wantCh, author: author, strict: strict });
+    if (strict && (!r || !r.ok)) {
+      res.statusCode = (r && r.error === 'window_closed') ? 409 : 200;
+      return res.end(JSON.stringify({ ok: false, error: (r && r.error) || 'send_failed' }));
+    }
     if (!r || !r.ok) { res.statusCode = 200; return res.end(JSON.stringify({ ok: false, message: 'Antwort konnte nicht zugestellt werden.' })); }
     v = await Inbox.get(m, id);
     await logToMagicline(m, v, text, r.channel || 'portal', author);
@@ -125,13 +137,27 @@ module.exports = async function handler(req, res) {
       // Gewünschter Kanal war nicht möglich -> auf den anderen ausgewichen (UI informieren).
       await ensureSnapshot(m, v);
       res.statusCode = 200;
-      return res.end(JSON.stringify({ ok: true, channelUsed: r.channel, channelFallback: true, conversation: View.fullConversation(v, m) }));
+      return res.end(JSON.stringify({ ok: true, channelUsed: r.channel, channelFallback: true, templates: Tpl.publicList(), conversation: await full(v, m) }));
     }
     if (r.channel === null) {
       await ensureSnapshot(m, v);
       res.statusCode = 200;
-      return res.end(JSON.stringify({ ok: true, channelUsed: null, conversation: View.fullConversation(v, m) }));
+      return res.end(JSON.stringify({ ok: true, channelUsed: null, templates: Tpl.publicList(), conversation: await full(v, m) }));
     }
+  } else if (action === 'takeover') {
+    v = await Inbox.setTakeover(m, id, author) || v;
+    // Übernommen = Team ist dran; ungelesen-Punkt bleibt, bis geöffnet/gelesen.
+  } else if (action === 'release') {
+    v = await Inbox.clearTakeover(m, id) || v;
+  } else if (action === 'template') {
+    const tpl = Tpl.find(body.templateId);
+    if (!tpl) { res.statusCode = 400; return res.end(JSON.stringify({ ok: false, error: 'unknown_template' })); }
+    if (!(await M.rateLimit('team-reply:' + m, 60, 3600))) {
+      res.statusCode = 429; return res.end(JSON.stringify({ ok: false, message: 'Zu viele Antworten – bitte kurz warten.' }));
+    }
+    const r = await SR.sendTeamTemplate(m, id, tpl, { author: author });
+    if (!r || !r.ok) { res.statusCode = 200; return res.end(JSON.stringify({ ok: false, error: (r && r.error) || 'send_failed' })); }
+    v = await Inbox.get(m, id) || v;
   } else if (action === 'status') {
     v = await Inbox.setMeta(m, id, { teamStatus: body.value }) || v;
     if (body.value === 'abgeschlossen' && prevTeamStatus !== 'abgeschlossen') { try { require('../../lib/handled').record('team', m, 'vorgang'); } catch (e) {} }
@@ -169,7 +195,7 @@ module.exports = async function handler(req, res) {
     // Absender (Nummer/E-Mail) dieses Vorgangs künftig dem Zielkunden zuordnen.
     await rememberSender(v, to, snap);
     res.statusCode = 200;
-    return res.end(JSON.stringify({ ok: true, reassigned: true, memberId: String(to), id: moved.id, conversation: View.fullConversation(moved, to) }));
+    return res.end(JSON.stringify({ ok: true, reassigned: true, memberId: String(to), id: moved.id, templates: Tpl.publicList(), conversation: await full(moved, to) }));
   } else if (action === 'merge') {
     // Diesen Vorgang (fromM,fromId) in den aktuellen (m,id) zusammenführen.
     const fromM = String(body.fromM || '').trim();
@@ -183,12 +209,12 @@ module.exports = async function handler(req, res) {
     await rememberSender(fromV, m, merged.member);
     await ensureSnapshot(m, merged);
     res.statusCode = 200;
-    return res.end(JSON.stringify({ ok: true, merged: true, conversation: View.fullConversation(merged, m) }));
+    return res.end(JSON.stringify({ ok: true, merged: true, templates: Tpl.publicList(), conversation: await full(merged, m) }));
   } else {
     res.statusCode = 400; return res.end(JSON.stringify({ ok: false, error: 'unknown_action' }));
   }
 
   await ensureSnapshot(m, v);
   res.statusCode = 200;
-  return res.end(JSON.stringify({ ok: true, conversation: View.fullConversation(v, m) }));
+  return res.end(JSON.stringify({ ok: true, templates: Tpl.publicList(), conversation: await full(v, m) }));
 };

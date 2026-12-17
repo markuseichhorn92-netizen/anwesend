@@ -102,6 +102,12 @@ module.exports = async function handler(req, res) {
       // STOP/START/Opt-in-Code/Ja-Nein auf eine offene Frage: erledigt, ohne KI oder Team-Alarm.
       const jr = await Journeys.onInbound({ provider: 'meta', phone: msg.from, text: msg.text, msgId: msg.id, name: msg.name, memberId: memberId, vorgangId: v.id });
       if (jr && jr.consumed) { handled++; WAAssistant.waLog('journeys', { provider: 'meta', kind: jr.kind }); continue; }
+      // Übernahme durch einen Menschen (A-0365): Lena schweigt komplett; Nachricht still protokollieren + Team alarmieren.
+      if (v.takeover && v.takeover.by) {
+        await Inbox.reply(memberId, v.id, msg.text || '');
+        handled++; WAAssistant.waLog('takeover', { provider: 'meta' });
+        continue;
+      }
       // Nummer mehreren Konten (bzw. keinem laufenden Vertrag) zugeordnet: erst per Geburtsdatum
       // die richtige Person finden – ohne KI, ohne Lead-Weg. Danach die ursprüngliche Frage
       // im Vorgang des gewählten Mitglieds beantworten.

@@ -51,7 +51,7 @@ module.exports = async function handler(req, res) {
   }
   if (persists.length) { try { await Promise.all(persists); } catch (e) {} }
 
-  const conversations = all.map(View.listItem);
+  const conversations = await Promise.all(all.map(async (v) => { const it = View.listItem(v); it.window = await View.windowFor(v); return it; }));
   const counts = {
     all: all.length,
     open: all.filter((v) => v.teamStatus !== 'abgeschlossen').length,
