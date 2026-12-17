@@ -703,12 +703,16 @@ ist der Webhook-Termin-Feed (`lib/mlEvents.js`, füllt sich vorwärts seit ≈ 1
   Sie ersetzt nur `renderShell` (Reiter oben: Heute · Posteingang · Mitglieder · Termine ·
   Kassenbuch/Probetraining, „Alle Bereiche“ in vier Gruppen) und `dashNode` (Startseite „Heute“:
   Tagessatz, Suche, Schnellknöpfe, Jetzt erledigen, Termine heute, Studio jetzt, Kasse heute mit
-  Plus/Minus, Check-ins, Rückhol-/Risiko-/Beitrags-Karten, Letzte Aktivität). Alle Ansichten,
+  Plus/Minus, Check-ins, Risiko-/Beitrags-Karten, Letzte Aktivität). Alle Ansichten,
   Lader und Schreibwege der Team-Seite bleiben unverändert.
 - **Rückfall (Notfall):** `/team?alt=1` zeigt die alte Ansicht (gilt für den Tab, `?alt=0` zurück).
   Kein Hinweis darauf in der Oberfläche.
 - „Studio geöffnet“ kommt aus `/api/hours` (Magicline, inkl. Schließtage), nicht mehr fest 7–22 Uhr.
-- „Nachricht senden“ und „Rückholaktion vermerken“ sehen nur Admins (Server verlangt `admin.manage`).
+- „Nachricht senden“ sehen nur Admins (Server verlangt `admin.manage`).
+- **Rückholung im Teambereich ausgeblendet (A-0403, 17.12.2026):** Menüpunkt „Rückholung“, „↩ Rückhol-Angebot“,
+  „Rückholaktion vermerken“, Dashboard- und Profil-Karte sind aus `team-backend.html`/Cockpit entfernt.
+  `/api/team/retention`, `/api/team/winback`, `lib/retention.js` und die gespeicherten Daten bleiben;
+  Rückweg: `git revert` des A-0403-Commits.
 - Test: `tests/team-cockpit.test.js` (Browser-Teil mit `NODE_PATH=…/node_modules` mit playwright,
   Ersatz-Speicher `_memredis`, nichts geht nach außen).
 

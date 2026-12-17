@@ -60,10 +60,11 @@ const slugs = (html.match(/var SCREEN2SLUG=\{([^}]*)\}/) || [])[1] || '';
 const screens = slugs.split(',').map((x) => x.split(':')[0].trim()).filter(Boolean);
 const grp = (js.match(/var GRUPPEN=\[([\s\S]*?)\];/) || [])[1] || '';
 const fehlt = screens.filter((k) => grp.indexOf("'" + k + "'") < 0);
-ok('2. Alle ' + screens.length + ' Bereiche stehen unter „Alle Bereiche“', screens.length === 18 && fehlt.length === 0, fehlt.join(','));
+ok('2. Alle ' + screens.length + ' Bereiche stehen unter „Alle Bereiche“', screens.length === 17 && fehlt.length === 0, fehlt.join(','));
 ok('2b. Jeder Bereich hat einen Alltagsnamen', screens.every((k) => new RegExp('[{,\\s]' + k + ":'").test(js)), screens.filter((k) => !new RegExp('[{,\\s]' + k + ":'").test(js)).join(','));
 ok('3. „Nachricht senden“ nur für Admins (Server verlangt admin.manage)', /\(isAdmin\(\)\?'<button data-msgsend="1"/.test(html) && /\(isAdmin\(\)\?'<div[^']*><button data-msgsend2="1"/.test(html));
-ok('3b. „Rückholaktion vermerken“ nur für Admins', /var retention = \(ct\.contractId && isAdmin\(\)\)/.test(html));
+// A-0403: Rückholung im Teambereich für alle ausgeblendet (API + gespeicherte Daten bleiben).
+ok('3b. Keine Rückholung mehr im Teambereich (Menü, Knöpfe, Karten)', !/Rückhol|winback|data-wbopen|data-rhooffer|dashRetentionCard|memberOffersCard|\/api\/team\/retention/i.test(html + js + css) && !/'wb'/.test(grp) && !/wb:'/.test(slugs));
 ok('4. „Studio geöffnet“ aus /api/hours statt fest 7–22 Uhr', /fetch\('\/api\/hours'/.test(js) && !/h>=7&&h<22/.test(js));
 
 // ── Stubs für alles, was sonst Magicline bräuchte ──
@@ -201,7 +202,7 @@ async function api(port, method, p, body, token) {
 
     // Jeder Bereich einmal über „Alle Bereiche“
     const kaputt = [];
-    for (const k of ['inbox', 'members', 'newmembers', 'appts', 'trial', 'help', 'stats', 'msg', 'leads', 'tester', 'kassenbuch', 'feedback', 'wb', 'community', 'shoporders', 'finn', 'journeys', 'dash']) {
+    for (const k of ['inbox', 'members', 'newmembers', 'appts', 'trial', 'help', 'stats', 'msg', 'leads', 'tester', 'kassenbuch', 'feedback', 'community', 'shoporders', 'finn', 'journeys', 'dash']) {
       const vorher = fehler.length;
       await page.click('[data-eall]');
       await page.waitForSelector('.eBlatt [data-ego="' + k + '"]', { timeout: 5000 });
@@ -211,7 +212,7 @@ async function api(port, method, p, body, token) {
       if (t.trim().length < 20) kaputt.push(k + ' leer');
       if (fehler.length > vorher) kaputt.push(k + ': ' + fehler[vorher]);
     }
-    ok(L + 'alle 18 Bereiche öffnen ohne Fehler', kaputt.length === 0, kaputt.join(' ; '));
+    ok(L + 'alle 17 Bereiche öffnen ohne Fehler', kaputt.length === 0, kaputt.join(' ; '));
 
     // Kassenbuch: Tageswert, Preis, Prüfung, PDF, Abschluss, Wieder öffnen
     await page.click('.eTabs [data-ego="kassenbuch"]');
