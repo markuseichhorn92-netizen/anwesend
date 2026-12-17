@@ -125,7 +125,7 @@ const titles = (r) => r.buttons.options.map((o) => o.title);
   c = chat();
   c.history.push({ role: 'assistant', text: PF.weightAsk(plan.name) });
   r = await c.say('80');
-  ok(svc.length === 1 && svc[0].body.gewicht === 80 && /plan-qr/.test(r.text), 'Dienst lehnt trotz Gewicht ab → freundlicher Rückfall mit QR-Anleitung');
+  ok(svc.length === 1 && svc[0].body.gewicht === 80 && /Trainer hinterlegt/.test(r.text) && !/plan-qr/.test(r.text), 'Dienst lehnt trotz Gewicht ab → Trainer-Hinweis statt QR als Lösung');
 
   // ── QR-Knopf ──
   svc.length = 0;
@@ -228,7 +228,7 @@ const titles = (r) => r.buttons.options.map((o) => o.title);
   c = chat({ stale: true });
   c.history.push({ role: 'assistant', text: PF.confirmChoice({ name: plan.name, zielDe: 'Abnehmen', niveauDe: 'Anfänger', min: 45 }).text });
   r = await c.say('Ja, in Technogym-App');
-  ok(r.text.indexOf(TP.qrUrl(plan.prog)) >= 0 && r.text.indexOf(TP.ltpUrl(plan.prog)) >= 0, 'Fehler: Plan-Link + QR');
+  ok(/Trainer hinterlegt/.test(r.text) && r.text.indexOf(TP.qrUrl(plan.prog)) < 0 && r.text.indexOf(TP.ltpUrl(plan.prog)) < 0, 'Fehler: Trainer-Hinweis, kein Link/QR als Lösung');
   ok(notes.some((t) => t.indexOf(plan.name) >= 0 && /manuell/.test(t)), 'Fehler: Team-Notiz im Postfach');
   // abgelaufener Plan: Hinweis nur mit Angebot
   const hint = require('fs').readFileSync(path.resolve(ROOT, 'lib/waAgent.js'), 'utf8');
