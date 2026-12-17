@@ -4,6 +4,7 @@
  * WhatsApp-Sendeprotokoll (A-0381) – nur Team/Lena-Token.
  *   POST { eintraege: [ { phone, text, sid, trigger, at?, status?, code?, name? } … ] }   (höchstens 40)
  *     -> { ok, neu, bekannt, doppelt, ungueltig, fehler }
+ *   POST { entfernen: true }   Rückweg: entfernt alles, was das Protokoll eingetragen hat -> { ok, entfernt, verlaeufe }
  * Trägt Direktsendungen (Twilio vom VPS) ins Postfach ein bzw. zieht den Zustellstatus nach. Siehe lib/waSendLog.js.
  * Datenschutz: Antwort und Logs enthalten nur Zahlen, nie Nummern oder Text.
  */
@@ -26,6 +27,10 @@ module.exports = async function handler(req, res) {
   if (!Inbox.hasStore) { res.statusCode = 200; return res.end(JSON.stringify({ ok: false, disabled: true })); }
 
   const body = await M.readBody(req);
+  if (body && body.entfernen === true) {   // Rückweg (A-0381): alles vom Sendeprotokoll Eingetragene zurücknehmen
+    const e = await Log.entfernen();
+    res.statusCode = 200; return res.end(JSON.stringify({ ok: true, entfernt: e.nachrichten, verlaeufe: e.verlaeufe }));
+  }
   const list = Array.isArray(body && body.eintraege) ? body.eintraege : null;
   if (!list) { res.statusCode = 400; return res.end(JSON.stringify({ ok: false, error: 'eintraege_fehlen' })); }
   if (list.length > MAX) { res.statusCode = 413; return res.end(JSON.stringify({ ok: false, error: 'zu_viele', max: MAX })); }

@@ -113,5 +113,14 @@ async function call(H, method, url, body, tok) {
   ok('9. Mitglied: Verlauf unter echter Kunden-ID mit Namen', li && li.member && li.member.name === 'Julia Test', JSON.stringify(li));
   ok('9a. Verlauf-Marker: Gespräch wird bei späterer Kundenantwort weiterverwendet (offen)', li.teamStatus === 'wartet');
 
+  // 10) Rückweg: nur Protokoll-Einträge verschwinden, Postfach-eigene Nachrichten bleiben
+  const eigen = (await Inbox.get('wa' + P, (await call(convs, 'GET', '/api/team/conversations')).json.conversations.find((c) => c.memberId === 'wa' + P).id)).messages.filter((m) => m.text === 'Aus dem Postfach').length;
+  r = await call(slog, 'POST', '/api/team/wa-sendelog', { entfernen: true });
+  const after = (await call(convs, 'GET', '/api/team/conversations')).json.conversations;
+  const l2 = after.find((c) => c.memberId === 'wa' + P), l3 = after.find((c) => c.memberId === '4711');
+  ok('10. entfernen: Protokoll-Nachrichten weg, eigene bleiben, leerer Verlauf abgeschlossen', r.json.ok && r.json.entfernt >= 5 && r.json.verlaeufe === 1 && eigen === 1 && l2 && l2.msgCount === 1 && l3 && l3.teamStatus === 'abgeschlossen', JSON.stringify([r.json, l2 && l2.msgCount, l3 && l3.teamStatus]));
+  r = await call(slog, 'POST', '/api/team/wa-sendelog', { eintraege: [E1] });
+  ok('10a. nach Rückweg kein Wiedereintrag (Sperre bleibt)', r.json.bekannt === 1 && r.json.neu === 0, JSON.stringify(r.json));
+
   console.log(pass ? '\nALLE OK' : '\nFEHLER'); process.exit(pass ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });
