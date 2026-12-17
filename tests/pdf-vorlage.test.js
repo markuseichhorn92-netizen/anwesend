@@ -41,11 +41,11 @@ try {   // unabhängiger Leser, falls vorhanden
   const info = execFileSync('pdfinfo', [f]).toString(); fs.unlinkSync(f);
   ok('12. pdfinfo: A4, 2 Seiten', /A4/.test(info) && /Pages:\s+2/.test(info));
 } catch (e) {
-  // A-0400: auf dem GitHub-Rechner brach pdfinfo ohne Meldung ab (lokal, Node 20/24 und
-  // Ubuntu 24.04 + poppler lesen dasselbe PDF fehlerfrei). Fehlt der Leser oder wird er
-  // von der Umgebung beendet (Signal), ist das kein PDF-Fehler -> überspringen, Grund zeigen.
+  // A-0400: auf dem GitHub-Rechner liegt ein nicht ausführbares pdfinfo im PATH (EACCES);
+  // lokal, Node 20/24 und Ubuntu 24.04 + poppler lesen dasselbe PDF fehlerfrei. Fehlt der
+  // Leser, ist er nicht ausführbar oder wird von der Umgebung beendet -> überspringen, Grund zeigen.
   const why = 'code=' + (e.code || '-') + ' status=' + e.status + ' signal=' + (e.signal || '-') + ' ' + String(e.stderr || '').trim().slice(0, 200);
-  if (e.code === 'ENOENT' || e.signal) console.log('SKIP 12 (pdfinfo nicht nutzbar: ' + why + ')');
+  if (e.code === 'ENOENT' || e.code === 'EACCES' || e.signal) console.log('SKIP 12 (pdfinfo nicht nutzbar: ' + why + ')');
   else ok('12. pdfinfo liest das PDF (' + why + ')', false);
 }
 
