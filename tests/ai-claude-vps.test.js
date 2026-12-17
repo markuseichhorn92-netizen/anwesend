@@ -1,6 +1,6 @@
 'use strict';
-// Umzug A-0383: KI auf dem VPS über die Claude-API (statt AWS Bedrock) + eigene Ausgabe-Regeln
-// (Ersatz für die Bedrock-Guardrails). Vercel-Produktion ohne UMZUG_MODUS bleibt fail-closed.
+// Umzug A-0383: RÜCKFALL – KI auf dem VPS über die Claude-API (AI_PROVIDER=anthropic) + eigene Ausgabe-Regeln
+// (Ersatz für die Bedrock-Guardrails). Standard auf dem VPS ist Bedrock (tests/ai-bedrock-vps.test.js). Vercel-Produktion ohne UMZUG_MODUS bleibt fail-closed.
 const path = require('path');
 const aiPath = path.resolve(__dirname, '..', 'lib/ai.js');
 
@@ -19,8 +19,9 @@ async function run() {
   let AI = require(aiPath);
   ok('1. Vercel-Produktion ohne VPS-Modus: KI bleibt zu (fail-closed)', AI.hasAI === false);
 
-  // 2) VPS: Claude-API, auch wenn AI_PROVIDER noch bedrock sagt
+  // 2) VPS-Rückfall: Claude-API bei AI_PROVIDER=anthropic
   delete require.cache[aiPath]; delete process.env.VERCEL_ENV; process.env.UMZUG_MODUS = 'lesen';
+  process.env.AI_PROVIDER = 'anthropic';
   delete process.env.AI_MODEL;
   AI = require(aiPath);
   ok('2. VPS: KI aktiv über Claude-API-Schlüssel', AI.hasAI === true);
