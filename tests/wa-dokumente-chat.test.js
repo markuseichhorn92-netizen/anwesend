@@ -64,11 +64,18 @@ async function run() {
   global.fetch = realFetch;
   ok('6. Vertragskopie ohne Link-Bestätigung: nur Mail, nie in den Chat', docs.length === 0 && mails.length === 1 && replies.length === 1 && /Datenschutz/.test(replies[0].text), JSON.stringify({ docs: docs.length, mails: mails.length, replies: replies }));
 
-  reset(); verifiedRec = { memberId: '1001' };
+  reset(); verifiedRec = { memberId: '1001', verifiedAt: Date.now() - 3600e3 };
   global.fetch = async () => ({ ok: true, headers: { get: () => 'application/pdf' }, arrayBuffer: async () => Buffer.alloc(500, 7) });
   await send('Vertragskopie bitte', 'a4');
   global.fetch = realFetch; verifiedRec = null;
   ok('7. Vertragskopie mit Link-Bestätigung: als WhatsApp-Dokument', docs.length === 1 && docs[0].d.filename === 'Vertrag-4711.pdf' && mails.length === 0, JSON.stringify({ docs: docs.length, mails: mails.length }));
+
+  // A-0395 Teil 2: Bestätigung älter als 24 h ist für die Vertragskopie nicht „frisch“ -> nur Mail an die hinterlegte Adresse
+  reset(); verifiedRec = { memberId: '1001', verifiedAt: Date.now() - 26 * 3600e3 };
+  global.fetch = async () => ({ ok: true, headers: { get: () => 'application/pdf' }, arrayBuffer: async () => Buffer.alloc(500, 7) });
+  await send('Vertragskopie bitte', 'a4b');
+  global.fetch = realFetch; verifiedRec = null;
+  ok('7b. Vertragskopie mit alter Bestätigung (> 24 h): nur Mail, nicht in den Chat', docs.length === 0 && mails.length === 1, JSON.stringify({ docs: docs.length, mails: mails.length }));
 
   reset();
   await send('Was ist eine Teilnahmebestätigung?', 'a5');
