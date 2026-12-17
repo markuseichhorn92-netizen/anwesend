@@ -133,6 +133,13 @@ module.exports = async function handler(req, res) {
     const con = await require('../../lib/journeys/consent').get(p);
     return J({ ok: true, service: !!con.service, marketing: !!con.marketing, suppressed: !!con.suppressed, src: con.src || null });
   }
+  // Begleitperson zum Probetraining (A-0382): der Bestätigungs-Dienst fragt je Magicline-Kunden-Id, ob es eine Begleitung ist
+  // und wer sie angemeldet hat (Vorname) – für die Vorlage, die den Namen nennt. Nur lesen, keine Nummer in der Antwort.
+  if (req.method === 'GET' && q.view === 'companion') {
+    if (!Cap.requireCap(sess, 'member.read', res)) return;
+    const v = await require('../../lib/journeys/companion').view(String(q.customerId || ''));
+    return J(v, v.ok ? 200 : 400);
+  }
   // Nummer zum Probetraining-Haken (A-0377): die Prüfung der Bestätigungen holt sie über die E-Mail der Buchung.
   if (req.method === 'GET' && q.view === 'optin') {
     if (!Cap.requireCap(sess, 'member.read', res)) return;
