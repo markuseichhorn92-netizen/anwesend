@@ -5,7 +5,7 @@
  * Header: x-lena-zeit (ms), x-lena-signatur = HMAC-SHA256(CHAT_AUTH_SECRET, `${zeit}.${roher Body}`), max. 5 Min alt.
  * Ohne CHAT_AUTH_SECRET antwortet der Endpunkt 503 (aus). Der Browser spricht NIE direkt hierher.
  * Body: { aktion, … }  aktion: start | pruefen | status | abmelden | erneuern | dokument | link
- * Die Logik steckt in lib/chatAuth (Anmeldung, 7 Tage gemerkt, frisch 24 h, Dokumente, Einmal-Link 30 Min).
+ * start: { geburtsdatum, email | handy | nummer, kanal: whatsapp|email }. Die Logik steckt in lib/chatAuth (Anmeldung, 7 Tage gemerkt, frisch 24 h, Dokumente, Einmal-Link 30 Min).
  */
 
 const crypto = require('node:crypto');
@@ -41,9 +41,9 @@ module.exports = async function handler(req, res) {
   const o = { token: d.token, clientKey: d.clientKey };
   try {
     switch (d.aktion) {
-      case 'start': return out(200, await Auth.startLogin(Object.assign(o, { number: d.nummer, phone: d.handy, dob: d.geburtsdatum })));
+      case 'start': return out(200, await Auth.startLogin(Object.assign(o, { email: d.email, number: d.nummer, phone: d.handy, dob: d.geburtsdatum, kanal: d.kanal })));
       case 'pruefen': return out(200, await Auth.verifyCode(Object.assign(o, { challenge: d.challenge, code: d.code })));
-      case 'status': { const s = await Auth.getSession(o); return out(200, s.ok ? { ok: true, vorname: s.firstName, stufe: s.level, frisch: s.fresh, gueltigBis: s.expiresAt } : { ok: false }); }
+      case 'status': { const s = await Auth.getSession(o); return out(200, s.ok ? { ok: true, vorname: s.firstName, kanal: s.kanal, stufe: s.level, frisch: s.fresh, gueltigBis: s.expiresAt } : { ok: false }); }
       case 'abmelden': return out(200, await Auth.logout(o));
       case 'erneuern': return out(200, await Auth.startRenew(o));
       case 'dokument': return out(200, await Auth.document(Object.assign(o, { kind: d.art, text: d.text })));
