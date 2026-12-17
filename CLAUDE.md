@@ -697,6 +697,21 @@ ist der Webhook-Termin-Feed (`lib/mlEvents.js`, füllt sich vorwärts seit ≈ 1
   (nur Zahlen). Grenze: Magicline liefert je Kunde nur ±2 Wochen; neue Buchungen erscheinen mit bis zu
   ~1 h Verzug. Der Diagnose-Aufruf `?diag=` (lib/mlDiag) ist wieder entfernt. `tests/ml-poll.test.js`.
 
+## Teambereich „Heute-Cockpit“ (17. Dezember 2026, A-0397)
+
+- Neue Oberfläche `assets/team-cockpit.js` + `.css`, eingehängt am Ende von `team-backend.html`.
+  Sie ersetzt nur `renderShell` (Reiter oben: Heute · Posteingang · Mitglieder · Termine ·
+  Kassenbuch/Probetraining, „Alle Bereiche“ in vier Gruppen) und `dashNode` (Startseite „Heute“:
+  Tagessatz, Suche, Schnellknöpfe, Jetzt erledigen, Termine heute, Studio jetzt, Kasse heute mit
+  Plus/Minus, Check-ins, Rückhol-/Risiko-/Beitrags-Karten, Letzte Aktivität). Alle Ansichten,
+  Lader und Schreibwege der Team-Seite bleiben unverändert.
+- **Rückfall (Notfall):** `/team?alt=1` zeigt die alte Ansicht (gilt für den Tab, `?alt=0` zurück).
+  Kein Hinweis darauf in der Oberfläche.
+- „Studio geöffnet“ kommt aus `/api/hours` (Magicline, inkl. Schließtage), nicht mehr fest 7–22 Uhr.
+- „Nachricht senden“ und „Rückholaktion vermerken“ sehen nur Admins (Server verlangt `admin.manage`).
+- Test: `tests/team-cockpit.test.js` (Browser-Teil mit `NODE_PATH=…/node_modules` mit playwright,
+  Ersatz-Speicher `_memredis`, nichts geht nach außen).
+
 ## Verifikation
 
 Vor dem letzten Deployment wurde ausgeführt:
