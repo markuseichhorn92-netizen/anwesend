@@ -179,11 +179,13 @@ module.exports = async function handler(req, res) {
     const question = String(body.question || '').trim();
     // Nur einschränkend: WhatsApp ohne Gesundheits-Einwilligung (lib/waHealth) schickt noHealth.
     const noHealth = body.noHealth === true;
+    // A-0384: Gesprächs-Zustand + Stilregeln vom WhatsApp-Weg (nur als Kontext für die KI, nie als Anweisung)
+    const convContext = typeof body.convContext === 'string' ? body.convContext.slice(0, 1800) : '';
     if (Channels.agentsOn() && question && AI.hasAI) {
       let det = { text: '' }; try { det = await memberDetails(sess.id); } catch (e) {}
       let r;
       let fbErr = null;
-      try { r = await Channels.memberTurn(sess, m, { question: question, history: body.history, conversationId: body.conversationId, live: det.text, noHealth: noHealth }); }
+      try { r = await Channels.memberTurn(sess, m, { question: question, history: body.history, conversationId: body.conversationId, live: det.text + (convContext ? ('\n\n' + convContext) : ''), noHealth: noHealth }); }
       catch (e) { r = null; fbErr = String(e && e.name || 'throw'); }
       if (r && (r.ok || r.blocked || r.error === 'rate_limited')) {
         try { require('../../lib/handled').record('ai', sess.id, 'chat'); } catch (e) {}
@@ -255,7 +257,7 @@ module.exports = async function handler(req, res) {
     const member = {
       firstName: m.firstName,
       rateName: det.rateName,
-      details: det.text + (topicHint ? ('\n\n' + topicHint) : '') + (profileText ? ('\n\n' + profileText) : '') + (inbodyText ? ('\n\n' + inbodyText) : '') + (morningText ? ('\n\n' + morningText) : '') + (vitalsText ? ('\n\n' + vitalsText) : '') + (batteryText ? ('\n\n' + batteryText) : '') + (memoryText ? ('\n\n' + memoryText) : ''),
+      details: det.text + ((convContext || body.channel === 'whatsapp') ? ('\n\n' + convContext + '\n' + require('../../lib/waFormat').STYLE_RULES) : '') + (topicHint ? ('\n\n' + topicHint) : '') + (profileText ? ('\n\n' + profileText) : '') + (inbodyText ? ('\n\n' + inbodyText) : '') + (morningText ? ('\n\n' + morningText) : '') + (vitalsText ? ('\n\n' + vitalsText) : '') + (batteryText ? ('\n\n' + batteryText) : '') + (memoryText ? ('\n\n' + memoryText) : ''),
       memoDirective: mem.on ? FinnMemory.MEMO_DIRECTIVE : '',
     };
     const r = await AI.coachReply(member, Array.isArray(body.history) ? body.history : [], question, HELP);
