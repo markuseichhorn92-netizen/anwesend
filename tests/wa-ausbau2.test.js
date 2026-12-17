@@ -82,9 +82,9 @@ async function run() {
   // 2) Links
   links.length = 0;
   let r = await SS.reply({ memberId: 1001, action: 'attendance' });
-  ok('3. Anwesenheitsbestätigung: Link auf Check-in-Verlauf + Formular-Hinweis', r.ok && links[0].action === 'attendance' && /Check-in-Verlauf/.test(r.text) && /alt=/.test(r.text) && /Formular/.test(r.text), r.text);
+  ok('3. Anwesenheitsbestätigung (A-0395: Chat-PDF-Hinweis; Link bleibt Rückfall) + Formular-Hinweis', r.ok && links[0].action === 'attendance' && /direkt hier im Chat/.test(r.text) && /alt=/.test(r.text) && /Formular/.test(r.text), r.text);
   r = await SS.reply({ memberId: 1001, action: 'membership' });
-  ok('3a. Mitgliedsbescheinigung → Link auf „Vertrag" (Aktion contract)', r.ok && links[1].action === 'contract' && /Mitgliedsbescheinigung/.test(r.text));
+  ok('3a. Mitgliedsbescheinigung → Link auf „Vertrag" (Aktion contract)', r.ok && links[1].action === 'contract' && /Mitgliedschaftsbestätigung/.test(r.text));
   r = await SS.reply({ memberId: 1001, action: 'referral' });
   ok('3b. Freunde werben: Prämie aus der App + Link zum Code', r.ok && links[2].action === 'referral' && /4 Wochen beitragsfrei/.test(r.text) && /Probetraining/.test(r.text) && !/2 Wochen/.test(r.text));
 
@@ -129,7 +129,9 @@ async function run() {
 
   // 5) handleInbound: Teilnahmebestätigung → Link, kein Team-Alarm
   replies.length = 0; alerts.length = 0;
+  process.env.WA_DOC = '0';   // A-0395: hier bleibt der Selbst-Service-Rückfall geprüft; Chat-PDF: tests/wa-dokumente-chat.test.js
   await WAA.handleInbound({ req: { headers: { host: 'x' } }, memberId: 1001, msg: { from: '+491700000000', text: 'Ich brauche eine Teilnahmebestätigung für meine Krankenkasse', id: 'p2-1' }, vorgang: { id: 'v1', messages: [] } });
+  delete process.env.WA_DOC;
   ok('7. WhatsApp: Teilnahmebestätigung → Antwort mit Link, kein Team-Alarm', replies.length === 1 && /alt=/.test(replies[0].text) && replies[0].opt.author === 'Lena' && alerts.length === 0, JSON.stringify({ replies: replies, alerts: alerts }));
   replies.length = 0;
   await WAA.handleInbound({ req: { headers: { host: 'x' } }, memberId: 1001, msg: { from: '+491700000000', text: 'Wo bleibt meine Bestellung?', id: 'p2-2' }, vorgang: { id: 'v1', messages: [] } });
