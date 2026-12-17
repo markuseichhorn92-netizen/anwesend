@@ -38,7 +38,8 @@ function blocked(why) {
 
 const stats = { blockiert: 0, durchgelassen: 0 };
 
-function install() {
+function install(opts) {
+  const durch = Boolean(opts && opts.upstashDurchreichen);   // probe: Upstash-Befehle gehen durch, der Nur-Lese-Token lehnt Schreiben serverseitig ab
   const realFetch = globalThis.fetch;
   const kvHost = upstashHost();
   globalThis.fetch = async function guardedFetch(input, init) {
@@ -48,6 +49,7 @@ function install() {
     try { host = new URL(url).host; } catch (e) { /* relative URL → unten blockiert */ }
     if (!host) { stats.blockiert++; return blocked('keine gültige Adresse'); }
     if (kvHost && host === kvHost) {
+      if (durch) { stats.durchgelassen++; return realFetch(input, init); }
       let cmds = null;
       try { cmds = JSON.parse(String((init && init.body) || 'null')); } catch (e) { cmds = null; }
       if (method === 'POST' && isReadOnlyCommands(cmds)) { stats.durchgelassen++; return realFetch(input, init); }

@@ -12,7 +12,7 @@
  *  - waitUntil (Vercel-Anfragekontext) für Journeys-Anstoß – im Lese-Modus ausgeschaltet
  *  - /api/health (eigene, ehrliche Fassung inkl. Modus), geordnetes Herunterfahren
  *
- * Betrieb: PORT (8080), UMZUG_MODUS=lesen|live (Standard lesen!), UMZUG_ROOT (Standard ..).
+ * Betrieb: PORT (8080), UMZUG_MODUS=lesen|probe|live (Standard lesen!), UMZUG_ROOT (Standard ..).
  * Geheimnisse nur über die Umgebung (env_file), nie im Code.
  */
 
@@ -21,7 +21,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const R = require('./router');
 
-const MODUS = String(process.env.UMZUG_MODUS || 'lesen').toLowerCase() === 'live' ? 'live' : 'lesen';
+// lesen = nur GET, alles Schreiben/Versenden gesperrt · probe = POST wird angenommen (Anmeldung, Webhook-Probe), aber nach außen
+// nur GET; Upstash-Schreiben lehnt der Nur-Lese-Token selbst ab · live = Echtbetrieb.
+const MODUS_ROH = String(process.env.UMZUG_MODUS || 'lesen').toLowerCase();
+const MODUS = MODUS_ROH === 'live' ? 'live' : (MODUS_ROH === 'probe' ? 'probe' : 'lesen');
 const ROOT = path.resolve(process.env.UMZUG_ROOT || path.join(__dirname, '..'));
 const PORT = parseInt(process.env.PORT || '8080', 10);
 const MAX_BODY = 6 * 1024 * 1024;
@@ -30,7 +33,7 @@ const MAX_BODY = 6 * 1024 * 1024;
 if (!process.env.NODE_ENV) process.env.NODE_ENV = 'production';
 
 let guardStats = null;
-if (MODUS === 'lesen') guardStats = require('./guard').install();
+if (MODUS !== 'live') guardStats = require('./guard').install({ upstashDurchreichen: MODUS === 'probe' });
 
 const rules = R.load(ROOT);
 const MIME = {
