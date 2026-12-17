@@ -1,0 +1,37 @@
+# Umzug A-0383 – Mitgliederbereich (anwesend) auf dem VPS. Ziel: /docker/anwesend-vps
+# Testbetrieb: UMZUG_MODUS=lesen (nimmt nur Lesezugriffe an, sperrt Schreiben/Versand), 2 Instanzen.
+# Start:  docker compose up -d --build --scale anwesend=2   · Aus: docker compose down
+# Geheimnisse nur in /root/.secrets/anwesend-vps.env (nie ausgeben). Live erst mit eigener Freigabe (Etappe 4/5).
+services:
+  anwesend:
+    build:
+      context: ..
+      dockerfile: vps/Dockerfile
+      args:
+        UMZUG_COMMIT: ${UMZUG_COMMIT:-}
+    env_file:
+      - /root/.secrets/anwesend-vps.env
+    environment:
+      - UMZUG_MODUS=${UMZUG_MODUS:-lesen}
+      - UMZUG_DEPLOY=${UMZUG_DEPLOY:-test}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1.0
+    pids_limit: 200
+    restart: unless-stopped
+    tmpfs: [/tmp]
+    stop_grace_period: 135s
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.anwesend-neu.rule=Host(`mitglieder-neu.fit-inn-trier.de`)
+      - traefik.http.routers.anwesend-neu.entrypoints=websecure
+      - traefik.http.routers.anwesend-neu.tls.certresolver=letsencrypt
+      - traefik.http.routers.anwesend-neu.middlewares=anwesend-neu-bremse
+      - traefik.http.middlewares.anwesend-neu-bremse.ratelimit.average=30
+      - traefik.http.middlewares.anwesend-neu-bremse.ratelimit.burst=100
+      - traefik.http.services.anwesend-neu.loadbalancer.server.port=8080
+      - traefik.http.services.anwesend-neu.loadbalancer.healthcheck.path=/api/health
+      - traefik.http.services.anwesend-neu.loadbalancer.healthcheck.interval=10s
