@@ -53,6 +53,11 @@ function berlin(y, mo, d, h, mi) {
   return guess;
 }
 const TUE = berlin(2026, 10, 6, 10, 0);   // Di 6.10.2026 10:00
+// Uhr des Tests auf den Testbeginn stellen (läuft ab da normal weiter): Hooks/Status/Retry
+// stempeln mit Date.now() (z. B. trialBookedAt, Window.close, Engine.retry). Mit der echten
+// Uhr lag „gebucht" nach dem Oktober-Termin -> Erinnerungen entfielen (A-0400, CI rot seit Okt.).
+const realNow = Date.now, startedAt = realNow();
+Date.now = () => TUE + (realNow() - startedAt);
 async function stateAfter(subj, now) { await Engine.runSubject(subj, now); return Store.load(subj); }
 function lastOut() { return out[out.length - 1]; }
 
