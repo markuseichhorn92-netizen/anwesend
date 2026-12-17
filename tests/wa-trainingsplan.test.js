@@ -135,7 +135,7 @@ async function run() {
   ok('13-. Mit WA_PLAN_CUSTOM=1: plan_custom da', names({}).indexOf('plan_custom') >= 0);
   ok('13a. plan_assign nur bei bestätigter Nummer UND laufendem Dienst', names({ verified: true }).indexOf('plan_assign') < 0);
   process.env.MW_ASSIGN_URL = 'https://bridge.example.invalid/zuweisen'; process.env.MW_ASSIGN_TOKEN = 'x'.repeat(40);
-  ok('13b. … mit Dienst und bestätigt: angeboten; unbestätigt: nicht', names({ verified: true }).indexOf('plan_assign') >= 0 && names({ verified: false }).indexOf('plan_assign') < 0);
+  ok('13b. A-0379: plan_assign wird dem Modell nie angeboten (Zuweisen nur über den Ja-Knopf)', names({ verified: true }).indexOf('plan_assign') < 0 && names({ verified: false }).indexOf('plan_assign') < 0);
   process.env.WA_PLAENE = '0';
   ok('13c. WA_PLAENE=0 schaltet alle Plan-Werkzeuge ab', names({ verified: true }).filter((n) => /^plan_/.test(n)).length === 0);
   delete process.env.WA_PLAENE;
@@ -143,7 +143,7 @@ async function run() {
   ok('14. Ohne Gesundheits-Einwilligung fragt Lena nicht nach Beschwerden', /Frag NICHT nach Gesundheit/.test(sysNo) && !/Frag NICHT nach Gesundheit/.test(sysYes));
   ok('14a. Lena-Regel: Anfänger nur Biostrength + Eigengewicht, Trainer-Freigabe', /Biostrength/.test(sysNo) && /Freigabe an einen Trainer/.test(sysNo));
   const ex = await WAG.execInfoTool(1001, 'plan_send', { ziel: 'ruecken', niveau: 'f', minuten: 60 }, { verified: true });
-  ok('15. Werkzeug plan_send liefert Text + Angebot zum Direkt-Einspielen (bestätigt, Dienst an)', ex.ok && /Rücken stärken · Fortgeschritten · 60 Min/.test(ex.antwortText) && !!ex.danachFragen);
+  ok('15. Werkzeug plan_send liefert Vorschlag mit Ja-Knopf statt sofort QR (bestätigt, Dienst an)', ex.ok && ex.choice && /Rücken stärken · Fortgeschritten · 60 Min/.test(ex.choice.text) && ex.choice.buttons.options[0].title === 'Ja, in Technogym-App');
   global.fetch = async () => ({ status: 200, json: async () => ({ ok: true }) });
   const ex2 = await WAG.execInfoTool(1001, 'plan_assign', { ziel: 'ruecken', niveau: 'f', minuten: 60 }, { verified: true });
   ok('15a. Werkzeug plan_assign → „liegt jetzt in deiner Technogym-App"', ex2.ok && /Technogym-App/.test(ex2.antwortText));

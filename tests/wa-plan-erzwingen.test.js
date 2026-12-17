@@ -1,7 +1,7 @@
 'use strict';
 // A-0376: Plan-Wunsch (auch als Sprachnachricht „🎤 abgeschrieben: …") darf nie ohne Werkzeug beim Coach
 // enden. tryAction erzwingt im ersten Schritt present_options (neuer Wunsch) bzw. ein Werkzeug (Folgeantwort).
-delete process.env.WA_PLAENE;
+delete process.env.WA_PLAENE; process.env.WA_PLAN_WHO = '0';   // A-0379: dieser Test prüft den Zwang ohne Wer-Frage
 const assert = require('assert');
 const AI = require('../lib/ai');
 const M = require('../lib/members');

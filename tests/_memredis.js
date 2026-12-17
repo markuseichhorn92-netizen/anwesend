@@ -21,6 +21,7 @@ function create() {
       case 'SET': { const nx = rest.slice(1).map((x) => x.toUpperCase()).indexOf('NX') >= 0; if (nx && S.has(k)) return null; S.set(k, String(c[2])); return 'OK'; }
       case 'DEL': { let n = 0; c.slice(1).forEach((x) => { x = String(x); if (has(x)) n++; S.delete(x); SETS.delete(x); LISTS.delete(x); Z.delete(x); H.delete(x); }); return n; }
       case 'INCR': { const n = (parseInt(S.get(k), 10) || 0) + 1; S.set(k, String(n)); return n; }
+      case 'DECR': { const n = (parseInt(S.get(k), 10) || 0) - 1; S.set(k, String(n)); return n; }
       case 'EXPIRE': return 1;
       case 'TYPE': return S.has(k) ? 'string' : SETS.has(k) ? 'set' : LISTS.has(k) ? 'list' : Z.has(k) ? 'zset' : H.has(k) ? 'hash' : 'none';
       case 'SADD': { if (!SETS.has(k)) SETS.set(k, new Set()); c.slice(2).forEach((x) => SETS.get(k).add(String(x))); return 1; }
