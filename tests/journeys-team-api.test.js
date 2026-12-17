@@ -50,6 +50,18 @@ async function call(method, url, body) {
   ok('3. Trainer: Mitglieds-Status mit member.read', r.status === 200 && r.json.ok && r.json.whatsapp.connected && r.json.whatsapp.service && !r.json.whatsapp.marketing, JSON.stringify(r.json));
   ok('3a. … ohne Rufnummer in der Antwort', JSON.stringify(r.json).indexOf('4915111112222') < 0);
 
+  // A-0369: Einwilligung je Nummer (Hunter) – auch für Personen ohne Journey-Zustand (Interessent hat nur START geschickt)
+  await Consent.grant('4915122223333', ['service'], { src: 'whatsapp_start' });
+  r = await call('GET', '/api/team/journeys?view=consent&phone=' + encodeURIComponent('+49 151 2222 3333'));
+  ok('3b. consent: service ja, marketing nein, nicht gesperrt, ohne Nummer in der Antwort', r.status === 200 && r.json.service === true && r.json.marketing === false && r.json.suppressed === false && JSON.stringify(r.json).indexOf('2222') < 0, JSON.stringify(r.json));
+  r = await call('GET', '/api/team/journeys?view=consent&phone=' + encodeURIComponent('+49 151 5555 6666'));
+  ok('3c. consent: unbekannte Nummer = keine Einwilligung', r.status === 200 && r.json.service === false && r.json.marketing === false, JSON.stringify(r.json));
+  await Consent.suppress('4915122223333');
+  r = await call('GET', '/api/team/journeys?view=consent&phone=4915122223333');
+  ok('3d. consent: nach STOP gesperrt und keine Einwilligung', r.json.suppressed === true && r.json.service === false, JSON.stringify(r.json));
+  r = await call('GET', '/api/team/journeys?view=consent&phone=abc');
+  ok('3e. consent: ungültige Nummer 400', r.status === 400);
+
   SESSION = { role: 'admin', name: 'Anna' };
   r = await call('GET', '/api/team/journeys');
   ok('4. Admin: Übersicht mit Journeys, Vorlagen, Kennzahlen', r.status === 200 && r.json.journeys.length === 6 && r.json.templates.length >= 15 && r.json.kpi && r.json.mode.on === true);

@@ -124,6 +124,15 @@ module.exports = async function handler(req, res) {
     if (!/^[0-9]{1,12}$/.test(cid)) return J({ ok: false, error: 'bad_customer' }, 400);
     return J(await memberView(cid));
   }
+  // Einwilligung je Nummer (A-0369, Lena-Hunter): nur lesen. Der Hunter-Dienst auf dem VPS fragt vor jedem Nachfassen,
+  // ob die Nummer service/marketing zugestimmt hat und nicht gesperrt ist. Antwort ohne Rufnummer; ungültige Nummer = 400.
+  if (req.method === 'GET' && q.view === 'consent') {
+    if (!Cap.requireCap(sess, 'member.read', res)) return;
+    const p = require('../../lib/phone').canon(String(q.phone || ''));
+    if (!p) return J({ ok: false, error: 'bad_phone' }, 400);
+    const con = await require('../../lib/journeys/consent').get(p);
+    return J({ ok: true, service: !!con.service, marketing: !!con.marketing, suppressed: !!con.suppressed, src: con.src || null });
+  }
   if (!Cap.requireCap(sess, 'admin.manage', res)) return;
   if (!TA.isAdmin(sess)) return J({ ok: false, error: 'forbidden' }, 403);
 
