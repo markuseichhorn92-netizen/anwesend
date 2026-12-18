@@ -230,7 +230,7 @@ function reset() { sent.length = 0; coachFragen.length = 0; ssCalls.length = 0; 
   ok(sent.length === 1 && sent[0].text === B.TXT.fehler && !coachFragen.length, 'Modell-Ausfall/Zeitlimit → freundliche Bitte um Beschreibung, kein Team-Alarm');
   reset(); MODELL_FEHLER = 'ThrottlingException';
   await foto(BEISPIELE.uebung[1], '');
-  ok(modellAufrufe.length === 2, 'Drosselung → genau ein Nachversuch');
+  ok(modellAufrufe.length === 3 && sent[0].text === B.TXT.zwischen && sent.slice(-1)[0].text === B.TXT.fehler, 'Drosselung → Zwischenmeldung, höchstens zwei Nachversuche, dann freundlicher Hinweis');
   // Laden scheitert / falsches Format / zu groß
   reset();
   await foto({ mediaUrl: 'https://api.twilio.invalid/Media/weg', mediaType: 'image/jpeg' }, '');
@@ -258,6 +258,17 @@ function reset() { sent.length = 0; coachFragen.length = 0; ssCalls.length = 0; 
   const alleLogs = logs.join('\n');
   ok(!/iVBOR|base64|Hähnchen|DE89|Hund|Sitzung abgelaufen|J06/.test(alleLogs), 'Logs enthalten weder Bild noch Beschreibung noch Personendaten');
   ok(kvGeschrieben.length > 0 && !kvGeschrieben.some((x) => /iVBOR|DE89|J06|L01X/.test(x)), 'Speicher (KV): kein Bild, keine Ausweis-/Bank-/Attest-Inhalte');
+
+  // ════════ E') Website-/Portal-Chat (lib/lenaKern): Bild nur geprüft durchreichen ════════
+  const LK = require('../lib/lenaKern');
+  const okBild = { base64: png(3).toString('base64'), mediaType: 'image/png' };
+  ok(LK.bildAus(okBild) && LK.bildAus(okBild).mediaType === 'image/png', 'Kern: gültiges Foto wird angenommen');
+  ok(LK.bildAus({ base64: 'data:image/jpeg;base64,' + png(4).toString('base64'), mediaType: 'image/jpeg' }).base64.indexOf('data:') === -1, 'Kern: data-URL entpackt');
+  ok(LK.bildAus({ base64: 'A'.repeat(950001), mediaType: 'image/jpeg' }) === null, 'Kern: zu groß → abgelehnt');
+  ok(LK.bildAus({ base64: png(5).toString('base64'), mediaType: 'image/gif' }) === null && LK.bildAus({ base64: '<script>'.repeat(30), mediaType: 'image/png' }) === null, 'Kern: falsches Format / kein base64 → abgelehnt');
+  process.env.WA_BILDER = '0';
+  ok(LK.bildAus(okBild) === null, 'Kern: Schalter aus → Bild wird ignoriert');
+  process.env.WA_BILDER = '1';
 
   // ════════ E) Schalter aus = alter Weg ════════
   process.env.WA_BILDER = '0';
