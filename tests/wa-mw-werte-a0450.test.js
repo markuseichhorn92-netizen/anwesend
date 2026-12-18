@@ -33,6 +33,7 @@ MD.D.now = () => new Date('2026-12-18T10:00:00Z');
 MD.D.ML = () => ({ customer: { get: async () => ({ ok: true, data: { firstName: 'Test', lastName: 'Muster', dateOfBirth: '1990-01-01', email: 't@example.invalid' } }) } });
 MD.D.mwWerte = () => ({ on: () => MWW.on(), werteFor: async (p) => { calls.push('werte:' + p.id); return ANTWORT; }, _reset: () => {} });
 MD.D.mwPlan = () => ({ planFor: async () => { calls.push('mwplan'); return { ok: true, found: false }; } });
+MD.D.inbody = () => ({ list: async () => [], hasAny: () => true, trend: () => null });
 MD.D.store = () => ({ hasStore: true, redisPipeline: async (cmds) => { cmds.forEach((c) => { if (c[0] === 'RPUSH') LOG.push(JSON.parse(c[2])); }); return []; } });
 
 async function run() {
@@ -79,6 +80,8 @@ async function run() {
   r = await MD.run(1001, 'trainingsplan_details', {}, ERK);
   ok('3h. trainingsplan_details: Trainer-Plan aus MyWellness mit Gewichten (kein Katalog nötig)', r.ok && r.plan.name === 'Kraft Trainer-Plan' && r.einheiten[0].uebungen[0].saetze[0] === '12 wdh · 40 kg · 60 Sek' && r.plan.erstelltVon === 'Trainer:in' && !calls.includes('mwplan'), JSON.stringify(r).slice(0, 300));
 
+  r = await MD.run(1001, 'koerperanalyse_verlauf', {}, EIN);
+  ok('3i. Körperanalyse ohne InBody-Bogen → Werte aus MyWellness, kein Fit-Inn-App-Verweis', r.ok && r.kategorien && r.kategorien.length > 0 && !/fotografier|in der App/.test(JSON.stringify(r)));
   // 4) Fehler / leer
   ANTWORT = { ok: false, error: 'mw_login' };
   r = await MD.run(1001, 'fitnesstests', {}, ERK);
