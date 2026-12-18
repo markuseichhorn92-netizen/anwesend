@@ -33,6 +33,9 @@ function run() {
   ok('3c. Permissions-Policy sperrt die Payment-API NICHT', !/payment/.test(pp));
   const cspro = headerFor('widget', 'Content-Security-Policy-Report-Only') || '';
   ok('3d. CSP-Report-Only vorhanden (Weg zur strikten CSP)', /default-src 'self'/.test(cspro) && /recaptcha|google\.com/.test(cspro));
+  // A-0447: Einbetten nur im Lena-Chat auf eigenen Fit-Inn-Seiten – keine fremden Domains, kein Platzhalter für alle
+  const fa = ((headerFor('widget', 'Content-Security-Policy') || '').match(/frame-ancestors ([^;]*)/) || [])[1] || '';
+  ok('3e. frame-ancestors nur self + fit-inn-trier.de', fa.trim().split(/\s+/).every((q) => q === "'self'" || /^https:\/\/(\*\.)?fit-inn-trier\.de$/.test(q)));
 
   // 4) Einbettbare Seiten (Widget/Auslastung) sind vom frame-ancestors ausgenommen
   const appSrc = (v.headers || []).find((h) => h.source.includes('widget'));
