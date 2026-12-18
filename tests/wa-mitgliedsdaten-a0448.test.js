@@ -3,6 +3,8 @@
 // erkannte Mitglied, Körperanalyse nur mit Einwilligung, Zugriffs-Protokoll ohne Werte. Keine Netzaufrufe.
 process.env.MAGICLINE_MODE = 'mock';
 delete process.env.WA_MITGLIEDSDATEN;
+process.env.WA_MD_CODE = '0';   // Abschnitte 1–10 ohne Code-Schritt; Abschnitt 11 prüft ihn
+delete process.env.WA_MD_CODE_ALLE;
 delete process.env.MW_BRIDGE_URL; delete process.env.MW_BRIDGE_TOKEN;
 
 const MD = require('../lib/waMitgliedsdaten');
@@ -154,6 +156,73 @@ async function run() {
   ok('10h. WhatsApp-Weg: Daten-Frage geht am Concierge vorbei (nur erkannt + Schalter)', /dataWish = MD\.on\(\) && \(planOk \|\| verified\) && MD\.detect\(text\)/.test(src) && /!dataWish && !shopWish\) \{/.test(src));
   const modSrc = fs.readFileSync(path.resolve(__dirname, '../lib/waMitgliedsdaten.js'), 'utf8');
   ok('10i. Nur lesen: keine Schreib-Aufrufe im Modul', !/\.(cancel|create|book|update\w*|withdraw|block|unblock|checkin|checkout|add|remove|clear)\(/.test(modSrc.replace(/mwCache\.clear\(\)/g, '')));
+
+  // 11) Nachtrag Markus 18.12.: Code per E-Mail (bzw. Geburtsdatum) vor persönlichen Daten auf WhatsApp
+  process.env.WA_MITGLIEDSDATEN = '1'; delete process.env.WA_MD_CODE;
+  const C = require('../lib/waMdCode');
+  const sent = []; let EMAIL = 'test.muster@example.invalid';
+  C.D.ML = () => ({ customer: { get: async () => ({ ok: true, data: { firstName: 'Test', email: EMAIL, dateOfBirth: '1990-01-01' } }) } });
+  C.D.mail = () => ({ hasMail: true, sendMailRaw: async (o) => { sent.push(o); return { ok: true }; } });
+  C.D.code = () => '123456';
+  const TEL = '+49 151 0000001';
+  const WAO = { planOk: true, phone: TEL, frage: 'Wie sind meine Erfolge?', kanal: 'whatsapp' };
+  calls.length = 0;
+  r = await MD.run(1001, 'trainingsverlauf', {}, WAO);
+  ok('11. Ohne Bestätigung: Code-Mail statt Daten, fester Text ohne Modell', r.ok === false && r.codeNoetig && /6-stelligen Code an te…@e….invalid/.test(r.fest.text) && calls.length === 0 && !r.besuche, JSON.stringify(r));
+  ok('11a. Mail geht an die Magicline-Adresse und enthält den Code', sent.length === 1 && sent[0].to === EMAIL && /123456/.test(sent[0].text));
+  const KVm = require('../lib/finn/kv');
+  const pend = await KVm.getJSON('md:pend:491510000001');
+  ok('11b. Gespeichert nur Hash, nicht der Code', pend && pend.h && pend.h !== '123456' && !/123456/.test(JSON.stringify(pend)) && pend.q === 'Wie sind meine Erfolge?');
+  let t = await C.turn({ phone: TEL, memberId: 1001, text: 'Wann habt ihr offen?' });
+  ok('11c. Andere Frage während offener Rückfrage: normal weiter, nicht freigegeben', !t.reply && t.question === 'Wann habt ihr offen?' && t.ok === false);
+  r = await MD.run(1001, 'trainingsverlauf', {}, WAO);
+  ok('11d. Erneute Daten-Frage: kein zweiter Code, nur Erinnerung', sent.length === 1 && /noch den 6-stelligen Code/.test(r.fest.text));
+  t = await C.turn({ phone: TEL, memberId: 1001, text: '000000' });
+  ok('11e. Falscher Code → nochmal, nichts freigegeben', t.stop && /passt leider nicht/.test(t.reply) && !(await C.ok(TEL, 1001)));
+  t = await C.turn({ phone: TEL, memberId: 1001, text: '123 456' });
+  ok('11f. Richtiger Code → „Danke, passt“ + ursprüngliche Frage wird beantwortet', t.ok && t.bestaetigt && t.reply === 'Danke, passt ✅' && t.question === 'Wie sind meine Erfolge?' && await C.ok(TEL, 1001));
+  r = await MD.run(1001, 'trainingsverlauf', {}, WAO);
+  ok('11g. Danach (7 Tage) Daten ohne neuen Code', r.ok && r.besuche && sent.length === 1);
+  ok('11h. Freigabe gilt nur für dieses Mitglied an dieser Nummer', !(await C.ok(TEL, 1002)) && !(await C.ok('+49 151 0000002', 1001)) && C.OK_TTL === 7 * 86400);
+  // ohne E-Mail → Geburtsdatum
+  EMAIL = ''; const TEL2 = '+49 151 0000003';
+  r = await MD.run(1001, 'vertrag_details', {}, Object.assign({}, WAO, { phone: TEL2, frage: 'Wie lange läuft mein Vertrag?' }));
+  ok('11i. Ohne E-Mail: Rückfrage Geburtsdatum, keine Mail', r.codeNoetig && /Geburtsdatum/.test(r.fest.text) && sent.length === 1);
+  t = await C.turn({ phone: TEL2, memberId: 1001, text: '02.01.1990' });
+  ok('11j. Falsches Geburtsdatum → nochmal', t.stop && !(await C.ok(TEL2, 1001)));
+  t = await C.turn({ phone: TEL2, memberId: 1001, text: '1.1.1990' });
+  ok('11k. Richtiges Geburtsdatum → freigegeben, Frage geht weiter', t.ok && t.question === 'Wie lange läuft mein Vertrag?' && await C.ok(TEL2, 1001));
+  // zu viele Versuche
+  EMAIL = 'x@example.invalid'; const TEL3 = '+49 151 0000004';
+  await MD.run(1001, 'vertrag_details', {}, Object.assign({}, WAO, { phone: TEL3 }));
+  for (let i = 0; i < 4; i++) await C.turn({ phone: TEL3, memberId: 1001, text: '999999' });
+  t = await C.turn({ phone: TEL3, memberId: 1001, text: '999999' });
+  ok('11l. 5 Fehlversuche → Abbruch, Rückfrage gelöscht', /mehrmals nicht gepasst/.test(t.reply) && !(await KVm.getJSON('md:pend:491510000004')));
+  // Tageslimit
+  for (let i = 0; i < 3; i++) { await KVm.del('md:pend:491510000004'); await MD.run(1001, 'vertrag_details', {}, Object.assign({}, WAO, { phone: TEL3 })); }
+  await KVm.del('md:pend:491510000004');
+  r = await MD.run(1001, 'vertrag_details', {}, Object.assign({}, WAO, { phone: TEL3 }));
+  ok('11m. Höchstens 3 Codes je Nummer und Tag', /schon mehrere Codes/.test(r.fest.text), r.fest && r.fest.text);
+  // stärkere Wege ohne Code
+  r = await MD.run(1001, 'vertrag_details', {}, { verified: true, phone: '+49 151 0000009' });
+  ok('11n. Bestätigungs-Link (verified) braucht keinen Code', r.ok && r.vertrag);
+  r = await MD.run(1001, 'vertrag_details', {}, { angemeldet: true });
+  ok('11o. Angemeldete Web-Sitzung braucht keinen Code', r.ok && r.vertrag);
+  r = await MD.run(1001, 'vertrag_details', {}, { planOk: true });
+  ok('11p. Ohne Nummer und ohne Anmeldung: nichts', r.ok === false && /Anmeldung/.test(r.message));
+  // alte Kurzauskünfte nur mit WA_MD_CODE_ALLE=1
+  const WAG2 = require('../lib/waAgent');
+  r = await WAG2.execInfoTool(1001, 'visits_summary', {}, { planOk: true, phone: '+49 151 0000010' });
+  ok('11q. Ohne WA_MD_CODE_ALLE: alte Kurzauskunft wie bisher ohne Code', !(r && r.codeNoetig));
+  process.env.WA_MD_CODE_ALLE = '1';
+  r = await WAG2.execInfoTool(1001, 'visits_summary', {}, { planOk: true, phone: '+49 151 0000010' });
+  ok('11r. Mit WA_MD_CODE_ALLE=1: auch alte Kurzauskunft erst nach Code', r && r.codeNoetig && r.fest && r.fest.text);
+  delete process.env.WA_MD_CODE_ALLE;
+  process.env.WA_MD_CODE = '0';
+  t = await C.turn({ phone: '+49 151 0000011', memberId: 1001, text: '123456' });
+  ok('11s. Schalter WA_MD_CODE=0: kein Code-Schritt', t.ok === true && !t.reply);
+  const asrc = fs.readFileSync(path.resolve(__dirname, '../lib/waAssistant.js'), 'utf8');
+  ok('11t. WhatsApp-Weg prüft die Antwort vor allem anderen (nach Einwilligung), nur Nummern-Erkennung', /if \(text && planOk && !verified\)/.test(asrc) && /waMdCode'\)\.turn/.test(asrc) && /mdOk: mdOk/.test(asrc));
 
   console.log(pass ? 'WA MITGLIEDSDATEN PASS' : 'WA MITGLIEDSDATEN FAIL');
   process.exit(pass ? 0 : 1);
