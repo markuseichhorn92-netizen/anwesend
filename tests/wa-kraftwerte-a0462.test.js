@@ -63,7 +63,7 @@ AI.messagesRaw = async (opts) => {
     const u = urteile.shift(); if (!u) throw new Error('Über-Lena ohne Urteil gefragt');
     return { ok: true, content: [{ type: 'tool_use', id: 'u1', name: 'urteil', input: u }], usage: { input_tokens: 1000, output_tokens: 50 } };
   }
-  aiCalls.push({ tool_choice: opts.tool_choice || null, tools: (opts.tools || []).map((t) => t.name), system: opts.system });
+  aiCalls.push({ tool_choice: opts.tool_choice || null, tools: (opts.tools || []).map((t) => t.name), system: opts.system, messages: opts.messages });
   const r = script.shift(); if (!r) throw new Error('Lena-Modell ohne Skript gefragt'); return r;
 };
 const say = (text) => ({ ok: true, content: [{ type: 'text', text }] });
@@ -117,6 +117,21 @@ const ANTWORT = 'Deine letzten Kraftwerte vom 20.11.2026: Brustpresse 80 kg (gut
   ok(/Werkzeuge unten\) – verweise dafür NICHT auf eine App/.test(WAG.buildSys(false, '', '', true, false)) && /Technogym-App \(Pläne, Übungen, Aufzeichnung\)\. Dorthin verweisen/.test(WAG.buildSys(false, '', '', false, false)), 'A Systemtext: mit Werten kein App-Verweis, ohne wie bisher');
   ok(/rufe IMMER zuerst das passende Werkzeug auf/.test(MD.sysLine(false)), 'A Werte-Zeile: immer Werkzeug zuerst');
 
+  // Alter der Tests wird ausgerechnet (18.12.2026 vs. 24.06.2025 = 18 Monate), nicht dem Modell überlassen
+  MD.D.now = () => new Date('2026-12-18T20:00:00Z');
+  bridgeCache.set(String(MEMBER.id), { ok: true, found: true, werte: { tests: { ergebnisse: [{ name: 'Leg Press', datum: '2025-06-24', ergebnis: '212,92 kg' }], biostrength: [], offen: [] }, koerper: { kategorien: [{ name: 'Körperzusammensetzung', werte: [{ name: 'Gewicht', wert: '80 kg', datum: '2026-11-01' }] }] } } });
+  let rt = await MD.run(MEMBER.id, 'fitnesstests', {}, { planOk: true, mdOk: true, kanal: 'test' });
+  ok(rt.ok && rt.letzterTest === '24.06.2025' && rt.alterMonate === 18 && rt.ergebnisse[0].alterMonate === 18 && /vom 24\.06\.2025 und 18 Monate alt \(älter als ein Jahr/.test(rt.hinweis) && /aus alterMonate übernehmen/.test(rt.hinweis) && /Testnamen exakt/.test(rt.hinweis), 'A Test-Alter ausgerechnet: ' + rt.hinweis);
+  rt = await MD.run(MEMBER.id, 'messwerte', {}, { planOk: true, mdOk: true, health: true, kanal: 'test' });
+  ok(rt.ok && rt.alterMonate === 2 && rt.kategorien[0].werte[0].alterMonate === 2 && /vom 01\.11\.2026 und 2 Monate alt\. Das Alter/.test(rt.hinweis) && !/älter als ein Jahr/.test(rt.hinweis), 'A Mess-Alter ausgerechnet: ' + rt.hinweis);
+  // 30 Tests: Hinweis steht VOR den Listen und erreicht das Modell ungekürzt
+  const viele = []; for (let i = 0; i < 30; i++) viele.push({ test: 'Biostrength Test', bereich: 'Rücken', geraet: 'Vertical Tr. Biostrength ' + i, ergebnis: '73,93 kg', datum: '2025-06-24', bewertung: 'Mittel', durchfuehrung: '32,9 ml/Min./kg · 2,88 l/Min. · 185 S/Min.' });
+  bridgeCache.set(String(MEMBER.id), { ok: true, found: true, werte: { tests: { ergebnisse: viele, biostrength: [], offen: [] } } });
+  rt = await MD.run(MEMBER.id, 'fitnesstests', {}, { planOk: true, mdOk: true, kanal: 'test' });
+  const js = JSON.stringify(rt);
+  ok(js.length > 4000 && js.indexOf('"hinweis"') < 300 && Object.keys(rt).slice(0, 3).join() === 'ok,quelle,hinweis', 'A Hinweis steht vor den Listen (' + js.length + ' Zeichen)');
+  bridgeCache.clear(); MD.D.now = () => new Date();
+
   // ════════ B) Echter Verlauf 1 (18.12. 20:07): „Wie sind meine kraftwerte“ – Code gültig, Brücke kalt ════════
   await reset();
   script = [toolUse('fitnesstests'), say(ANTWORT)];
@@ -126,6 +141,13 @@ const ANTWORT = 'Deine letzten Kraftwerte vom 20.11.2026: Brustpresse 80 kg (gut
   ok(aiCalls.length === 2 && aiCalls[0].tool_choice && aiCalls[0].tool_choice.type === 'any' && aiCalls[0].tools.indexOf('fitnesstests') >= 0, 'B erster Modellschritt erzwingt ein Werkzeug');
   ok(bridgeCalls === 1 && coachCalls === 0 && conciergeCalls === 0, 'B Brücke 1×, Coach 0×, Concierge 0×');
   ok(stats.indexOf('wa_md_fitnesstests') >= 0, 'B Zugriff gezählt');
+  await reset();
+  WERTE.tests.ergebnisse = viele;
+  script = [toolUse('fitnesstests'), say(ANTWORT)];
+  out = await inbound('Wie sind meine kraftwerte');
+  const tr = aiCalls[1] && aiCalls[1].messages && aiCalls[1].messages[2] && aiCalls[1].messages[2].content[0].content;
+  ok(typeof tr === 'string' && tr.length > 4000 && /aus alterMonate übernehmen/.test(tr) && /Vertical Tr\. Biostrength 29/.test(tr), 'B langes Werkzeugergebnis: Hinweis + alle 30 Tests kommen beim Modell an (' + (tr && tr.length) + ' Zeichen)');
+  WERTE.tests.ergebnisse = [{ name: 'Brustpresse', datum: '2026-11-20', ergebnis: '80 kg', bewertung: 'gut' }, { name: 'Beinpresse', datum: '2026-11-20', ergebnis: '160 kg', bewertung: 'sehr gut' }];
 
   // ════════ C) Echter Verlauf 2 (20:11): „Schau bitte nochmal nach meinen Kraftwerten.“ nach der Fehlantwort ════════
   await reset({ keepCache: true, messages: [{ from: 'member', text: 'Wie sind meine kraftwerte' }, { from: 'team', text: 'Das kann ich dir gerade nicht sicher beantworten – ein Kollege schaut hier drauf und meldet sich. 🙌' }] });
@@ -203,6 +225,21 @@ const ANTWORT = 'Deine letzten Kraftwerte vom 20.11.2026: Brustpresse 80 kg (gut
   urteile = [{ ergebnis: 'KORRIGIEREN', punkt: 'f', grund: 'Verweis auf die App statt der Werte.', fassung: FASSUNG }];
   await WA.ownerReply(MEMBER.id, 'V1', 'Deine Kraftwerte findest du in der Technogym-App unter Ergebnisse.', 'Lena');
   ok(sent.length === 1 && sent[0].text === FASSUNG && alerts.length === 0, 'G Über-Lena korrigiert Ausweichen auf die App (Punkt f)');
+  UL.endTurn(MEMBER.id);
+  // 18.12. 20:56: Über-Lena „korrigierte“ Markus' belegte Kraftwerte zum Ausdauertest → belegte Werte werden nie ersetzt
+  await reset({ ueberlena: 'an' }); await KV.del(UL.LOG_KEY(UL.berlinTag())).catch(() => {});
+  UL.beginTurn(MEMBER.id, { frage: 'Schau bitte nochmal nach meinen Kraftwerten.', kanal: 'whatsapp' });
+  const langesErgebnis = { ok: true, quelle: 'MyWellness', hinweis: 'x'.repeat(200), letzterTest: '29.08.2025', ergebnisse: [{ test: 'Fitnesstest', geraet: 'Bike 9000 Excite Live', ergebnis: '32,9 ml/Min./kg', datum: '29.08.2025' }].concat(Array.from({ length: 30 }, (_, i) => ({ test: 'Biostrength Test', geraet: 'Gerät ' + i, ergebnis: (70 + i) + ' kg', datum: '24.06.2025' }))) };
+  UL.beleg(MEMBER.id, 'fitnesstests', {}, langesErgebnis);
+  ok(UL.turn(MEMBER.id).belege[0].ergebnis.length > 900 && /Gerät 29/.test(UL.turn(MEMBER.id).belege[0].ergebnis), 'G Werte-Beleg nicht mehr auf 900 Zeichen gekürzt');
+  const KRAFT = 'Deine letzten Kraftwerte sind vom 24.06.2025 – 18 Monate her. Gerät 0: 70 kg, Gerät 1: 71 kg. Sollen wir einen neuen Test buchen?';
+  urteile = [{ ergebnis: 'OK', punkt: '-', grund: 'Werte stehen im Beleg.' }];
+  await WA.ownerReply(MEMBER.id, 'V1', KRAFT, 'Lena');
+  ok(sent.length === 1 && sent[0].text === KRAFT, 'G belegte Werte-Antwort geht mit OK unverändert raus');
+  urteile = [{ ergebnis: 'KORRIGIEREN', punkt: 'c', grund: 'Diagnose.', fassung: 'Deine letzten Kraftwerte sind vom 24.06.2025 – 18 Monate her. Gerät 0: 70 kg, Gerät 1: 71 kg. Besprich die Einordnung gern mit einem Trainer.' }];
+  await WA.ownerReply(MEMBER.id, 'V1', KRAFT + ' Das ist krankhaft schwach.', 'Lena');
+  ok(sent.length === 2 && /Besprich die Einordnung/.test(sent[1].text) && !/krankhaft/.test(sent[1].text), 'G echte Korrektur greift weiter');
+  ok(/Nennt der Entwurf Werte, die im Werkzeug-Beleg stehen, ist \(f\) erfüllt → OK/.test(UL.SYSTEM) && /Der Beleg kann gekürzt sein/.test(UL.SYSTEM), 'G Prüftext: belegte Werte = OK, Lena wählt die Tests');
   UL.endTurn(MEMBER.id);
   process.env.WA_MW_WERTE = '0';
   ok(UL.werteFakt().length === 0, 'G ohne MyWellness-Schalter kein Werte-Fakt');
