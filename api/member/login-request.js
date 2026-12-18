@@ -17,6 +17,7 @@ const crypto = require('node:crypto');
 const M = require('../../lib/members');
 const WA = require('../../lib/whatsapp');
 const { sendLoginCode } = require('../../lib/loginCode');
+const LP = require('../../lib/loginPhone');
 
 // Demo-/Reviewer-Zugang für die App-Store-/Play-Store-Prüfung: ein fester Test-Account
 // mit festem Code – ohne echten E-Mail-/WhatsApp-Versand, damit der Prüfer reinkommt.
@@ -98,7 +99,12 @@ module.exports = async function handler(req, res) {
         if (!chosen) return send(res, { ok: true, step: 'number' });   // mehrdeutig -> Mitgliedsnummer
       }
 
-      let phone = null; try { phone = await M.phoneByEmailDob(email, dob); } catch (e) {}
+      // Nummer IMMER vom gewählten Konto (A-0442): früher kam sie vom ersten Treffer
+      // aller Dubletten – Code ging an eine falsche/ungültige Nummer. Nur bei genau
+      // einem Treffer darf die alte Sammelsuche (gleiche Person, gleiches Konto) helfen.
+      let phone = null;
+      try { phone = (await LP.loginPhoneFor(chosen)).phone; } catch (e) {}
+      if (!phone && matches.length === 1) { try { phone = LP.usable(await M.phoneByEmailDob(email, dob)); } catch (e) {} }
 
       if (!deliver) {
         // Nachschauen: verfügbare Kanäle (maskiert) zurückgeben.
@@ -114,10 +120,12 @@ module.exports = async function handler(req, res) {
       // via = tatsächlich genutzter Weg; delivered=false, wenn die Zustellung nirgends griff
       // (dann kann die App „erneut senden / anderen Weg wählen" anbieten).
       if (chosen && chosen.id != null) {
-        const r = await sendLoginCode(chosen, req.headers['host'], { channel: deliver, phone: deliver === 'whatsapp' ? phone : undefined });
+        const r = await sendLoginCode(chosen, req.headers['host'], { channel: (deliver === 'whatsapp' && !phone) ? 'email' : deliver, phone: phone || undefined });
         if (r && r.challenge) challenge = r.challenge;
         const actualVia = (r && r.channel) || null;
-        return send(res, { ok: true, step: 'code', challenge: challenge, via: actualVia || deliver, delivered: !!actualVia });
+        const out = { ok: true, step: 'code', challenge: challenge, via: actualVia || deliver, delivered: !!actualVia };
+        if (deliver === 'whatsapp' && actualVia === 'email') out.hinweis = 'Per WhatsApp ging es nicht – der Code kam per E-Mail.';
+        return send(res, out);
       }
       return send(res, { ok: true, step: 'code', challenge: challenge, via: deliver, delivered: false });
     }
