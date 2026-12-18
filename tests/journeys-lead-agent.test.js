@@ -50,10 +50,12 @@ inject('lib/connect.js', {
   getTrialSlots: async () => ({ status: 200, json: { slots: [{ startDateTime: SLOT_MORN }, { startDateTime: SLOT_EVE }, { startDateTime: SLOT_EVE2 }] } }),
   bookTrial: async (d) => { bookings.push(d); return { ok: true, status: 200, json: { customerId: 99001, customerNumber: 'L-99001' } }; },
 });
-inject('lib/members.js', { findByPhone: async () => null, searchByEmail: async () => [], getLeadConfig: async () => null, rateLimit: async () => true, getMember: async () => null, createLead: async () => ({ ok: false }) });
+const mlPhones = {};   // A-0426: Nummer -> Magicline-Kunde (Interessent wird später Mitglied)
+inject('lib/members.js', { findAllByPhone: async (n) => (mlPhones[String(n).replace(/\D/g, '')] ? [mlPhones[String(n).replace(/\D/g, '')]] : []), getContract: async (id) => ({ active: String(id) === '555001' }), findByPhone: async () => null, searchByEmail: async () => [], getLeadConfig: async () => null, rateLimit: async () => true, getMember: async () => null, createLead: async () => ({ ok: false }) });
 const legacy = [];
 inject('lib/studioReply.js', { applyMemberReply: async (m, v, t) => { legacy.push(t); } });
-inject('lib/waAssistant.js', { waLog: () => {}, handleInbound: async () => {} });
+const memberTurns = [];
+inject('lib/waAssistant.js', { waLog: () => {}, handleInbound: async (o) => { memberTurns.push({ id: String(o.memberId), text: o.msg && o.msg.text }); } });
 inject('lib/privacy.js', { recordConsent: async () => ({}) });
 const teamPush = [];
 inject('lib/push.js', { notifyMember: async () => {}, sendToMember: async () => {}, sendToTeam: async (o) => { teamPush.push(o); }, hasPush: true, allPushMembers: async () => [] });
@@ -180,6 +182,26 @@ async function say(from, body, name) { const res = { statusCode: 0, setHeader() 
   process.env.JOURNEYS_MODE = 'auto';
   pr = await pilot('4915177770104', 'Alle Dürfen');
   ok('9f. Echtbetrieb ohne Testnummern: KI für alle', pr.ai && Config.leadAiScope() === 'all', JSON.stringify(pr));
+
+  // 10. A-0426: Erst Interessent per WhatsApp, Minuten später Vertrag in Magicline (Webhook kommt nicht an).
+  //     Ab jetzt Mitglieder-Weg (Vertrag, Plan, Sprachnachricht), nicht mehr „kein Zugriff auf Mitgliedsdaten".
+  const LC = require(path.join(ROOT, 'lib/journeys/leadchat.js'));
+  ok('10. vorher: offenes Lead-Gespräch an der Nummer', await LC.isLeadConversation('4915177770104'));
+  const leadSys = calls.map((c) => c.system).filter((t) => /Interessent/.test(t)).pop() || "";
+  ok('10a. Interessenten-Prompt behauptet nie „kein Zugriff auf Mitgliedsdaten"', leadSys && !/Du hast keinen Zugriff auf Mitgliedsdaten/.test(leadSys) && /nicht eindeutig deinem Mitgliedskonto zuordnen/.test(leadSys) && /keine Sprachnachricht angekommen/.test(leadSys));
+  mlPhones['4915177770104'] = { id: 555001, status: 'MEMBER' };
+  const c10 = calls.length, s10 = sent.length, m10 = memberTurns.length, l10 = legacy.length;
+  await say('4915177770104', 'Wie lange läuft mein Vertrag?', 'Alle Dürfen');
+  ok('10b. Mitglied mit laufendem Vertrag → Mitglieder-Weg, kein Lead-Agent', (memberTurns.slice(m10).some((t) => t.id === '555001') || legacy.slice(l10).indexOf('Wie lange läuft mein Vertrag?') >= 0) && calls.length === c10 && sent.length === s10, JSON.stringify({ mt: memberTurns.slice(m10), calls: calls.length - c10 }));
+  ok('10c. Lead-Journey als gewonnen geschlossen', !(await LC.isLeadConversation('4915177770104')));
+  const lid = await Store.forPhone('4915177770104');
+  ok('10d. Nummer NICHT aufs Mitglied umgehängt (kein ungewollter Mitglieder-Versand)', Store.isLeadId(lid), lid);
+  // Mitglied OHNE laufenden Vertrag an einer Lead-Nummer: bleibt im bisherigen Weg (Geburtsdatum-Frage o. ä.), nicht Mitglieder-KI.
+  mlPhones['4915177770100'] = { id: 555002, status: 'MEMBER' };
+  const m11 = memberTurns.length;
+  script = [[TX('Hi!')]];
+  await say('4915177770100', 'Hallo nochmal', 'Tina Test');
+  ok('10e. ehemaliges Mitglied (kein laufender Vertrag) → nicht als aktives Mitglied durchgewunken', !memberTurns.slice(m11).some((t) => t.id === '555002'));
 
   console.log(pass ? 'JOURNEYS LEAD AGENT PASS' : 'JOURNEYS LEAD AGENT FAIL');
   process.exit(pass ? 0 : 1);
