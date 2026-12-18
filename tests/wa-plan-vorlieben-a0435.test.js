@@ -1,4 +1,5 @@
 'use strict';
+process.env.WA_PLAN_DIREKT = '0';   // A-0445: dieser Test prüft den alten Ablauf (Ja-Knopf/Ersetzen-Frage) = Rückweg-Schalter
 // A-0435 (Markus 18.12.2026): Bei Wunsch nach einem eigenen Plan fragt Lena nach Vorlieben – Erfahrung (falls unbekannt),
 // Trainingsart (Freihanteln/Geräte/Gemischt), Cardio-Gerät (nur Studio-Geräte mit MyWellness-Baustein + „Kein Cardio") –
 // höchstens drei Schritte mit Knöpfen, freie Texte werden verstanden, Antworten landen im Profil und in der Plan-Identität.

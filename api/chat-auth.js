@@ -4,7 +4,7 @@
  * POST /api/chat-auth   (A-0395 Teil 2)  – nur für den Lena-Website-Chat-Dienst (Server-zu-Server).
  * Header: x-lena-zeit (ms), x-lena-signatur = HMAC-SHA256(CHAT_AUTH_SECRET, `${zeit}.${roher Body}`), max. 5 Min alt.
  * Ohne CHAT_AUTH_SECRET antwortet der Endpunkt 503 (aus). Der Browser spricht NIE direkt hierher.
- * Body: { aktion, … }  aktion: start | pruefen | status | abmelden | erneuern | dokument | link
+ * Body: { aktion, … }  aktion: start | pruefen | status | abmelden | erneuern | dokument | link | portal (A-0443: Einmal-Schlüssel aus dem Mitgliederportal)
  * start: { geburtsdatum, email | handy | nummer, kanal: whatsapp|email }. Die Logik steckt in lib/chatAuth (Anmeldung, 7 Tage gemerkt, frisch 24 h, Dokumente, Einmal-Link 30 Min).
  */
 
@@ -47,6 +47,7 @@ module.exports = async function handler(req, res) {
       case 'abmelden': return out(200, await Auth.logout(o));
       case 'erneuern': return out(200, await Auth.startRenew(o));
       case 'dokument': return out(200, await Auth.document(Object.assign(o, { kind: d.art, text: d.text })));
+      case 'portal': return out(200, await Auth.redeemHandover(Object.assign(o, { uebergabe: d.uebergabe })));
       case 'link': return out(200, await Auth.personalLink(Object.assign(o, { screen: d.ziel })));
       default: return out(400, { ok: false });
     }

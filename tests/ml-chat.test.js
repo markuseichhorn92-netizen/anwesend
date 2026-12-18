@@ -1,4 +1,5 @@
 'use strict';
+process.env.FEATURE_LENA_CHAT = '0';   // A-0443: hier wird der Magicline-Rückfallweg geprüft (Standard ist jetzt der Lena-Chat)
 // Magicline-Mitglieder-Chatbot (Testbetrieb) statt Lena-Chat.
 //  Server: /api/app-info liefert die Widget-Adresse (fest gebaut aus Tenant + UUID);
 //          FEATURE_ML_CHAT=0 schaltet ab; eine ungültige UUID fällt auf die feste Id zurück.
@@ -33,7 +34,7 @@ delete process.env.ML_CHATBOT_UUID;
 process.env.ML_TENANT = 'evil.example/';
 ok('1d. Ungültiger Tenant -> aus statt fremder Host', appInfo().partner.mlchat === null, appInfo().partner.mlchat);
 delete process.env.ML_TENANT;
-ok('1e. Client prüft die Adresse strikt (Muster) und lädt das Skript erst nach der Anmeldung', /ML_CHAT_RE=\/\^https:\\\/\\\/\[a-z0-9-\]\+\\\.web\\\.magicline\\\.com/.test(html) && /function mlChatOn\(\)\{ return !!TOKEN && !!mlChatUrl\(\); \}/.test(html));
+ok('1e. Client prüft die Adresse strikt (Muster) und lädt das Skript erst nach der Anmeldung', /ML_CHAT_RE=\/\^https:\\\/\\\/\[a-z0-9-\]\+\\\.web\\\.magicline\\\.com/.test(html) && /function mlChatOn\(\)\{ return !!TOKEN && !!mlChatUrl\(\)( && !lenaChatOn\(\))?; \}/.test(html));
 ok('1f. CSP (Report-Only) kennt Widget-, Übersetzungs- und WAF-Hosts', (function () { const v = JSON.stringify(require(path.join(ROOT, 'vercel.json'))); return /script-src[^"]*https:\/\/\*\.web\.magicline\.com https:\/\/\*\.awswaf\.com/.test(v) && /connect-src 'self' https:\/\/\*\.web\.magicline\.com https:\/\/intl\.sportalliance\.com/.test(v); })());
 
 // ── 2. Browser ──

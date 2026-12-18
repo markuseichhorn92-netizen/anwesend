@@ -1,4 +1,5 @@
 'use strict';
+process.env.WA_PLAN_DIREKT = '0';   // A-0445: dieser Test prüft den alten Ablauf (Ja-Knopf/Ersetzen-Frage) = Rückweg-Schalter
 // A-0429 (Markus 18.12.): Hat das Mitglied schon einen laufenden (nicht abgelaufenen) Plan, meldet der
 // Zuweisungs-Dienst has_plan + laufenden Plan. Lena fragt dann „Soll ich ihn durch … ersetzen?" mit
 // [Ja, ersetzen] [Nein, behalten]. Nur nach „Ja" geht ersetzen:true an den Dienst. Nie ohne Ja ersetzen.
