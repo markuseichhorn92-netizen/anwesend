@@ -36,6 +36,17 @@ async function run() {
   ok('3 handled → Text, Aktion', r.handled && r.texts[0] === 'Hier dein Tipp' && r.aktion === 'tipp');
   ok('4 Anfrage: Pfad, Token, Mitglied, Text, Payload', last.url === '/betreuung/antwort' && last.token === 'tok' && last.body.cid === '42' && last.body.text === 'Tipp zeigen' && last.body.payload === 'fi_bet_tipp_v1_1');
 
+  // A-0459: „erledigt“ ohne Text darf nie Schweigen bedeuten → nicht zuständig + stumm-Markierung
+  answer = { handled: true, texte: [], buttons: [], aktion: 'onb', uebergabe: null };
+  r = await BT.turn({ memberId: 1, text: 'Abnehmen', payload: 'fi_bet_tag0_v1' });
+  ok('3b handled ohne Text → nicht zuständig, stumm markiert', r.handled === false && r.stumm === true && r.aktion === 'onb' && !r.question);
+  answer = { handled: true, texte: ['', '  '], buttons: ['x'], aktion: 'ok' };
+  r = await BT.turn({ memberId: 1, text: 'Alles gut' });
+  ok('3c nur leere Texte → ebenfalls nicht zuständig', r.handled === false && r.stumm === true);
+  answer = { handled: true, texte: ['Super!'], buttons: [], aktion: 'ok' };
+  r = await BT.turn({ memberId: 1, text: 'Alles gut' });
+  ok('3d mit Text bleibt zuständig, kein stumm', r.handled === true && !r.stumm);
+
   answer = { handled: true, texte: ['Wie oft?'], buttons: ['1–2 Tage', '3 Tage', '4+ Tage', 'zu viel'], aktion: 'onb' };
   r = await BT.turn({ memberId: 1, text: 'Abnehmen' });
   ok('5 Knöpfe, höchstens 3', r.buttons.length === 3 && r.buttons[0] === '1–2 Tage');

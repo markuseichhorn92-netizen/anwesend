@@ -114,16 +114,25 @@ const titles = (r) => r.buttons.options.map((o) => o.title);
   await c.say('Ich will einen Trainingsplan');
   r = await c.say('Lena erstellt Plan');
   ok(/Ziel Muskelaufbau · Fortgeschritten · 4× pro Woche/.test(r.text) && r.aiCalls === 0, 'teilweise: Zusammenfassung');
-  c.script([toolUse('present_options', { text: 'Wie viel Zeit hast du pro Training?', options: ['30 Min', '45 Min', '60 Min'] })]);
+  // A-0456: fehlt nur die Zeit, fragt der Code selbst (feste Frage, kein Modell) – die Antwort geht fest an plan_send
   r = await c.say('Passt so');
-  ok(r.aiCalls === 1 && /NUR nach: Zeit pro Training/.test(r.lastCall.system) && !/NUR nach: Ziel/.test(r.lastCall.system), 'nur die Zeit wird gefragt');
-  ok(/ziel=muskelaufbau/.test(r.lastCall.system) && /niveau=f/.test(r.lastCall.system), 'Bekanntes geht als „nicht erneut fragen" mit');
-  ok(r.lastCall.tool_choice && r.lastCall.tool_choice.type === 'any', 'Werkzeug erzwungen (kein Rückfall auf Coach)');
-  c.script([toolUse('plan_send', { ziel: 'muskelaufbau', niveau: 'f', minuten: 60 })]);
-  r = await c.say('60 Min');
-  ok(/Vorrang/.test(r.lastCall.system) && titles(r)[0] === 'Ja, in meine App', 'Folgeantwort mit Profil-Hinweis → Vorschlag');
+  ok(r.aiCalls === 0 && r.text.indexOf(PP.MIN_MARK) === 0 && titles(r).join('|') === '30 Minuten|45 Minuten|60 Minuten', 'nur die Zeit wird gefragt (fest, ohne Modell)');
+  r = await c.say('60 Minuten');
+  ok(r.aiCalls === 0 && titles(r)[0] === 'Ja, in meine App' && /Muskelaufbau · Fortgeschritten · 60 Min/.test(r.text), 'Zeit-Antwort → Vorschlag ohne Modell');
   prof = await P.get(MEMBER.id);
   ok(prof.planMin === 60 && prof.planZiel === 'muskelaufbau' && prof.exp === 'gelegentlich', 'neue Zeit im Profil gespeichert');
+  // alter Weg (Schalter WA_PLAN_ZEIT_FEST=0): Modell fragt die Zeit, Bekanntes geht als Hinweis mit
+  process.env.WA_PLAN_ZEIT_FEST = '0';
+  await clearAll(); await setProfile({ goal: 'Muskelaufbau', exp: 'gelegentlich', freq: 4, kl: { v: 'x', at: 1 } });
+  c = chat();
+  await c.say('Ich will einen Trainingsplan');
+  await c.say('Lena erstellt Plan');
+  c.script([toolUse('present_options', { text: 'Wie viel Zeit hast du pro Training?', options: ['30 Min', '45 Min', '60 Min'] })]);
+  r = await c.say('Passt so');
+  ok(r.aiCalls === 1 && /NUR nach: Zeit pro Training/.test(r.lastCall.system) && !/NUR nach: Ziel/.test(r.lastCall.system), 'Schalter aus: Modell fragt nur die Zeit');
+  ok(/ziel=muskelaufbau/.test(r.lastCall.system) && /niveau=f/.test(r.lastCall.system), 'Bekanntes geht als „nicht erneut fragen" mit');
+  ok(r.lastCall.tool_choice && r.lastCall.tool_choice.type === 'any', 'Werkzeug erzwungen (kein Rückfall auf Coach)');
+  delete process.env.WA_PLAN_ZEIT_FEST;
 
   // ── 3) Profil leer → wie bisher ──
   await clearAll();
