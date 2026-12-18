@@ -99,7 +99,7 @@ const titles = (r) => r.buttons.options.map((o) => o.title);
   ok(r.aiCalls === 0 && titles(r).join('|') === 'Passt so|Hat sich was geändert', '„Stimmt das noch?" mit 2 Knöpfen, ohne Modell');
   ok(/Ziel Abnehmen · Anfänger · 3× pro Woche · 45 Min pro Training · 82 kg/.test(r.text) && /Stimmt das noch\?/.test(r.text), 'Zusammenfassung in einer Zeile');
   r = await c.say('Passt so');
-  ok(r.aiCalls === 0 && titles(r).join('|') === 'Ja, in Technogym-App|Lieber per QR-Code', '„Passt so" → direkt Plan-Vorschlag mit Ja-Knopf');
+  ok(r.aiCalls === 0 && titles(r).join('|') === 'Ja, in meine App|Anderen Plan|Nein, danke', '„Passt so" → direkt Plan-Vorschlag mit Ja-Knopf');
   ok(/Abnehmen · Anfänger · 45 Min/.test(r.text), 'Vorschlag = gespeicherte Angaben');
   let prof = await P.get(MEMBER.id);
   ok(prof.planOk > 0 && prof.planZiel === 'abnehmen' && prof.planMin === 45, '„Passt so" + Plan im Profil gemerkt');
@@ -120,7 +120,7 @@ const titles = (r) => r.buttons.options.map((o) => o.title);
   ok(r.lastCall.tool_choice && r.lastCall.tool_choice.type === 'any', 'Werkzeug erzwungen (kein Rückfall auf Coach)');
   c.script([toolUse('plan_send', { ziel: 'muskelaufbau', niveau: 'f', minuten: 60 })]);
   r = await c.say('60 Min');
-  ok(/Vorrang/.test(r.lastCall.system) && titles(r)[0] === 'Ja, in Technogym-App', 'Folgeantwort mit Profil-Hinweis → Vorschlag');
+  ok(/Vorrang/.test(r.lastCall.system) && titles(r)[0] === 'Ja, in meine App', 'Folgeantwort mit Profil-Hinweis → Vorschlag');
   prof = await P.get(MEMBER.id);
   ok(prof.planMin === 60 && prof.planZiel === 'muskelaufbau' && prof.exp === 'gelegentlich', 'neue Zeit im Profil gespeichert');
 
@@ -171,7 +171,7 @@ const titles = (r) => r.buttons.options.map((o) => o.title);
   r = await c.say('Lena erstellt Plan');
   ok(/Worauf ich achten soll: Rücken/.test(r.text), 'mit Einwilligung: Rücken in der Zusammenfassung');
   r = await c.say('Passt so');
-  ok(/auf Rücken achten soll – sprich das beim ersten Training kurz mit einem Trainer an/.test(r.text) && titles(r)[0] === 'Ja, in Technogym-App', 'mit Einwilligung: Trainer-Hinweis beim Vorschlag');
+  ok(/auf Rücken achten soll – sprich das beim ersten Training kurz mit einem Trainer an/.test(r.text) && titles(r)[0] === 'Ja, in meine App', 'mit Einwilligung: Trainer-Hinweis beim Vorschlag');
 
   // ── 7) Gewicht vom Mitglied wird gemerkt ──
   await clearAll(); await setProfile({ goal: 'Abnehmen', exp: 'einsteiger', planMin: 45 });

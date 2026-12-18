@@ -50,7 +50,10 @@ const FAKE = 'Perfekt! Hier sind deine zwei Pläne:\n\n*Plan 1: Fit-Inn · Muske
   ok(g.blocked && g.text === TP.BLOCK_TEXT && g.bad === 2, 'erfundene QR-Links (Christopher 18.12.) → ganze Nachricht blockiert');
   ok(!/Plan 1|Plan 2|plan-qr/.test(g.text), 'nichts vom erfundenen Inhalt bleibt stehen');
   ok(/Trainingsplanung/.test(g.text) && /Technogym-App/.test(g.text), 'Ersatztext: fertige Pläne + Termin Trainingsplanung');
-  ok(TP.planLinkGuard('Plan: ' + echt, TP.progsIn({ prog: plan.prog })).blocked === false, 'echter Link aus dem Werkzeug-Ergebnis geht durch');
+  ok(TP.planLinkGuard('Plan: ' + echt, TP.progsIn({ prog: plan.prog })).blocked === true, 'A-0436: auch ein echter Link aus dem Werkzeug-Ergebnis wird blockiert (kein QR mehr)');
+  process.env.WA_PLAN_QR_BILD = '1';
+  ok(TP.planLinkGuard('Plan: ' + echt, TP.progsIn({ prog: plan.prog })).blocked === false, 'WA_PLAN_QR_BILD=1: echter Link aus dem Werkzeug-Ergebnis geht durch (Stand A-0432)');
+  delete process.env.WA_PLAN_QR_BILD;
   ok(TP.planLinkGuard('Plan: ' + echt, new Set()).blocked === true, 'echter Katalog-Link, aber NICHT aus einem Werkzeug → blockiert');
   ok(TP.planLinkGuard('QR: /assets/plan-qr/' + plan.prog + '.png', new Set()).blocked, 'relativer Pfad wird erkannt');
   ok(TP.planLinkGuard('https://s.technogym.com/t/ltp/1234abcd', new Set([plan.prog])).blocked, 'ausgedachter Technogym-Link wird erkannt');
@@ -74,7 +77,7 @@ const FAKE = 'Perfekt! Hier sind deine zwei Pläne:\n\n*Plan 1: Fit-Inn · Muske
   ok(stats.indexOf('wa_plan_link_blocked') >= 0, 'Zähler wa_plan_link_blocked');
   delete process.env.WA_PLAN_WHO;
 
-  // Modell ruft plan_send und gibt den Werkzeug-Text weiter → Link ist erlaubt
+  // Modell ruft plan_send und gibt den Werkzeug-Text weiter → seit A-0436 ohne Link/QR (Trainer-Hinweis)
   process.env.WA_PLAN_CONFIRM = '0';
   let step = 0, toolText = '';
   AI.messagesRaw = async (o) => {
@@ -85,7 +88,7 @@ const FAKE = 'Perfekt! Hier sind deine zwei Pläne:\n\n*Plan 1: Fit-Inn · Muske
     return { ok: true, content: [{ type: 'text', text: toolText }] };
   };
   r = await WAG.tryAction({ req, memberId: MEMBER.id, question: 'Muskelaufbau, Fortgeschritten, 45 Minuten', history: hist, health: false, vorgangId: 'V1' });
-  ok(r && r.handled && toolText && r.text === toolText && r.text.indexOf(echt) >= 0, 'Link aus plan_send-Ergebnis geht unverändert durch');
+  ok(r && r.handled && toolText && r.text === toolText && r.text.indexOf(echt) < 0 && /Trainer hinterlegt/.test(r.text), 'A-0436: plan_send-Text (ohne Link/QR) geht unverändert durch');
   delete process.env.WA_PLAN_CONFIRM;
 
   // Coach (ohne Werkzeuge): Antwort mit Plan-Link → blockiert
@@ -93,34 +96,36 @@ const FAKE = 'Perfekt! Hier sind deine zwei Pläne:\n\n*Plan 1: Fit-Inn · Muske
 
   // Prompt-Regel
   const src = require('fs').readFileSync(path.join(ROOT, 'lib/waAgent.js'), 'utf8');
-  ok(/Plan-Links, QR-Codes und Plan-Nummern schreibst du NIE selbst/.test(src) && /Behaupte nie, du könntest keine QR-Codes schicken/.test(src), 'Systemregel gegen erfundene Pläne/QR-Ausreden');
+  ok(/Plan-Links, QR-Codes und Plan-Nummern schreibst du NIE selbst/.test(src) && /QR-Codes und Plan-Links bietest du NIE an/.test(src) && !/Behaupte nie, du könntest keine QR-Codes schicken/.test(src), 'Systemregel gegen erfundene Pläne; A-0436: kein QR-Angebot');
 
   // toWhatsApp-Filter (A-0428) bleibt als letzte Sicherung
   ok(Fmt.toWhatsApp(FAKE).indexOf('b8g3d2c4') < 0, 'toWhatsApp filtert weiterhin unbekannte IDs');
 
-  // ── 3. QR als Bild ──
+  // ── 3. QR als Bild – seit A-0436 nur noch hinter WA_PLAN_QR_BILD=1 ──
   const anl = TP.anleitung(plan.name, plan.prog);
-  ok(/kommt gleich hier als Bild/.test(anl) && anl.indexOf(echt) >= 0, 'Anleitung kündigt das Bild an, Link bleibt als Rückfall');
-  const img = TP.qrImageFromText(anl);
-  ok(img && img.url === echt && img.caption.indexOf(plan.name) >= 0, 'QR-Bild: richtige URL + Planname in der Bildunterschrift');
+  ok(!/QR|plan-qr|Scanner/.test(anl) && /Trainer hinterlegt/.test(anl), 'A-0436: „Anleitung" ist jetzt der Trainer-Hinweis ohne QR');
+  const mitQr = 'Code: ' + echt;
+  const img = TP.qrImageFromText(mitQr);
+  ok(img && img.url === echt && img.caption.indexOf(plan.name) >= 0, 'QR-Bild-Erkennung (für den Rückweg) unverändert');
   ok(TP.qrImageFromText(FAKE) === null, 'erfundene IDs → kein Bild');
   sent.length = 0;
-  await WAA.sendPlanQr('491700000000', anl);
-  ok(sent.length === 1 && sent[0].t === 'bild' && sent[0].url === echt, 'sendPlanQr schickt das QR-Bild');
+  await WAA.sendPlanQr('491700000000', mitQr);
+  ok(sent.length === 0, 'A-0436: standardmäßig kein QR-Bild mehr');
+  process.env.WA_PLAN_QR_BILD = '1';
+  await WAA.sendPlanQr('491700000000', mitQr);
+  ok(sent.length === 1 && sent[0].t === 'bild' && sent[0].url === echt, 'WA_PLAN_QR_BILD=1: sendPlanQr schickt das QR-Bild (Rückweg)');
   sent.length = 0;
   await WAA.sendPlanQr('491700000000', 'Gern, wie viel Zeit hast du?');
   ok(sent.length === 0, 'ohne QR-Link kein Bild');
-  process.env.WA_PLAN_QR_BILD = '0';
-  await WAA.sendPlanQr('491700000000', anl);
-  ok(sent.length === 0 && /diesen Code scannen: /.test(TP.anleitung(plan.name, plan.prog)), 'Schalter WA_PLAN_QR_BILD=0 = alter Stand (nur Link)');
   delete process.env.WA_PLAN_QR_BILD;
 
-  // „QR“ nach der Zeitüberschreitungs-Meldung → feste Anleitung, aus der das Bild entsteht (planFlowStep qr)
+  // „QR“ nach der Zeitüberschreitungs-Meldung → Erklärung + Angebot, kein Code (A-0436)
   const vorschlag = PF.confirmChoice({ name: plan.name, zielDe: 'Muskelaufbau', niveauDe: 'Fortgeschritten', min: 45 }).text;
   const nachTimeout = TP.assignReply({ ok: false, error: 'bridge_timeout' }, plan.prog, plan.name);
+  ok(!/QR/.test(nachTimeout) && /Trainer/.test(nachTimeout), 'A-0436: Zeitüberschreitung nennt keinen QR-Code');
   AI.messagesRaw = async () => { throw new Error('Modell darf hier nicht gefragt werden'); };
-  r = await WAG.tryAction({ req, memberId: MEMBER.id, question: 'QR', history: [{ role: 'assistant', text: vorschlag }, { role: 'user', text: 'Ja, in Technogym-App' }, { role: 'assistant', text: nachTimeout }], health: false, vorgangId: 'V1', planOk: true });
-  ok(r && r.handled && TP.qrImageFromText(r.text) && TP.qrImageFromText(r.text).url === echt, '„QR“ → Anleitung, aus der das Bild entsteht');
+  r = await WAG.tryAction({ req, memberId: MEMBER.id, question: 'QR', history: [{ role: 'assistant', text: vorschlag }, { role: 'user', text: 'Ja, in meine App' }, { role: 'assistant', text: nachTimeout }], health: false, vorgangId: 'V1', planOk: true });
+  ok(r && r.handled && !TP.qrImageFromText(r.text) && r.text.indexOf(PF.NO_QR) >= 0 && r.buttons && r.buttons.options[0].title === PF.OPT_YES, '„QR“ → kurze Erklärung + „Ja, in meine App“');
 
   // ── 4. Zeitlimit + Zwischenmeldung beim Ersetzen ──
   ok(TP.assignTimeoutDefault() === 110000, 'Zentrale (kein Vercel): 110 s');
@@ -144,7 +149,7 @@ const FAKE = 'Perfekt! Hier sind deine zwei Pläne:\n\n*Plan 1: Fit-Inn · Muske
   await MR.store.redisPipeline([['DEL', 'mrl:wa-planassign:' + MEMBER.id]]);
   answers = [{ ok: true }]; sent.length = 0;
   r = await WAG.tryAction({ req, memberId: MEMBER.id, question: 'Ja, ersetzen', history: verlauf, health: false, vorgangId: 'V1', planOk: true });
-  ok(sent[0] && sent[0].t === 'dienst' && /Dein Plan ist jetzt in deiner Technogym-App/.test(r.text), 'Schalter WA_PLAN_WARTEN=0 → keine Zwischenmeldung');
+  ok(sent[0] && sent[0].t === 'dienst' && /ist jetzt in deiner Technogym-App/.test(r.text), 'Schalter WA_PLAN_WARTEN=0 → keine Zwischenmeldung');
   delete process.env.WA_PLAN_WARTEN;
 
   console.log('wa-plan-fix-a0432: ' + n + ' Prüfungen OK');
