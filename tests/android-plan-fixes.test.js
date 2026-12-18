@@ -51,7 +51,9 @@ assert.ok(member.includes("min(env(safe-area-inset-top,0px), 60px)"), '60px-Deck
 // Sichtbare Karte auf der Startseite + Eintrag im „+"-Schnellmenue, beide -> figur.
 assert.ok(member.includes('function homeFigurCard()'), 'Startseiten-Karte fuer Gewicht/Maße muss existieren');
 // (Seit dem 10. September 2026 ohne die Vitalalter-Karte davor – die ist komplett entfernt.)
-assert.ok(member.includes('morningHomeCard()+homeFigurCard()'), 'Gewicht-Karte muss in der Startseite eingehaengt sein');
+// Seit A-0441 (18.12.2026) ist der Gewicht-/Maße-Bereich abgeschaltet (Fortschritt läuft in den Apps):
+// die Karte gibt es noch im Code, auf der Startseite ist sie nicht mehr eingehängt.
+assert.ok(/var RETIRED=\{[^}]*figur:1/.test(member) && !member.includes('morningHomeCard()+homeFigurCard()'), 'Figur-Bereich muss seit A-0441 abgeschaltet und nicht auf der Startseite sein');
 assert.ok(member.includes("qaRow('figur',"), 'Schnellmenue muss einen Gewicht-Eintrag haben');
 assert.ok(/var screens=\[[^\]]*'figur'[^\]]*\];/.test(member), "qaGo muss 'figur' als Ziel kennen");
 assert.ok(member.includes("rIf(['figur','home','fort','ern'])"), 'loadFigur muss Home/Fortschritt/Ernaehrung mit-rendern');
