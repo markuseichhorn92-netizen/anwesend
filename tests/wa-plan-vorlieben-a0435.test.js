@@ -148,9 +148,7 @@ function dialog() {
   r = await d.say('Anfänger');
   ok(r.text.indexOf(PV.ART_MARK) >= 0 && titles(r).join('|') === 'Geräte|Gemischt' && /Biostrength/.test(r.text), 'Anfänger: nur Geräte/Gemischt angeboten');
   r = await d.say('lieber Hanteln');
-  ok(r.text.indexOf(PV.ANFAENGER_TEXT) === 0 && titles(r).join('|') === 'Geräte|Gemischt', 'Anfänger + Hanteln → Erklärung + erneut fragen (Sicherheitsregel)');
-  r = await d.say('Gemischt');
-  ok(r.text.indexOf(PV.CARDIO_MARK) >= 0, 'dann Cardio-Frage');
+  ok(r.text.indexOf(PV.ANFAENGER_TEXT) === 0 && r.text.indexOf(PV.CARDIO_MARK) >= 0, 'Anfänger + Hanteln → Erklärung, umgelenkt auf „Gemischt", weiter mit Cardio (Sicherheitsregel, keine 4. Frage)');
   r = await d.say('Crosstrainer');
   ok(r.text.indexOf(PF.CONFIRM_MARK) === 0 && calls.anlegen.length === 1 && /Abnehmen · Anfänger · Cardio Crosstrainer · 45 Min$/.test(calls.anlegen[0].name), 'Anfänger-Plan gemischt mit Crosstrainer: ' + (calls.anlegen[0] || {}).name);
   const arten = new Set(calls.anlegen[0].body.workoutSessions[0].physicalActivities.map((x) => x.physicalActivityId));
@@ -167,6 +165,11 @@ function dialog() {
   ok(r.text.indexOf(PF.CONFIRM_MARK) === 0 && calls.anlegen.length === 1, 'eine freie Antwort beantwortet alle drei → sofort Plan');
   ok(/Profi · Freihantel, Ober-\/Unterkörper-Split, Nur Kraft · 60 Min$/.test(calls.anlegen[0].name) && calls.anlegen[0].body.workoutSessions.length === 2, 'Split ohne Cardio: ' + calls.anlegen[0].name);
   ok(/ohne Cardio-Teil/.test(r.text), 'Vorschlag nennt „ohne Cardio-Teil"');
+  ok(p('Cardio mach ich draußen – brauch ich hier keins').cardio === 'kein' && p('brauch ich nicht', 'cardio').cardio === 'kein', 'frei formuliertes „kein Cardio"');
+  // Modell gibt „Freihantel" für einen Anfänger mit → umgelenkt, Hinweis im Vorschlag
+  await reset();
+  out = await WAG.execInfoTool(MEMBER.id, 'plan_custom', { ziel: 'fit', niveau: 'a', minuten: 45, geraete: 'freihantel', cardio: 'bike', beschwerden: false }, OPTS);
+  ok(out.ok && !out.frage && out.prog && out.choice.text.indexOf(PV.ANFAENGER_TEXT) >= 0, 'Anfänger + Freihantel vom Modell → Gemischt mit Erklärung im Vorschlag');
 
   // ── 7. Gemischt + Fahrrad = Katalog-Plan, nichts Neues ──
   await reset();
@@ -198,6 +201,20 @@ function dialog() {
   ok(maxSchritte === 3, 'höchstens drei Frage-Schritte');
   ok(P.sanitize({ planArt: 'freihantel', planCardio: 'run' }).planCardio === 'run' && P.sanitize({ planArt: 'quatsch', planCardio: 'mond' }).planArt === '' && P.sanitize({ planCardio: 'mond' }).planCardio === '', 'Profil nimmt nur bekannte Werte');
   ok(/Trainingsvorlieben: Freihanteln, Cardio am liebsten Laufband/.test(P.toPromptText(P.sanitize({ planArt: 'freihantel', planCardio: 'run' }))), 'Profil-Kontext nennt Vorlieben');
+
+  // ── 10b. Profil kennt Ziel/Niveau/Zeit („Passt so"), Mitglied wollte aber einen EIGENEN Plan → Vorlieben statt Katalog ──
+  process.env.WA_PLAN_PROFIL = '1';
+  await reset();
+  await MR.store.redisPipeline([['SET', P.MKEY(MEMBER.id), JSON.stringify({ planZiel: 'abnehmen', goal: 'Abnehmen', exp: 'gelegentlich', planMin: 45 })]]);
+  d = dialog();
+  d.history.push({ role: 'user', text: 'Ich hätte gern einen individuellen Trainingsplan' }, { role: 'assistant', text: 'Das weiß ich schon von dir:\nZiel Abnehmen · Fortgeschritten · 45 Min pro Training\n\nStimmt das noch?' });
+  r = await d.say('Passt so');
+  ok(r.handled && r.text.indexOf(PV.ART_MARK) >= 0 && calls.anlegen.length === 0, '„Passt so" + Wunsch nach eigenem Plan → Vorlieben-Frage statt fertigem Plan');
+  r = await d.say('Was ist der Unterschied?');
+  ok(r.handled === false || (r.text && r.text.indexOf('Mein Vorschlag') < 0), 'Rückfrage mitten im Vorlieben-Dialog → kein Plan ohne Antwort');
+  r = await d.say('Geräte');
+  ok(r.text.indexOf(PV.CARDIO_MARK) >= 0, 'nach der Rückfrage geht es mit Cardio weiter');
+  delete process.env.WA_PLAN_PROFIL;
 
   // ── 11. Alle Kombinationen ab Fortgeschritten bestehen die Plan-Regeln ──
   let alle = 0, gut = 0; const schl = new Set();
