@@ -114,6 +114,19 @@ module.exports = async function handler(req, res) {
       const firstContact = !open;
       let v = open || await createWaVorgang(memberId, msg.from, msg.name, snapshot);
       if (!v) continue;
+      // A-0455 Nachfassen nach Terminabsage (Schalter WA_STORNO_NACHFASSEN=1): Knöpfe der Vorlagen fi_storno_*_v1.
+      // VOR onInbound, damit „Ja, Termin finden" nicht als Ja auf eine offene Journey-Frage zählt.
+      // Probetraining/„Später" → feste Antwort; anderer Termin → als normale Termin-Nachricht weiter an Lena.
+      if (msg.payload && !(v.takeover && v.takeover.by)) {
+        let SN = null;
+        try { SN = await require('../lib/waStorno').turn({ phone: msg.from, payload: msg.payload }); } catch (e) { SN = null; }
+        if (SN && SN.handled) {
+          WAAssistant.waLog('storno', { typ: SN.typ, knopf: SN.which });
+          try { await require('../lib/opsStat').bump('wa_storno_' + SN.typ + '_' + SN.which); } catch (e) {}
+          if (SN.reply) { await require('../lib/waStorno').answer(memberId, v.id, msg.from, msg.text, SN.reply); handled++; continue; }
+          if (SN.question) msg.text = SN.question;
+        }
+      }
       // STOP/START/Opt-in-Code/Ja-Nein auf eine offene Frage: erledigt, ohne KI oder Team-Alarm.
       const jr = await Journeys.onInbound({ provider: 'twilio', phone: msg.from, text: msg.text, msgId: msg.id, name: msg.name, memberId: memberId, vorgangId: v.id });
       if (jr && jr.consumed) { handled++; WAAssistant.waLog('journeys', { provider: 'twilio', kind: jr.kind }); continue; }
