@@ -1,4 +1,5 @@
 'use strict';
+process.env.WA_PLAN_WARTESCHLANGE = '0';   // A-0457: dieser Test prüft den Ablauf OHNE Warteschlange (neuer Ablauf: tests/wa-plan-zuverlaessig-a0457)
 // A-0432 (Markus 18.12., WhatsApp Christopher):
 //  1) Lena erfand „zwei Pläne“ samt QR-Links (b8g3d2c4-0f5e-53g9-…) → Plan-Links nur aus Werkzeug-Ergebnissen, sonst wird die Nachricht blockiert.
 //  2) „Ja, ersetzen“ → Zentrale brach nach 48 s ab („dauert länger“), die echte Dienst-Antwort kam 1 s später → 110 s außerhalb von Vercel + Zwischenmeldung.
