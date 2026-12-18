@@ -4,7 +4,9 @@
  * POST /api/chat-auth   (A-0395 Teil 2)  – nur für den Lena-Website-Chat-Dienst (Server-zu-Server).
  * Header: x-lena-zeit (ms), x-lena-signatur = HMAC-SHA256(CHAT_AUTH_SECRET, `${zeit}.${roher Body}`), max. 5 Min alt.
  * Ohne CHAT_AUTH_SECRET antwortet der Endpunkt 503 (aus). Der Browser spricht NIE direkt hierher.
- * Body: { aktion, … }  aktion: start | pruefen | status | abmelden | erneuern | dokument | link | portal (A-0443: Einmal-Schlüssel aus dem Mitgliederportal)
+ * Body: { aktion, … }  aktion: start | pruefen | waehlen (A-0449) | status | abmelden | erneuern | dokument | link | portal (A-0443: Einmal-Schlüssel aus dem Mitgliederportal)
+ * A-0449: start nur mit { handy } (ohne geburtsdatum) = Handy-Anmeldung, Code per WhatsApp an genau diese Nummer;
+ *         pruefen kann bei mehreren Mitgliedern an der Nummer { step:'auswahl', optionen:[{wahl,text}] } liefern -> waehlen { challenge, wahl }.
  * start: { geburtsdatum, email | handy | nummer, kanal: whatsapp|email }. Die Logik steckt in lib/chatAuth (Anmeldung, 7 Tage gemerkt, frisch 24 h, Dokumente, Einmal-Link 30 Min).
  */
 
@@ -43,6 +45,7 @@ module.exports = async function handler(req, res) {
     switch (d.aktion) {
       case 'start': return out(200, await Auth.startLogin(Object.assign(o, { email: d.email, number: d.nummer, phone: d.handy, dob: d.geburtsdatum, kanal: d.kanal })));
       case 'pruefen': return out(200, await Auth.verifyCode(Object.assign(o, { challenge: d.challenge, code: d.code })));
+      case 'waehlen': return out(200, await Auth.chooseMember(Object.assign(o, { challenge: d.challenge, wahl: d.wahl })));
       case 'status': { const s = await Auth.getSession(o); return out(200, s.ok ? { ok: true, vorname: s.firstName, kanal: s.kanal, stufe: s.level, frisch: s.fresh, gueltigBis: s.expiresAt } : { ok: false }); }
       case 'abmelden': return out(200, await Auth.logout(o));
       case 'erneuern': return out(200, await Auth.startRenew(o));
