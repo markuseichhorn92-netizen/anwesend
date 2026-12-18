@@ -1,4 +1,6 @@
 'use strict';
+process.env.WA_PLAN_WARTESCHLANGE = '0';
+process.env.WA_PLAN_PRO_TAG = '1';   // A-0457: Standard ist jetzt 3 je Tag (tests/wa-plan-zuverlaessig-a0457), hier die alte Grenze 1 über den Schalter   // A-0457: dieser Test prüft den Ablauf OHNE Warteschlange (neuer Ablauf: tests/wa-plan-zuverlaessig-a0457)
 // A-0339: WhatsApp-Lena – Trainingspläne schicken (Stufe 1), zuweisen (Stufe 2), mit Trainer-Freigabe
 // erstellen (Stufe 3). Regeln: Anfänger nie Artis/Kurzhantel, jeder Ziel-Plan mit Cardio außer „nur Kraft",
 // Beschwerden → kein Automatik-Plan (und nichts gespeichert), Zuweisung nur bestätigt + 1×/Tag.
