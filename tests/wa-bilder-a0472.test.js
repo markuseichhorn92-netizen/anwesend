@@ -249,6 +249,10 @@ function reset() { sent.length = 0; coachFragen.length = 0; ssCalls.length = 0; 
   AI.messagesRaw = async (o) => { const r = await mrOrig(o); const tu = r.content[0]; tu.input = Object.assign({}, tu.input, { bilder: JSON.stringify(tu.input.bilder) }); return r; };
   await foto(BEISPIELE.mail[1], '');
   ok(modellAufrufe.length === 1 && /\[mail\]/.test(coachFragen[0]), '„bilder“ als JSON-Text → trotzdem verstanden');
+  reset();
+  AI.messagesRaw = async (o) => { modellAufrufe.push(o); return { ok: true, content: [{ type: 'tool_use', name: 'bild', input: { bilder: '[{"art": "screenshot", "beschreibung": "Fit-Inn-App, Meldung „Sitzung abgelaufen". kaputt' } }], usage: { input_tokens: 3400, output_tokens: 79 } }; };
+  await foto(BEISPIELE.screenshot[2], '');
+  ok(modellAufrufe.length === 1 && /\[screenshot\] Fit-Inn-App, Meldung/.test(coachFragen[0]), 'kaputter JSON-Text → Art und Beschreibung trotzdem herausgelöst');
   AI.messagesRaw = mrOrig;
   // Laden scheitert / falsches Format / zu groß
   reset();
