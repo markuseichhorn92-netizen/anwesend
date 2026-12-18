@@ -198,7 +198,7 @@ const CODE = 'Bevor ich dir deine Daten zeigen kann, brauche ich noch den Code, 
   ok(sent.length === 1 && /20,50/.test(sent[0].text) && /shop_products · ok/.test(pruefungen[0]), 'I Supplement mit Beleg geht raus');
   UL.endTurn(MEMBER.id);
 
-  // ════════ J) Zeitlimit / Ausfall: sichere Antwort durch, Zusage → Team-Übergabe ════════
+  // ════════ J) Zeitlimit / Ausfall: sichere Antwort durch, Zusage → Nachfrage-Bitte (A-0473, vorher Team-Übergabe) ════════
   await reset('an');
   process.env.WA_UEBERLENA_MS = '60';
   haengt = true;
@@ -207,11 +207,12 @@ const CODE = 'Bevor ich dir deine Daten zeigen kann, brauche ich noch den Code, 
   await WA.ownerReply(MEMBER.id, 'V1', 'Gern geschehen! Viel Spaß beim Training 💪', 'Lena');
   ok(Date.now() - t0 < 1500 && sent.length === 1 && /^Gern geschehen/.test(sent[0].text), 'J Ausfall: sichere Antwort geht nach Zeitlimit raus');
   await WA.ownerReply(MEMBER.id, 'V1', 'Dein Termin ist gebucht. ✅', 'Lena');
-  ok(sent.length === 2 && sent[1].text === UL.STOPP_TEXT && alerts.length === 1, 'J Ausfall: Zusage → Team-Übergabe');
+  // A-0473: ein Prüf-Ausfall endet nie in „kläre das mit dem Team“ – unbelegte Zusage → ehrliche Bitte, gleich nochmal zu fragen
+  ok(sent.length === 2 && sent[1].text === UL.AUSFALL_TEXT && alerts.length === 0, 'J Ausfall: unbelegte Zusage → Nachfrage-Bitte statt Team (A-0473)');
   haengt = false;
   urteile = [{ fehler: 'unsafe_output_blocked' }];
   await WA.ownerReply(MEMBER.id, 'V1', 'Ich schicke dir den Gutschein per Mail.', 'Lena');
-  ok(sent[2].text === UL.STOPP_TEXT, 'J Modellfehler wie Ausfall');
+  ok(sent[2].text === UL.AUSFALL_TEXT, 'J Modellfehler wie Ausfall');
   process.env.WA_UEBERLENA_MS = '3000';
   urteile = [{ fehler: 'ThrottlingException' }, { ergebnis: 'OK', punkt: '-', grund: 'ok' }];
   await WA.ownerReply(MEMBER.id, 'V1', 'Dein Termin ist gebucht. ✅', 'Lena');
