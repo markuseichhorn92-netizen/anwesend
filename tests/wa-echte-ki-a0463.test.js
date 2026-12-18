@@ -320,7 +320,8 @@ const letzte = () => sent[sent.length - 1];
   r = await UL.pruefe({ memberId: MEMBER.id, vorgangId: 'V1', text: 'Ich schicke dir gleich den Code per E-Mail.', author: 'Lena', ablauf: 'code' });
   ok(r.text === 'Ich schicke dir gleich den Code per E-Mail.' && r.aktion === 'ausfall_durch', 'H Ablauf-Text bei Prüf-Ausfall trotz „Zusage“-Wörtern durch');
   r = await UL.pruefe({ memberId: MEMBER.id, vorgangId: 'V1', text: 'Ich schicke dir gleich den Code per E-Mail.', author: 'Lena' });
-  ok(r.stopp && r.aktion === 'ausfall_uebergabe', 'H freier Lena-Text mit Zusage bei Ausfall weiter → Team');
+  // A-0473: Prüf-Ausfall endet nie mehr in „kläre das mit dem Team“ – unbelegte Zusage ohne Rest → ehrliche Bitte, nochmal zu fragen
+  ok(!r.stopp && r.aktion === 'ausfall_nachfrage' && r.text === UL.AUSFALL_TEXT, 'H freier Lena-Text mit Zusage bei Ausfall → Nachfrage-Bitte statt Team (A-0473)');
   haengt = false; delete process.env.WA_UEBERLENA_MS;
   urteile = [{ ergebnis: 'KORRIGIEREN', punkt: 'c', grund: 'Link', fassung: 'Hier: https://neu.example/x' }];
   r = await UL.pruefe({ memberId: MEMBER.id, vorgangId: 'V1', text: 'Das geht im Mitgliederbereich.', author: 'Lena' });
