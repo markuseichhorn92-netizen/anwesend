@@ -186,6 +186,14 @@ function reset() { sent.length = 0; coachFragen.length = 0; ssCalls.length = 0; 
   }
   origLog('  Arten Ende-zu-Ende:', B.ARTEN.map((x) => x + ' ' + ergebnis[x].ok + '/10').join(', '));
 
+  // Über-Lena bekommt den Bildinhalt als Beleg (sonst hielte sie die Foto-Antwort für erfunden)
+  const UL = require('../lib/ueberLena');
+  const ulBelege = []; const ulBeleg = UL.beleg; UL.beleg = function (id, name, input, out) { ulBelege.push({ name, out }); return ulBeleg.apply(this, arguments); };
+  reset();
+  await foto(BEISPIELE.geraet[2], 'Wie stelle ich das ein?');
+  ok(ulBelege.some((b) => b.name === 'foto_ansehen' && /Beinpresse/.test(b.out.inhalt)), 'Über-Lena: Beleg „foto_ansehen“ mit Bildinhalt');
+  UL.beleg = ulBeleg;
+
   // Inhalt der Nachricht an den Gesprächsweg
   reset();
   await foto(BEISPIELE.mahlzeit[0], 'Ist das ok nach dem Training?');
