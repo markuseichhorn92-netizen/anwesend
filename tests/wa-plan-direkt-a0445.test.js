@@ -1,4 +1,5 @@
 'use strict';
+process.env.WA_PLAN_WARTESCHLANGE = '0';   // A-0457: dieser Test prüft den Ablauf OHNE Warteschlange (neuer Ablauf: tests/wa-plan-zuverlaessig-a0457)
 // A-0445 (Markus 18.12.2026: „Die Sperre für Christopher mit seinem Trainingsplan ist doof! Hebe die auf generell"):
 // Wünscht ein Mitglied SELBST einen Plan (Katalog oder individuell), legt Lena ihn direkt in die Technogym-App –
 // ohne „Ja, in meine App"-Knopf und ohne „Soll ich deinen laufenden Plan ersetzen?" (Wunsch = Zustimmung,

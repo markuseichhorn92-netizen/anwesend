@@ -1,4 +1,5 @@
 'use strict';
+process.env.WA_PLAN_WARTESCHLANGE = '0';   // A-0457: dieser Test prüft den Ablauf OHNE Warteschlange (neuer Ablauf: tests/wa-plan-zuverlaessig-a0457)
 process.env.WA_PLAN_DIREKT = '0';   // A-0445: dieser Test prüft den alten Ablauf (Ja-Knopf/Ersetzen-Frage) = Rückweg-Schalter
 // A-0379: Trainingsplan per WhatsApp – Wer-Frage (Lena oder Trainer), Plan-Vorschlag mit „Ja"-Knopf,
 // Zuweisen nur nach ausdrücklichem OK, Gewicht nur vom Mitglied (nie erfunden), QR als Rückfall.
