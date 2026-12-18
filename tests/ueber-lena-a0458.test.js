@@ -287,7 +287,7 @@ const CODE = 'Bevor ich dir deine Daten zeigen kann, brauche ich noch den Code, 
   urteile = [{ ergebnis: 'KORRIGIEREN', punkt: 'c', grund: 'Diagnose bei 24 % Körperfett vermeiden.', fassung: 'Dein Körperfett liegt bei 24,1 %. Sprich die Einordnung gern mit einem Trainer durch.' }];
   await WA.ownerReply(MEMBER.id, 'V1', 'Dein Körperfett liegt bei 24,1 % – das ist krankhaft erhöht.', 'Lena');
   L = await log();
-  ok(!/24/.test(JSON.stringify(L[0])), 'P keine Gesundheitswerte im Protokoll: ' + L[0].vorher);
+  ok(!/24/.test(JSON.stringify(Object.assign({}, L[0], { t: undefined, ms: undefined }))), 'P keine Gesundheitswerte im Protokoll: ' + L[0].vorher);   // A-0462: Zeitstempel/Dauer ausgenommen (enthielten zufällig „24“ → Flattern im Gesamtlauf)
   ok(sent[0].text.indexOf('24,1') > 0, 'P Mitglied bekommt trotzdem seinen Wert (nur das Protokoll maskiert)');
   urteile = [{ ergebnis: 'OK', punkt: '-', grund: 'ok' }, { ergebnis: 'STOPP', punkt: 'c', grund: 'fremde Daten' }];
   await WA.ownerReply(MEMBER.id, 'V1', 'Gern! 🙂', 'Lena');
