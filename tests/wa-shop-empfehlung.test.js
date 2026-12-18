@@ -82,6 +82,8 @@ const KAT = [
     r = await SE.empfehlen({ anlass: 'frage', thema: 'kreatin', frage: q, katalog: KAT });
     ok(r.antwortText === SE.GESUNDHEIT_TEXT && r.produkte.length === 0, 'Gesundheit → Arzt/Trainer, keine Produkte: ' + q);
   }
+  ok(SE.gesundheit('Ich habe Bluthochdruck, welches Magnesium kann ich nehmen?') && SE.gesundheit('Ich habe Herzprobleme') && SE.gesundheit('Eisenmangel – was hilft?'), 'Trockenlauf-Fund: Bluthochdruck/Herz/Mangel erkannt');
+  ok(!SE.gesundheit('Ich trainiere auf Muskelaufbau – was soll ich nehmen?') && !SE.gesundheit('Habt ihr Leberwurst-Geschmack?'), 'Trockenlauf-Fund: „trainiere" ist keine Nierenfrage');
   ok(/Trainer/.test(SE.GESUNDHEIT_TEXT) && /Ärztin oder deinem Arzt/.test(SE.GESUNDHEIT_TEXT), 'Verweis Arzt + Trainer');
 
   // ── 5 ungefragt höchstens 1× pro Thema (Speicher) ──
