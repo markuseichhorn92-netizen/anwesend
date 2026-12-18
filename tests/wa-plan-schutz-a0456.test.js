@@ -1,4 +1,5 @@
 'use strict';
+process.env.WA_PLAN_WARTESCHLANGE = '0';   // A-0457: D2 prüft den sofortigen Trainer-Hinweis OHNE Warteschlange (mit: tests/wa-plan-zuverlaessig-a0457 E/F)
 // A-0456 (Markus 18.12.2026: „Check mal Adrian … Lena hat angeblich einen Trainingsplan gemacht, der ist aber nicht drinnen"):
 // Nachgestellt wird Adrians echter Ablauf (Kennenlernen „Plan von Lena" → „Passt so" → „60 Minuten"). Vorher ging die
 // Zeit-Antwort an den allgemeinen Chat ohne Plan-Werkzeug, der „Dein Plan ist fertig … in der App" erfand.
