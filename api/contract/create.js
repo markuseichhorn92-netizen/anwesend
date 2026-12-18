@@ -100,6 +100,8 @@ module.exports = async function handler(req, res) {
     if (r.ok) {
       const customerNumber = pickCustomerNumber(r.json);
       await sendWelcomeMail(b, customerNumber);
+      // A-0421: Freunde werben – Online-Vertrag mit Werber-Code merken (Team-Aufgabe „Prämie prüfen“, keine Gutschrift). Best effort.
+      if (b.referralCode) { try { let cid = null; try { cid = require('../../lib/phoneApi').customerIdFrom(r.json); } catch (e) {} await require('../../lib/empfehlungLog').record('vertrag', { code: b.referralCode, customerId: cid, customerNumber: customerNumber }); } catch (e) { /* egal */ } }
       res.statusCode = 200;
       return res.end(JSON.stringify({
         ok: true,
