@@ -88,6 +88,13 @@ const titel = (s) => (s && s.buttons ? s.buttons.options.map((o) => o.title) : [
     ['Wie lautet dein Geburtsdatum?', 'eingabe', []],
     ['Dein Vertrag läuft bis 31.03.2027. Kündigen kannst du über den Link.', null, []],
     ['Wie fühlst du dich nach dem Training?', 'offen', []],
+    // Trockenlauf 18.12. (echtes Modell): diese Fragen kamen ohne Knöpfe
+    ['Interessiert dich ein Probetraining bei uns? 💪', 'angebot', ['Ja, gerne', 'Nein, danke']],
+    ['Wie kann ich dir heute helfen – interessierst du dich für ein kostenloses Probetraining bei uns?', 'angebot', ['Ja, gerne', 'Nein, danke']],
+    ['Wann trainierst du denn gerne?', 'thema', ['Vormittags', 'Nachmittags', 'Abends']],
+    ['Heute haben wir zwei Blöcke:\n• 09:30 – 13:00 Uhr\n• 15:00 – 21:30 Uhr\n\nWann passt dir am besten? 💪', 'thema', ['Vormittags', 'Nachmittags', 'Abends']],
+    ['Sag mir kurz: Was ist dein Trainingsziel – möchtest du abnehmen, Muskeln aufbauen, fitter werden oder etwas anderes?', 'thema', ['Abnehmen', 'Muskelaufbau', 'Fitter werden', 'Rücken stärken']],
+    ['Wie kann ich dir helfen?', 'eingabe', []],
   ];
   for (const [t, a, opt] of faelle) {
     ok(K.art(t) === a, 'A art: ' + t + ' → ' + K.art(t));
