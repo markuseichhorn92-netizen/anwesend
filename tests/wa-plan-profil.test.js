@@ -1,4 +1,5 @@
 'use strict';
+process.env.WA_PLAN_DIREKT = '0';   // A-0445: dieser Test prüft den alten Ablauf (Ja-Knopf/Ersetzen-Frage) = Rückweg-Schalter
 // A-0418: Trainingsplan per WhatsApp nutzt gespeicherte Antworten (Fragebogen/Onboarding/frühere Pläne) und fragt nur
 // „Stimmt das noch?". Ende-zu-Ende wie im Webhook (Verlauf ohne aktuelle Nachricht), Modell geskriptet, Zuweisung als Stub.
 process.env.MAGICLINE_MODE = 'mock';

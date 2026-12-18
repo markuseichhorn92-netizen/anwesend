@@ -73,8 +73,9 @@ async function run() {
 
   // ── Client-Verdrahtung + Produkt-Texte (statische Prüfung) ──
   const html = fs.readFileSync(path.join(ROOT, 'mitglieder.html'), 'utf8');
-  ok('6. Client liest Server-Flags (fi_flags_srv), Ernährung standardmäßig AN',
-    html.indexOf('fi_flags_srv') >= 0 && /var ERN_LAUNCH=srvFlags\(\)\.ern!==false/.test(html) && !/var SOCIAL_LAUNCH\s*=\s*false/.test(html));
+  // A-0441: Ernährung nur noch mit ausdrücklichem Server-Schalter (Ernährungsplan läuft in der Fit-Inn App).
+  ok('6. Client liest Server-Flags (fi_flags_srv), Ernährung nur mit ausdrücklichem Schalter',
+    html.indexOf('fi_flags_srv') >= 0 && /var ERN_LAUNCH=srvFlags\(\)\.ern===true/.test(html) && !/var SOCIAL_LAUNCH\s*=\s*false/.test(html));
   ok('7. Testmodus nur bei Server-Demo-Flag', /srvFlags\(\)\.demo===true/.test(html));
   ok('8. keine negativen Vitalpunkte mehr (Pausen neutral)', !/pts:\s*-/.test(html) && html.indexOf('kein Punktabzug') >= 0);
   // Seit dem 10. September 2026 gibt es weder „Vitalalter" noch „Fitness-Alter": die

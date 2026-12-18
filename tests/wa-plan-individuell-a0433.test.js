@@ -1,4 +1,5 @@
 'use strict';
+process.env.WA_PLAN_DIREKT = '0';   // A-0445: dieser Test prüft den alten Ablauf (Ja-Knopf/Ersetzen-Frage) = Rückweg-Schalter
 // A-0433 (Markus 18.12.2026): Lena baut individuelle Pläne (z. B. Christophers Ober-/Unterkörper-Split nur mit Langhantel)
 // aus vorhandenen Bausteinen, legt sie per Dienst in MyWellness an, nimmt sie in den Katalog auf und weist nach „Ja" zu.
 // Schalter WA_PLAN_INDIVIDUELL=direkt|trainer (Standard: aus = alter Ablauf).
