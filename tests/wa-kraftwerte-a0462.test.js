@@ -226,6 +226,21 @@ const ANTWORT = 'Deine letzten Kraftwerte vom 20.11.2026: Brustpresse 80 kg (gut
   await WA.ownerReply(MEMBER.id, 'V1', 'Deine Kraftwerte findest du in der Technogym-App unter Ergebnisse.', 'Lena');
   ok(sent.length === 1 && sent[0].text === FASSUNG && alerts.length === 0, 'G Über-Lena korrigiert Ausweichen auf die App (Punkt f)');
   UL.endTurn(MEMBER.id);
+  // 18.12. 20:56: Über-Lena „korrigierte“ Markus' belegte Kraftwerte zum Ausdauertest → belegte Werte werden nie ersetzt
+  await reset({ ueberlena: 'an' }); await KV.del(UL.LOG_KEY(UL.berlinTag())).catch(() => {});
+  UL.beginTurn(MEMBER.id, { frage: 'Schau bitte nochmal nach meinen Kraftwerten.', kanal: 'whatsapp' });
+  const langesErgebnis = { ok: true, quelle: 'MyWellness', hinweis: 'x'.repeat(200), letzterTest: '29.08.2025', ergebnisse: [{ test: 'Fitnesstest', geraet: 'Bike 9000 Excite Live', ergebnis: '32,9 ml/Min./kg', datum: '29.08.2025' }].concat(Array.from({ length: 30 }, (_, i) => ({ test: 'Biostrength Test', geraet: 'Gerät ' + i, ergebnis: (70 + i) + ' kg', datum: '24.06.2025' }))) };
+  UL.beleg(MEMBER.id, 'fitnesstests', {}, langesErgebnis);
+  ok(UL.turn(MEMBER.id).belege[0].ergebnis.length > 900 && /Gerät 29/.test(UL.turn(MEMBER.id).belege[0].ergebnis), 'G Werte-Beleg nicht mehr auf 900 Zeichen gekürzt');
+  const KRAFT = 'Deine letzten Kraftwerte sind vom 24.06.2025 – 18 Monate her. Gerät 0: 70 kg, Gerät 1: 71 kg. Sollen wir einen neuen Test buchen?';
+  urteile = [{ ergebnis: 'OK', punkt: '-', grund: 'Werte stehen im Beleg.' }];
+  await WA.ownerReply(MEMBER.id, 'V1', KRAFT, 'Lena');
+  ok(sent.length === 1 && sent[0].text === KRAFT, 'G belegte Werte-Antwort geht mit OK unverändert raus');
+  urteile = [{ ergebnis: 'KORRIGIEREN', punkt: 'c', grund: 'Diagnose.', fassung: 'Deine letzten Kraftwerte sind vom 24.06.2025 – 18 Monate her. Gerät 0: 70 kg, Gerät 1: 71 kg. Besprich die Einordnung gern mit einem Trainer.' }];
+  await WA.ownerReply(MEMBER.id, 'V1', KRAFT + ' Das ist krankhaft schwach.', 'Lena');
+  ok(sent.length === 2 && /Besprich die Einordnung/.test(sent[1].text) && !/krankhaft/.test(sent[1].text), 'G echte Korrektur greift weiter');
+  ok(/Nennt der Entwurf Werte, die im Werkzeug-Beleg stehen, ist \(f\) erfüllt → OK/.test(UL.SYSTEM) && /Der Beleg kann gekürzt sein/.test(UL.SYSTEM), 'G Prüftext: belegte Werte = OK, Lena wählt die Tests');
+  UL.endTurn(MEMBER.id);
   process.env.WA_MW_WERTE = '0';
   ok(UL.werteFakt().length === 0, 'G ohne MyWellness-Schalter kein Werte-Fakt');
   process.env.WA_MW_WERTE = '1';
