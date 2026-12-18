@@ -113,7 +113,7 @@ const CHRIS = { ziel: 'muskelaufbau', niveau: 'f', minuten: 60, tage: 4, geraete
   // Anfänger + Langhantel → Erklärung, nichts angelegt
   calls.anlegen.length = 0;
   out = await WAG.execInfoTool(MEMBER.id, 'plan_custom', Object.assign({}, CHRIS, { niveau: 'a' }), { planOk: true, vorgangId: 'V1' });
-  ok(!out.ok && /Langhantel plane ich erst ab/.test(out.message) && calls.anlegen.length === 0, 'Anfänger-Langhantel: Erklärung, kein Anlegen');
+  ok(!out.ok && /freien Gewichten \(Lang- oder Kurzhantel\) plane ich erst ab/.test(out.message) && calls.anlegen.length === 0, 'Anfänger-Langhantel: Erklärung, kein Anlegen');
   // Beschwerden → Trainer, keine Inhalte
   out = await WAG.execInfoTool(MEMBER.id, 'plan_custom', Object.assign({}, CHRIS, { beschwerden: true }), { planOk: true, vorgangId: 'V1' });
   ok(out.ok && out.uebergabe && calls.anlegen.length === 0, 'Beschwerden → Übergabe an Trainer');
