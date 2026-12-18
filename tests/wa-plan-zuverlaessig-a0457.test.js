@@ -189,6 +189,15 @@ const bridgeOk = (name, bis) => ({ ok: true, found: true, plan: { name: name, st
   dienst = [{ ok: true }]; r = await assign(); ok(r.ok === true && (await PA.offene()).length === 0, 'K1 ohne Brücke: Dienst-ok = Erfolg');
   process.env.MW_BRIDGE_URL = bu;
 
+  // ── K2) Brücke sieht KEINEN Plan (Alias-Konto wie Markus): kein blindes Neu-Eintragen – nach 3 Prüfungen gilt die Dienst-Prüfung ──
+  await reset();
+  dienst = [{ ok: true }]; bruecke = [{ ok: true, found: false }];
+  r = await assign(); ok(r.error === 'pending_verify', 'K2.1 pending');
+  for (const min of [2, 6, 12]) { now = Date.UTC(2026, 11, 18, 17, 0, 0) + min * 60000 + 1; bruecke = [{ ok: true, found: false }]; await PW.tick(); }
+  ok(svc.length === 1, 'K2.2 Dienst nicht erneut gerufen (kein Beleg für Fehler)');
+  ok((await PA.offene()).length === 0 && gesendet.length === 1 && /✅/.test(gesendet[0].t), 'K2.3 nach 3 Prüfungen: Dienst-Prüfung gilt → Erfolgsmeldung');
+  ok(stats.indexOf('wa_plan_bestaetigt_dienst_nach_bruecke') >= 0 && notes.length === 0, 'K2.4 Zähler, keine Trainer-Notiz');
+
   // ── L) Edina: „Vielen Dank" → kein Daten-Werkzeug, kein Code; echte Frage → Code-Schritt wie A-0448 ──
   await reset();
   let out = await WAG.execInfoTool(MEMBER.id, 'training_plan', {}, { frage: 'Viel Dank', planOk: true, phone: '+491511234567', vorgangId: 7 });
