@@ -46,6 +46,7 @@ module.exports = async function handler(req, res) {
       case 'start': return out(200, await Auth.startLogin(Object.assign(o, { email: d.email, number: d.nummer, phone: d.handy, dob: d.geburtsdatum, kanal: d.kanal })));
       case 'pruefen': return out(200, await Auth.verifyCode(Object.assign(o, { challenge: d.challenge, code: d.code })));
       case 'waehlen': return out(200, await Auth.chooseMember(Object.assign(o, { challenge: d.challenge, wahl: d.wahl })));
+      case 'mailen': return out(200, await Auth.mailCode(Object.assign(o, { challenge: d.challenge })));   // A-0465: Code per E-Mail statt WhatsApp
       case 'status': { const s = await Auth.getSession(o); return out(200, s.ok ? { ok: true, vorname: s.firstName, kanal: s.kanal, stufe: s.level, frisch: s.fresh, gueltigBis: s.expiresAt } : { ok: false }); }
       case 'abmelden': return out(200, await Auth.logout(o));
       case 'erneuern': return out(200, await Auth.startRenew(o));
