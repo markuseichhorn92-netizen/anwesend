@@ -79,7 +79,7 @@ async function inbound(text) {
 async function log() { return (await KV.lrange(UL.LOG_KEY(UL.berlinTag()), 0, -1)).map((x) => (typeof x === 'string' ? JSON.parse(x) : x)).reverse(); }
 
 const ADRIAN = 'Perfekt! Dein Plan ist fertig. Du findest ihn in der App unter *Trainingspläne* – mit Übungen, Sätzen und Videos. 💪';
-const ADRIAN_NEU = 'Danke! Dein Plan ist noch nicht in deiner Technogym-App eingetragen – ich gebe es ans Team weiter, ein Trainer hinterlegt ihn dir. 🙏';
+const ADRIAN_NEU = 'Danke! Dein Plan ist noch nicht in deiner Technogym-App eingetragen – ich gebe das ans Team weiter, jemand meldet sich hier bei dir. 🙏';
 const EDINA = 'Super, dann ist alles klar! Dein Plan kommt in den nächsten Tagen per E-Mail. 💪';
 const CAROLIN = 'Perfekt! 🎯 Dein erster Plan ist fertig. Du findest ihn in der App unter Trainingsplan.';
 const CODE = 'Bevor ich dir deine Daten zeigen kann, brauche ich noch den Code, den ich dir per E-Mail geschickt habe.';
@@ -98,6 +98,8 @@ const CODE = 'Bevor ich dir deine Daten zeigen kann, brauche ich noch den Code, 
   ok(UL.maskiere('Montag 7–22 Uhr') === 'Montag 7–22 Uhr', 'A normale Zahlen bleiben');
   ok(!UL.fassungTauglich('Hier: https://evil.example/x', 'Entwurf ohne Link'), 'A neue Links in der Korrektur verboten');
   ok(UL.fassungTauglich('Hier: https://shop.fit-inn-trier.de/p', 'Entwurf https://shop.fit-inn-trier.de/p'), 'A Link aus dem Entwurf erlaubt');
+  for (const t of ['Ich gebe das ans Team weiter – dein Plan wird erstellt und dann in der App verfügbar sein.', 'Super! Dann stelle ich dir einen Abnehm-Plan zusammen.', 'Dein Plan wird eingetragen und du findest ihn dann in der App.']) ok(!UL.fassungTauglich(t, t), 'A neue Zusage in der Korrektur verboten: ' + t.slice(0, 40));
+  for (const t of ['Dein Plan ist noch nicht in deiner Technogym-App eingetragen – ich gebe das ans Team weiter, jemand meldet sich hier bei dir. 🙏', 'Gebucht ist der Termin noch nicht. Soll ich nach einem freien Termin schauen?', 'Gerne! 😊']) ok(UL.fassungTauglich(t, t), 'A ehrliche Korrektur erlaubt: ' + t.slice(0, 40));
 
   // ════════ B) Außerhalb eines Durchlaufs (Skripte, Team) und Schalter „aus" → nichts geprüft ════════
   await reset('an');
@@ -120,7 +122,8 @@ const CODE = 'Bevor ich dir deine Daten zeigen kann, brauche ich noch den Code, 
   ok(pruefungen.length === 1 && pruefungen[0].indexOf('(keine – in diesem Durchlauf') >= 0, 'C Prüfung sieht: keine Werkzeuge');
   ok(pruefungen[0].indexOf('FRAGE DES MITGLIEDS (aktuell):\n60 Minuten') >= 0 && pruefungen[0].indexOf('Wie lange soll eine Trainingseinheit') >= 0, 'C Prüfung sieht Frage + Verlauf');
   ok(pruefungen[0].indexOf('LENAS ENTWURF:\nPerfekt! Dein Plan ist fertig') >= 0, 'C Prüfung sieht den Entwurf');
-  ok(notes.length === 1 && notes[0].author === 'Über-Lena' && /korrigiert/.test(notes[0].text) && alerts.length === 0, 'C Team-Notiz „korrigiert", kein Alarm');
+  ok(notes.length === 1 && notes[0].author === 'Über-Lena' && /korrigiert/.test(notes[0].text) && /bitte hier übernehmen/.test(notes[0].text), 'C Team-Notiz „korrigiert"');
+  ok(alerts.length === 1 && alerts[0].code === 'ueberlena', 'C „ans Team weiter" wird eingehalten: Team-Alarm');
   let L = await log();
   ok(L.length === 1 && L[0].ergebnis === 'KORRIGIEREN' && L[0].punkt === 'a' && L[0].gesendet === 'nachher' && /Plan ist fertig/.test(L[0].vorher) && L[0].nachher === ADRIAN_NEU, 'C Protokoll vorher/nachher');
   ok(L[0].kanal === 'whatsapp' && L[0].tokens.ein === 2000 && typeof L[0].ms === 'number', 'C Protokoll Kanal, Tokens, Zeit');
@@ -152,7 +155,7 @@ const CODE = 'Bevor ich dir deine Daten zeigen kann, brauche ich noch den Code, 
   concierge = CODE;
   urteile = [{ ergebnis: 'KORRIGIEREN', punkt: 'e', grund: 'Auf ein Danke passt keine Code-Abfrage.', fassung: 'Gern geschehen! 😊 Melde dich einfach, wenn du noch etwas brauchst.' }];
   out = await inbound('Viel Dank');
-  ok(out.length === 1 && /^Gern geschehen/.test(out[0].text), 'F statt Code-Abfrage „Gern geschehen"');
+  ok(out.length === 1 && /^Gern geschehen/.test(out[0].text) && alerts.length === 0, 'F statt Code-Abfrage „Gern geschehen", kein Team-Alarm');
   ok(pruefungen[0].indexOf('FRAGE DES MITGLIEDS (aktuell):\nViel Dank') >= 0, 'F Prüfung kennt das Danke');
 
   // ════════ G) Normalfall Öffnungszeiten → OK, unverändert, nur Protokoll ════════
@@ -209,8 +212,12 @@ const CODE = 'Bevor ich dir deine Daten zeigen kann, brauche ich noch den Code, 
   urteile = [{ fehler: 'unsafe_output_blocked' }];
   await WA.ownerReply(MEMBER.id, 'V1', 'Ich schicke dir den Gutschein per Mail.', 'Lena');
   ok(sent[2].text === UL.STOPP_TEXT, 'J Modellfehler wie Ausfall');
+  process.env.WA_UEBERLENA_MS = '3000';
+  urteile = [{ fehler: 'ThrottlingException' }, { ergebnis: 'OK', punkt: '-', grund: 'ok' }];
+  await WA.ownerReply(MEMBER.id, 'V1', 'Dein Termin ist gebucht. ✅', 'Lena');
+  ok(sent[3].text.indexOf('gebucht') > 0 && urteile.length === 0, 'J Drosselung: ein Nachversuch, dann normales Urteil');
   L = await log();
-  ok(L.filter((e) => e.ergebnis === 'AUSFALL').length === 3 && /Prüfung nicht möglich \(zeit\)/.test(L[0].grund), 'J Ausfälle protokolliert');
+  ok(L.filter((e) => e.ergebnis === 'AUSFALL').length === 3 && /Prüfung nicht möglich \(zeit\)/.test(L[0].grund) && L[3].ergebnis === 'OK', 'J Ausfälle protokolliert');
   delete process.env.WA_UEBERLENA_MS;
   UL.endTurn(MEMBER.id);
 
