@@ -29,14 +29,14 @@ function zeigeHinweis(t){
 var GRUPPEN=[
   {t:'Tagesgeschäft',k:['dash','inbox','appts','trial','members','newmembers']},
   {t:'Kasse & Shop',k:['kassenbuch','shoporders']},
-  {t:'Lena & WhatsApp',k:['finn','journeys','msg','leads','wb']},
+  {t:'Lena & WhatsApp',k:['finn','journeys','msg','leads']},
   {t:'Wissen & App',k:['help','feedback','tester','community','stats']}
 ];
 var LBL={dash:'Heute',inbox:'Posteingang',appts:'Termine',trial:'Probetraining',members:'Mitglieder',newmembers:'Neue Mitglieder',
   kassenbuch:'Kassenbuch',shoporders:'Shop-Bestellungen',finn:'Lena & Magicline',journeys:'WhatsApp-Abläufe',msg:'Nachricht senden',
-  leads:'Interessenten',wb:'Rückholung',help:'Hilfe-Artikel',feedback:'App-Feedback',tester:'App-Tester',community:'Community',stats:'Auswertungen',mehr:'Mehr'};
+  leads:'Interessenten',help:'Hilfe-Artikel',feedback:'App-Feedback',tester:'App-Tester',community:'Community',stats:'Auswertungen',mehr:'Mehr'};
 var ICK={dash:'dash',inbox:'inbox',appts:'appts',trial:'appts',members:'members',newmembers:'newmembers',kassenbuch:'kassenbuch',shoporders:'shop',
-  finn:'assist',journeys:'msg',msg:'msg',leads:'leads',wb:'wb',help:'help',feedback:'feedback',tester:'tester',community:'members',stats:'stats'};
+  finn:'assist',journeys:'msg',msg:'msg',leads:'leads',help:'help',feedback:'feedback',tester:'tester',community:'members',stats:'stats'};
 var EXTRA={
   search:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
   plus:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
@@ -210,7 +210,7 @@ function aktivitaet(){ return '<section class="eBox eAkt"><div class="eKopf"><h2
 function aktualisieren(){
   heuteGeladen=0; loadInbox();
   var sc=S.screen;
-  if(sc==='dash'){ ladeHeute(); if(isAdmin()){ loadChurn(); loadDues(); loadRetentionOffers(); } }
+  if(sc==='dash'){ ladeHeute(); if(isAdmin()){ loadChurn(); loadDues(); } }
   else if(sc==='members') loadMembers(); else if(sc==='appts') apptRefreshWeek(); else if(sc==='help') loadArticles(); else if(sc==='stats') loadStats();
   else if(sc==='finn') loadFinn(); else if(sc==='journeys') loadJourneys(); else if(sc==='msg') loadBroadcastCount(); else if(sc==='leads') loadLeads();
   else if(sc==='tester') loadTesters(); else if(sc==='kassenbuch') loadKassenbuch(S.kbMonth); else if(sc==='feedback') loadFeedback();
@@ -220,8 +220,7 @@ function aktualisieren(){
 var RELOAD='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v5h-5"/></svg>';
 function wer(){ return '<span class="eWer"><span class="eWer-av" aria-hidden="true">'+esc(meInitials())+'</span><span><b>'+esc(meDisplayName())+'</b><small>'+esc(roleLabel())+'</small></span></span>'; }
 function gruss(){ var h=new Date().getHours(); return h<11?'Guten Morgen':(h<17?'Hallo':(h<22?'Guten Abend':'Noch wach?')); }
-// Karten der bisherigen Übersicht, die nicht verloren gehen dürfen (Rückhol-Angebote, Risiko, Beiträge).
-function rueckholKarte(){ return (typeof dashRetentionCard==='function'?dashRetentionCard():''); }
+// Karten der bisherigen Übersicht, die nicht verloren gehen dürfen (Risiko, Beiträge).
 function mehrDashKarten(){
   var h=(typeof churnCardHTML==='function'?churnCardHTML():'')+(typeof duesCardHTML==='function'?duesCardHTML():'');
   return h?'<div class="eAlt" id="eDues"><h2 class="eGrp">Mitglieder im Blick</h2>'+h+'</div>':'';
@@ -233,7 +232,7 @@ function heuteA(){
   var w=el('<div class="scrl eSeite eHeuteA"></div>');
   w.innerHTML='<div class="eWrap">'+
     '<header class="eHero"><p class="eDatum">'+esc(datumText())+'</p><h1>'+gruss()+'</h1><p class="eSatz">'+satz()+'</p>'+suchfeld()+'</header>'+
-    kennzahlen()+schnell()+rueckholKarte()+
+    kennzahlen()+schnell()+
     '<div class="eSpalten">'+
       '<div class="eSp"><section class="eBox"><div class="eKopf"><h2>Jetzt erledigen</h2><button class="eLink" data-ego="inbox">Posteingang</button></div>'+aufgabenListe(8)+'</section>'+
         '<section class="eBox"><div class="eKopf"><h2>Termine heute</h2><button class="eLink" data-ego="appts">Ganze Woche</button></div>'+termineListe()+'</section></div>'+
