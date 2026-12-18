@@ -1,5 +1,9 @@
 # Figur-Check – die Mess-Journey fürs Mitglied
 
+> **Stand 18.12.2026:** Figur-Check und InBody sind im Mitgliederbereich abgeschaltet (A-0441, `RETIRED`).
+> Messwerte und Trainingsplan sieht das Mitglied in der **Technogym-App** – oder es fragt Lena (A-0450).
+> Der folgende Text beschreibt den früheren Stand.
+
 Der **Figur-Check** bringt die Erfolgskontrolle im Figurscout-Stil in die App:
 Das Mitglied erfasst über die Zeit **Gewicht + Umfänge** (Taille, Hüfte, Brust,
 Arm, Bein) und optional **Körperfett**, sieht seinen **Verlauf als Kurve** und
