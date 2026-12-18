@@ -30,6 +30,9 @@ inject('lib/studioReply.js', { notifyStudio: async () => ({ ok: true }), applyOw
 inject('lib/waAuth.js', { firstSeen: async () => true, getVerified: async () => null, touch: async () => {} });
 inject('lib/waIntro.js', { discloseOnce: async () => false });
 inject('lib/waHealth.js', { turn: async (o) => ({ reply: null, stop: false, question: o.text, health: false }) });
+// Willkommens-Betreuung (A-0385): je Fall vorgegeben (Edina 18.12.: „Plan von Lena" → Plan-Wunsch als normale Nachricht)
+let betreuung = null;
+inject('lib/waBetreuung.js', { turn: async () => betreuung || { handled: false } });
 // Concierge (Lena-Agenten): im Test an, Antwort je Fall vorgegeben
 let concierge = null; let conciergeCalls = 0;
 inject('lib/finn/channels.js', { agentsOn: () => true, whatsapp: async () => { conciergeCalls++; return concierge ? { handled: true, text: concierge, agent: 'concierge' } : { handled: false }; } });
@@ -59,7 +62,7 @@ global.fetch = async (u, o) => {
 const req = { headers: { host: 'x.test' } };
 const V = { id: 'V1', messages: [] };
 async function reset() {
-  sent.length = 0; notes.length = 0; stats.length = 0; svc.length = 0; answers = []; script = []; concierge = null; conciergeCalls = 0; V.messages = [];
+  sent.length = 0; notes.length = 0; stats.length = 0; svc.length = 0; answers = []; script = []; concierge = null; betreuung = null; conciergeCalls = 0; V.messages = [];
   await MR.store.redisPipeline([['DEL', 'mrl:wa-planassign:' + MEMBER.id], ['DEL', PS.DLG_KEY(MEMBER.id)], ['DEL', PS.OK_KEY(MEMBER.id)], ['DEL', P.MKEY(MEMBER.id)], ['DEL', KL.STATE_KEY(MEMBER.id)]]);
   await WAC.save(MEMBER.id, { open: null, parked: null, recent: [] });
   // Adrians Profil nach dem Fragebogen (ohne Zeit pro Training)
@@ -158,6 +161,25 @@ const CLAIM = 'Perfekt! Dein Plan ist fertig. Du findest ihn in der App unter *T
   PS.endTurn(MEMBER.id);
   ok(sent.length === 1 && sent[0].text.indexOf('Dein Plan ist fertig') >= 0, 'E Schalter WA_PLAN_SCHUTZ=0 = alter Stand');
   delete process.env.WA_PLAN_SCHUTZ;
+
+  // ════════ G) Nachtrag Edina: Betreuung → „Plan von Lena", „Plan kommt per E-Mail", „Viel Dank" ohne Code-Abfrage ════════
+  ok(PS.claims('Perfekt! Dein Plan kommt in den nächsten Tagen per E-Mail – mit Übungen für dein Ziel (Abnehmen).'), 'G „per E-Mail" ist immer eine Falschmeldung');
+  ok(!PS.claims('Ich habe dir einen 6-stelligen Code per E-Mail geschickt.'), 'G Code-Mail ist keine Plan-Behauptung');
+  for (const t of ['Viel Dank', 'Vielen Dank!', 'Super, danke 👍', 'Danke dir']) ok(PI.dank(t) && !PS.kurzeAntwort(t), 'G Dank ist keine Plan-Antwort: ' + t);
+  ok(!PI.dank('👍') && !PI.dank('Passt so') && !PI.dank('ok'), 'G 👍/ok bleiben Antworten');
+  ok(!PI.wanted([{ role: 'assistant', text: TP.assignReply({ ok: true }, plan.prog, plan.name) }], 'Viel Dank'), 'G „Viel Dank" nach Erfolg → kein erzwungenes Werkzeug (keine Code-Abfrage)');
+  await reset();
+  await P.save(MEMBER.id, {});   // Edina: Profil leer, Angaben stehen nur im Verlauf
+  betreuung = { handled: false, question: 'Ich hätte gern einen Trainingsplan.', prefix: 'Alles klar. Ich melde mich in ein paar Tagen mit deinem Zwischenstand.' };
+  concierge = 'Perfekt! Dein Plan kommt in den nächsten Tagen per E-Mail – je 30 Minuten. 💪';
+  script = [toolUse('present_options', { text: 'Wie lange soll eine Trainingseinheit dauern?', options: ['30 Minuten', '45 Minuten', '60 Minuten'] })];
+  out = await inbound('Plan von Lena');
+  ok(await PS.dialogOpen(MEMBER.id), 'G Betreuungs-Plan-Wunsch öffnet das Plan-Gespräch');
+  betreuung = null;
+  script = [toolUse('plan_send', { ziel: 'abnehmen', niveau: 'f', minuten: 30 })];
+  answers = [{ ok: true }];
+  out = await inbound('30 Minuten');
+  ok(conciergeCalls === 0 && svc.length === 1 && !out.some((s) => /per E-Mail/.test(s.text)) && out.some((s) => /ist jetzt in deiner Technogym-App/.test(s.text)), 'G Zeit-Antwort → echter Eintrag statt E-Mail-Versprechen');
 
   // ════════ F) Systemtexte verschärft ════════
   ok(/schreibst du NIE selbst/.test(WAG.buildSys(false, '', '', false)), 'F Aktions-Agent: keine eigene Fertig-Meldung');
