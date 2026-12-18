@@ -124,9 +124,15 @@ module.exports = async function handler(req, res) {
       // A-0455 Nachfassen nach Terminabsage (Schalter WA_STORNO_NACHFASSEN=1): Knöpfe der Vorlagen fi_storno_*_v1.
       // VOR onInbound, damit „Ja, Termin finden" nicht als Ja auf eine offene Journey-Frage zählt.
       // Probetraining/„Später" → feste Antwort; anderer Termin → als normale Termin-Nachricht weiter an Lena.
-      if (msg.payload && !(v.takeover && v.takeover.by)) {
+      // A-0463: auch eine freie Kurzantwort („ja gerne“ / „später“) kurz nach der Vorlage zählt – nur ohne andere offene Frage.
+      let snFrei = false;
+      if (!msg.payload && msg.text && process.env.WA_ECHTE_KI === '1' && !(v.takeover && v.takeover.by)) {
+        try { const WAC = require('../lib/waContext'); snFrei = !WAC.offeneFrage(await WAC.load(memberId)); } catch (e) { snFrei = false; }
+      }
+      const snKnopf = msg.payload && !(v.takeover && v.takeover.by);
+      if (snKnopf || snFrei) {
         let SN = null;
-        try { SN = await require('../lib/waStorno').turn({ phone: msg.from, payload: msg.payload }); } catch (e) { SN = null; }
+        try { SN = await require('../lib/waStorno').turn({ phone: msg.from, payload: msg.payload, text: msg.payload ? '' : msg.text }); } catch (e) { SN = null; }
         if (SN && SN.handled) {
           WAAssistant.waLog('storno', { typ: SN.typ, knopf: SN.which });
           try { await require('../lib/opsStat').bump('wa_storno_' + SN.typ + '_' + SN.which); } catch (e) {}

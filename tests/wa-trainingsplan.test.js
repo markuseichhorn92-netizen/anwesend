@@ -103,7 +103,10 @@ async function run() {
   const keysVorher = MR.keys().length;
   const h = await TP.planPropose({ memberId: 1001, vorgangId: 'V1', input: { ziel: 'ruecken', niveau: 'a', minuten: 45, beschwerden: true } });
   ok('9. Stufe 3: Beschwerden → kein Automatik-Plan, Übergabe an Trainer', h.ok && h.uebergabe && /Trainer/.test(h.antwortText) && alerts.indexOf('V1') >= 0);
-  ok('9a. Stufe 3: bei Beschwerden wird kein Vorschlag gespeichert', MR.keys().filter((k) => /^tpv:/.test(k)).length === 0 && MR.keys().length === keysVorher);
+  // A-0464: nur der inhaltslose Wiederholungs-Merker (tph:, 2 h) darf dazukommen – kein Vorschlag, keine Beschwerde-Inhalte
+  ok('9a. Stufe 3: bei Beschwerden wird kein Vorschlag gespeichert', MR.keys().filter((k) => /^tpv:/.test(k)).length === 0 && MR.keys().filter((k) => !/^tph:/.test(k)).length === keysVorher);
+  const h2 = await TP.planPropose({ memberId: 1001, vorgangId: 'V1', input: { ziel: 'ruecken', niveau: 'a', minuten: 45, beschwerden: true } });
+  ok('9b. Stufe 3 (A-0464): zweite Übergabe binnen 2 h nur kurz, nicht derselbe Text', h2.ok && h2.uebergabe && h2.wiederholt === true && /Wie eben gesagt/.test(h2.antwortText) && !/Danke, dass du das sagst/.test(h2.antwortText));
   const pr = await TP.planPropose({ memberId: 1001, vorgangId: 'V1', verified: true, input: { ziel: 'fit', niveau: 'a', tage: 2, minuten: 30, fokus: 'rund', beschwerden: false } });
   const rec = MR.json('tpv:' + pr.vorschlag);
   ok('10. Stufe 3: Vorschlag gespeichert, Status offen, Code aus den Regeln', pr.ok && rec && rec.status === 'offen' && rec.code === 'fit.a.30.mix.rund', JSON.stringify(rec));
