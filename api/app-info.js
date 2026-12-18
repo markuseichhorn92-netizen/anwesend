@@ -43,6 +43,6 @@ module.exports = function handler(req, res) {
     android: clean(process.env.APP_STORE_URL_ANDROID),
     features: { ern: Features.ernOn(), social: flag('FEATURE_SOCIAL'), demo: flag('FEATURE_DEMO'),
       train: Features.trainOn(), vital: flag('FEATURE_VITAL'), abo: Features.aboOn() },
-    partner: { upfit: Features.upfitUrl(), mlchat: Features.mlChatUrl() },
+    partner: { upfit: Features.upfitUrl(), mlchat: Features.mlChatUrl(), lenachat: Features.lenaChatUrl() },
   }));
 };
