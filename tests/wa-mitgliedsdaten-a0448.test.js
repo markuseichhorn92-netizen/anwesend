@@ -109,6 +109,7 @@ async function run() {
   ACCOUNT = { ok: true, data: { available: true, openTotal: 19.8, openCount: 2, dunningLevel: 1 } };
   r = await MD.run(1001, 'vertrag_details', {}, ERK);
   ok('7a. Offener Betrag + Zahlungserinnerung → Team-Hinweis', r.beitragskonto.ausgeglichen === false && r.beitragskonto.offenerBetrag === '19,80 €' && /Team/.test(r.beitragskonto.hinweis));
+  ok('7c. Restlaufzeit fertig gerechnet', r.vertrag.restlaufzeit === 'noch 9 Monate' && MD.restlaufzeit({ endDate: '08.11.2028' }, '2026-12-18') === 'noch 22 Monate' && MD.restlaufzeit({ endDate: '01.01.2027' }, '2026-12-18') === 'noch 14 Tage' && MD.restlaufzeit({ endDate: '01.01.2020' }, '2026-12-18') === null && MD.restlaufzeit({ endDate: '01.03.2029' }, '2026-12-18') === 'noch 2 Jahre und 2 Monate', r.vertrag.restlaufzeit);
   ok('7b. Vertrag ohne IBAN-Wert', !/DE12/.test(JSON.stringify(r)));
 
   // 8) Körperanalyse (mit Einwilligung)
@@ -126,6 +127,10 @@ async function run() {
   const nein = ['Wann habt ihr offen?', 'Ich will kündigen', 'Erstelle mir einen Trainingsplan', 'Habt ihr Kreatin?', 'Welche Übung ist gut für den Rücken?', 'Wie voll ist es gerade?', 'Was weiß man über Kreatin?'];
   const f1 = ja.filter((t) => !MD.detect(t)), f2 = nein.filter((t) => MD.detect(t));
   ok('9. Eigene-Daten-Fragen werden erkannt', f1.length === 0, f1.join(' | '));
+  const zj = ['Zeig mir meinen Trainingsplan mit den Übungen', 'Was steht in meinem Plan drin?', 'Welche Übungen sind in meinem Trainingsplan?', 'Wie sieht mein aktueller Plan aus?'];
+  const zn = ['Erstell mir einen neuen Trainingsplan', 'Ich will einen anderen Plan', 'Zeig mir einen Plan für den Rücken', 'Mach mir einen Plan, meiner ist abgelaufen', 'Welche Übungen sind gut für den Bauch?'];
+  ok('9b. Plan ANSEHEN wird erkannt (kein neues Plan-Gespräch)', zj.every(MD.zeigtPlan), zj.filter((t) => !MD.zeigtPlan(t)).join(' | '));
+  ok('9c. Wunsch nach NEUEM Plan bleibt Plan-Gespräch', !zn.some(MD.zeigtPlan), zn.filter(MD.zeigtPlan).join(' | '));
   ok('9a. Andere Fragen nicht', f2.length === 0, f2.join(' | '));
 
   // 10) Einbau in den Aktions-Agenten
@@ -135,6 +140,8 @@ async function run() {
   ok('10a. activeTools: nicht erkannt → keine', names({}).filter((n) => MD.TOOL_NAMES.indexOf(n) >= 0).length === 0);
   ok('10b. INFO_TOOLS kennt die neuen Werkzeuge', MD.TOOL_NAMES.every((n) => WAG.INFO_TOOLS.indexOf(n) >= 0));
   r = await WAG.execInfoTool(1001, 'vertrag_details', {}, { planOk: true });
+  const ci = await WAG.execInfoTool(1001, 'contract_info', {}, { planOk: true });
+  ok('10j. contract_info bekommt mit Schalter die fertige Restlaufzeit', ci && (ci.ok === false || 'restlaufzeit' in ci.vertrag), JSON.stringify(ci).slice(0, 200));
   ok('10c. execInfoTool leitet weiter', r && r.ok && r.vertrag && r.vertrag.tarif === 'Flex 12');
   const sys = WAG.buildSys(false, '', '', true);
   ok('10d. Systemtext: aktiv + persönlich, nichts erfinden, ehrlich bei Lücken, keine Fremddaten', /aktiv und persönlich/.test(sys) && /erfinde nichts/.test(sys) && /ehrlich/.test(sys) && /anderer Personen/.test(sys) && /trainingsplan_details/.test(sys) && !/koerperanalyse_verlauf/.test(sys));
