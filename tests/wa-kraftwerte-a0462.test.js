@@ -121,9 +121,9 @@ const ANTWORT = 'Deine letzten Kraftwerte vom 20.11.2026: Brustpresse 80 kg (gut
   MD.D.now = () => new Date('2026-12-18T20:00:00Z');
   bridgeCache.set(String(MEMBER.id), { ok: true, found: true, werte: { tests: { ergebnisse: [{ name: 'Leg Press', datum: '2025-06-24', ergebnis: '212,92 kg' }], biostrength: [], offen: [] }, koerper: { kategorien: [{ name: 'Körperzusammensetzung', werte: [{ name: 'Gewicht', wert: '80 kg', datum: '2026-11-01' }] }] } } });
   let rt = await MD.run(MEMBER.id, 'fitnesstests', {}, { planOk: true, mdOk: true, kanal: 'test' });
-  ok(rt.ok && rt.letzterTest === '24.06.2025' && rt.alterMonate === 18 && /vom 24\.06\.2025 und damit 18 Monate alt \(älter als ein Jahr\)/.test(rt.hinweis) && /neuen Test anbieten/.test(rt.hinweis), 'A Test-Alter ausgerechnet: ' + rt.hinweis);
+  ok(rt.ok && rt.letzterTest === '24.06.2025' && rt.alterMonate === 18 && rt.ergebnisse[0].alterMonate === 18 && /vom 24\.06\.2025 und 18 Monate alt \(älter als ein Jahr/.test(rt.hinweis) && /aus alterMonate übernehmen/.test(rt.hinweis) && /Testnamen exakt/.test(rt.hinweis), 'A Test-Alter ausgerechnet: ' + rt.hinweis);
   rt = await MD.run(MEMBER.id, 'messwerte', {}, { planOk: true, mdOk: true, health: true, kanal: 'test' });
-  ok(rt.ok && rt.alterMonate === 2 && /vom 01\.11\.2026 und damit 2 Monate alt – das Alter genau so nennen/.test(rt.hinweis) && !/älter als ein Jahr/.test(rt.hinweis), 'A Mess-Alter ausgerechnet: ' + rt.hinweis);
+  ok(rt.ok && rt.alterMonate === 2 && rt.kategorien[0].werte[0].alterMonate === 2 && /vom 01\.11\.2026 und 2 Monate alt\. Das Alter/.test(rt.hinweis) && !/älter als ein Jahr/.test(rt.hinweis), 'A Mess-Alter ausgerechnet: ' + rt.hinweis);
   bridgeCache.clear(); MD.D.now = () => new Date();
 
   // ════════ B) Echter Verlauf 1 (18.12. 20:07): „Wie sind meine kraftwerte“ – Code gültig, Brücke kalt ════════
