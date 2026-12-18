@@ -63,7 +63,7 @@ AI.messagesRaw = async (opts) => {
     const u = urteile.shift(); if (!u) throw new Error('Über-Lena ohne Urteil gefragt');
     return { ok: true, content: [{ type: 'tool_use', id: 'u1', name: 'urteil', input: u }], usage: { input_tokens: 1000, output_tokens: 50 } };
   }
-  aiCalls.push({ tool_choice: opts.tool_choice || null, tools: (opts.tools || []).map((t) => t.name), system: opts.system });
+  aiCalls.push({ tool_choice: opts.tool_choice || null, tools: (opts.tools || []).map((t) => t.name), system: opts.system, messages: opts.messages });
   const r = script.shift(); if (!r) throw new Error('Lena-Modell ohne Skript gefragt'); return r;
 };
 const say = (text) => ({ ok: true, content: [{ type: 'text', text }] });
@@ -124,6 +124,12 @@ const ANTWORT = 'Deine letzten Kraftwerte vom 20.11.2026: Brustpresse 80 kg (gut
   ok(rt.ok && rt.letzterTest === '24.06.2025' && rt.alterMonate === 18 && rt.ergebnisse[0].alterMonate === 18 && /vom 24\.06\.2025 und 18 Monate alt \(älter als ein Jahr/.test(rt.hinweis) && /aus alterMonate übernehmen/.test(rt.hinweis) && /Testnamen exakt/.test(rt.hinweis), 'A Test-Alter ausgerechnet: ' + rt.hinweis);
   rt = await MD.run(MEMBER.id, 'messwerte', {}, { planOk: true, mdOk: true, health: true, kanal: 'test' });
   ok(rt.ok && rt.alterMonate === 2 && rt.kategorien[0].werte[0].alterMonate === 2 && /vom 01\.11\.2026 und 2 Monate alt\. Das Alter/.test(rt.hinweis) && !/älter als ein Jahr/.test(rt.hinweis), 'A Mess-Alter ausgerechnet: ' + rt.hinweis);
+  // 30 Tests: Hinweis steht VOR den Listen und erreicht das Modell ungekürzt
+  const viele = []; for (let i = 0; i < 30; i++) viele.push({ test: 'Biostrength Test', bereich: 'Rücken', geraet: 'Vertical Tr. Biostrength ' + i, ergebnis: '73,93 kg', datum: '2025-06-24', bewertung: 'Mittel', durchfuehrung: '32,9 ml/Min./kg · 2,88 l/Min. · 185 S/Min.' });
+  bridgeCache.set(String(MEMBER.id), { ok: true, found: true, werte: { tests: { ergebnisse: viele, biostrength: [], offen: [] } } });
+  rt = await MD.run(MEMBER.id, 'fitnesstests', {}, { planOk: true, mdOk: true, kanal: 'test' });
+  const js = JSON.stringify(rt);
+  ok(js.length > 4000 && js.indexOf('"hinweis"') < 300 && Object.keys(rt).slice(0, 3).join() === 'ok,quelle,hinweis', 'A Hinweis steht vor den Listen (' + js.length + ' Zeichen)');
   bridgeCache.clear(); MD.D.now = () => new Date();
 
   // ════════ B) Echter Verlauf 1 (18.12. 20:07): „Wie sind meine kraftwerte“ – Code gültig, Brücke kalt ════════
@@ -135,6 +141,13 @@ const ANTWORT = 'Deine letzten Kraftwerte vom 20.11.2026: Brustpresse 80 kg (gut
   ok(aiCalls.length === 2 && aiCalls[0].tool_choice && aiCalls[0].tool_choice.type === 'any' && aiCalls[0].tools.indexOf('fitnesstests') >= 0, 'B erster Modellschritt erzwingt ein Werkzeug');
   ok(bridgeCalls === 1 && coachCalls === 0 && conciergeCalls === 0, 'B Brücke 1×, Coach 0×, Concierge 0×');
   ok(stats.indexOf('wa_md_fitnesstests') >= 0, 'B Zugriff gezählt');
+  await reset();
+  WERTE.tests.ergebnisse = viele;
+  script = [toolUse('fitnesstests'), say(ANTWORT)];
+  out = await inbound('Wie sind meine kraftwerte');
+  const tr = aiCalls[1] && aiCalls[1].messages && aiCalls[1].messages[2] && aiCalls[1].messages[2].content[0].content;
+  ok(typeof tr === 'string' && tr.length > 4000 && /aus alterMonate übernehmen/.test(tr) && /Vertical Tr\. Biostrength 29/.test(tr), 'B langes Werkzeugergebnis: Hinweis + alle 30 Tests kommen beim Modell an (' + (tr && tr.length) + ' Zeichen)');
+  WERTE.tests.ergebnisse = [{ name: 'Brustpresse', datum: '2026-11-20', ergebnis: '80 kg', bewertung: 'gut' }, { name: 'Beinpresse', datum: '2026-11-20', ergebnis: '160 kg', bewertung: 'sehr gut' }];
 
   // ════════ C) Echter Verlauf 2 (20:11): „Schau bitte nochmal nach meinen Kraftwerten.“ nach der Fehlantwort ════════
   await reset({ keepCache: true, messages: [{ from: 'member', text: 'Wie sind meine kraftwerte' }, { from: 'team', text: 'Das kann ich dir gerade nicht sicher beantworten – ein Kollege schaut hier drauf und meldet sich. 🙌' }] });
