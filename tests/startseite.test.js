@@ -23,7 +23,7 @@ ok('1c. Startseite ohne Einchecken, Standort-Frage, Lena-Tipp, Upfit, Feedback-B
   return body.length > 0 && !/checkinBtn\(\)|geoAskRow\(\)|homeCoachHero\(\)|homeMeinTagHero\(\)|feedbackBanner\(\)|loadFinnTip\(\)/.test(body);
 })());
 ok('1d. Abgeschaltete Bereiche zentral gesperrt (nav)', /var RETIRED=\{[^}]*card:1[^}]*fort:1[^}]*coach:1[^}]*ern:1/.test(html) && /if\(RETIRED\[s\]\) s='home';/.test(html));
-ok('1e. Upfit und Magicline-Chatbot aus', /function upfitUrl\(\)\{ return null; \}/.test(html) && /function mlChatUrl\(\)\{ return null; \}/.test(html));
+ok('1e. Upfit aus (Chat-Blase: Lena-Chat aus A-0443)', /function upfitUrl\(\)\{ return null; \}/.test(html));
 ok('1f. Kein Rückhol-Rabatt mehr in der Kündigung', !/>10 % Rabatt für 6 Monate<\/div><span/.test(html) && !/data-act="takeRabatt"/.test(html) && !/if\(t==='apply_discount'\)\{ vaDoDiscount/.test(html) && !/ab rund 1 € pro Trainingstag/.test(html));
 ok('1g. WhatsApp-Lena-Nummer + App-Seiten verlinkt', html.includes("WA_LENA_URL='https://wa.me/17756184723'") && html.includes('/app/technogym') && html.includes('/app/fitinn'));
 

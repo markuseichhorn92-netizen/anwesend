@@ -41,7 +41,9 @@ module.exports = async function handler(req, res) {
       const m = await M.findByPhone(phone);
       // Zweiter Faktor: Geburtsdatum muss passen (Nummer allein genügt nicht).
       if (m && m.id != null && M.isoDate(m.dateOfBirth) === M.isoDate(d.dob)) {
-        const r = await sendLoginCode(m, req.headers['host'], { channel: 'whatsapp' });
+        // An genau die eingegebene Nummer (sie ist exakt diesem Konto zugeordnet) –
+        // nur wenn sie als Handynummer taugt; sonst greift der E-Mail-Rückfall.
+        const r = await sendLoginCode(m, req.headers['host'], { channel: 'whatsapp', phone: phone });
         if (r && r.challenge) challenge = r.challenge;
         if (r && r.channel) { via = r.channel; delivered = true; }
       }
