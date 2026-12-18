@@ -601,6 +601,8 @@
 })();
 </script>
 <script src="/assets/native.js?v=8" defer></script>
+<!-- Besucher-Messung (A-0451): cookielos, gleiche Domain, nur anonyme Ereignisse -->
+<script defer src="/_m/m.js" data-website-id="741f44d3-e98d-4737-9234-334cba697da8"></script>
 </head>
 <body>
 <div class="sbTop"></div>
@@ -1105,6 +1107,45 @@
     var r=ev&&ev.reason;
     reportErr('abgelehnt', (r&&r.message)||String(r||''), '', 0, 0, (r&&r.stack)||'');
   });
+  // Besucher-Messung (A-0451): anonyme Ereignisse über /_m/m.js (window.fiMess).
+  // NIE persönliche Daten übergeben – nur feste Namen/Kategorien. Bis der Lader da ist,
+  // wird kurz gepuffert; ohne Lader (z. B. Werbeblocker) passiert schlicht nichts.
+  var FI_MQ=[], FI_MT=0;
+  function fiM(name,data){ FI_MQ.push([name,data||{}]); fiMFlush(); }
+  function fiMFlush(){
+    if(!window.fiMess){ if(!FI_MT){ var n=0; FI_MT=setInterval(function(){ if(window.fiMess||++n>60){ clearInterval(FI_MT); FI_MT=0; if(window.fiMess) fiMFlush(); else FI_MQ.length=0; } },250); } return; }
+    while(FI_MQ.length){ var e=FI_MQ.shift(); try{ window.fiMess(e[0],e[1]); }catch(x){} }
+  }
+  // Erfolgreiche Änderungen (nur bei ok:true vom Server) -> Ereignisname + Art, ohne Inhalte.
+  function fiMApi(path,opt,d){
+    try{
+      if(!d||d.ok!==true||String((opt&&opt.method)||'GET').toUpperCase()!=='POST') return;
+      var b={}; try{ b=JSON.parse((opt&&opt.body)||'{}')||{}; }catch(_e){}
+      var p=String(path).split('?')[0], a=String(b.action||'').replace(/[^a-z_-]/gi,'').slice(0,30);
+      if(p==='/api/member/appointment-book') fiM('Termin gebucht',{art:'online'});
+      else if(p==='/api/member/appointment') fiM('Termin gebucht',{art:'wunsch'});
+      else if(p==='/api/member/appointment-cancel') fiM('Termin storniert',{});
+      else if(p==='/api/member/cancel') fiM('Vertrag geändert',{art:a||'kuendigung'});
+      else if(p==='/api/member/cancel-withdraw') fiM('Vertrag geändert',{art:'kuendigung-zurueck'});
+      else if(p==='/api/member/pause') fiM('Vertrag geändert',{art:'pause'});
+      else if(p==='/api/member/modules') fiM('Vertrag geändert',{art:'modul-'+(a||'aenderung')});
+    }catch(e){}
+  }
+  // Anmeldung + Bereichswechsel zentral aus dem Zustand ableiten (läuft bei jedem render()).
+  var FI_M={screen:null,step:'',err:'',ohneTok:false,via:''};
+  function fiMRender(){
+    try{
+      var sc=S.screen||'', st=S.loginStep||'', er=S.loginErr||'';
+      if(sc==='login'){
+        if(st==='verify' && FI_M.step!=='verify'){ FI_M.via=(S.loginVia==='whatsapp'?'whatsapp':'email'); fiM('Portal-Anmeldung',{schritt:'code-angefordert',kanal:FI_M.via}); }
+        if(er && er!==FI_M.err) fiM('Portal-Anmeldung',{schritt:'fehler'});
+      } else if(FI_M.screen==='login' && FI_M.ohneTok && TOKEN){
+        fiM('Portal-Anmeldung',{schritt:'erfolgreich',kanal:FI_M.via||'ohne-code'}); FI_M.via='';
+      }
+      if(sc && sc!==FI_M.screen && sc!=='login') fiM('Portal-Bereich',{bereich:sc});
+      FI_M.screen=sc; FI_M.step=(sc==='login')?st:''; FI_M.err=(sc==='login')?er:''; FI_M.ohneTok=(sc==='login'&&!TOKEN);
+    }catch(e){}
+  }
   function api(path, opt){ if(TASK && !taskAllowed(path)) return Promise.reject(new Error('task_blocked')); opt=opt||{}; opt.headers=Object.assign(headers(), opt.headers||{}); opt.cache='no-store';
     // Hängende Requests dürfen den Spinner nicht ewig stehen lassen. GET ist immer kurz
     // (nie KI/Upload) -> automatischer Timeout; POST nur mit opt.timeoutMs (KI/Uploads NICHT).
@@ -1112,7 +1153,7 @@
     var tmo=(opt.timeoutMs!=null)?opt.timeoutMs:(m==='GET'?25000:0);
     var tid=null;
     if(tmo>0 && typeof AbortController!=='undefined'){ var ctrl=new AbortController(); opt.signal=ctrl.signal; tid=setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, tmo); }
-    return fetch(path,opt).then(function(r){ if(tid) clearTimeout(tid); if(r.status===401){ logout(); throw new Error('unauthorized'); } return r.json(); }, function(err){ if(tid) clearTimeout(tid); throw err; }); }
+    return fetch(path,opt).then(function(r){ if(tid) clearTimeout(tid); if(r.status===401){ logout(); throw new Error('unauthorized'); } return r.json().then(function(d){ fiMApi(path,opt,d); return d; }); }, function(err){ if(tid) clearTimeout(tid); throw err; }); }
 
   function logout(){ if(TASK){ taskEnd('expired'); return; } closeMenu(); try{ if(window.FitInnNative) FitInnNative.onLogout(); }catch(e){}
     // Sitzung SERVERSEITIG widerrufen, bevor lokale Daten entfernt werden (idempotent,
@@ -12293,6 +12334,7 @@
     if(isFormer() && S.screen!=='login' && S.screen!=='alogin' && FORMER_OK.indexOf(S.screen)<0) S.screen='home';
     if(!TRAIN_ON && S.screen==='tag') S.screen='home';
     if(!VITAL_ON && S.screen==='morning') S.screen='home';
+    fiMRender();   // Besucher-Messung (A-0451)
     var html;
     switch(S.screen){
       case 'login': html=scrLogin(); break;
