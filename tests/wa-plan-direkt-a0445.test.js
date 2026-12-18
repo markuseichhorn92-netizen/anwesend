@@ -188,6 +188,7 @@ function chat(o, script) {
   ok(!r.buttons && r.text.indexOf('Dein Plan „' + katalog[0].name + '" ist jetzt in deiner Technogym-App') === 0, 'Erfolgsmeldung zuerst');
   ok(/So sieht er aus:\n/.test(r.text) && /Gebaut nach deinen Vorlieben: Freihanteln · Cardio: Laufband/.test(r.text), 'Übungen + Vorlieben stehen dabei');
   ok(r.text.indexOf(PF.CONFIRM_MARK) < 0 && !/QR|https?:\/\//.test(r.text), 'kein Ja-Knopf, kein QR/Link');
+  ok(warten.length === 1 && /baue dir jetzt .* und lege ihn dann in deine Technogym-App/.test(warten[0]), 'eine Zwischenmeldung für Bauen + Eintragen');
 
   // individueller Plan per Modell (plan_custom, alle Vorlieben genannt) → direkt
   await reset();
