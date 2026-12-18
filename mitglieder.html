@@ -510,6 +510,11 @@
      Im Vollbild (offen) setzt das Widget top+height, dann greift bottom ohnehin nicht. */
   @media(max-width:999px){ body.mlChatOn #ml-member-chatbot-widget-iframe{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;right:12px!important} }
   body.app-guest #ml-member-chatbot-widget-iframe, body.mlChatHide #ml-member-chatbot-widget-iframe{display:none!important}
+  /* A-0443 Lena-Chat (Skript von briefing.fit-inn-trier.de, Shadow DOM #lena-chat): Blase auf dem Handy über die
+     Bottom-Nav heben (Variable wird ins Shadow DOM vererbt), unter unseren Overlays ausblenden, eigener FAB entfällt. */
+  @media(max-width:999px){ body.lenaChatOn.app-in #lena-chat{--lena-unten:84px} }
+  body.lenaChatHide #lena-chat{display:none!important}
+  body.lenaChatOn .finnFab{display:none!important}
   #pf_reply{transition:height .12s ease}
   .finnDots{display:inline-block;animation:finnPulse 1.2s ease-in-out infinite}
   @keyframes finnPulse{0%,100%{opacity:.45}50%{opacity:1}}
@@ -2349,6 +2354,45 @@
       if(++tries<60) setTimeout(go,150);
     })();
   }
+  // ── Lena-Chat (A-0443, ersetzt den Magicline-Chatbot) ──
+  // Ein Skript für alle Fit-Inn-Seiten (projekt „mitglieder“). Gäste chatten wie auf der Website. Angemeldet fragt das
+  // Skript Lena direkt hier (/api/member/coach mit der Portal-Sitzung) – Vertrag, Termine, Plan, Profil kennt der Server.
+  // Zusätzlich übergibt das Portal die Anmeldung an den Chat: Einmal-Schlüssel (2 Min, einmalig) von
+  // /api/member/chat-handover, den der Chat-Dienst serverseitig einlöst. Nie Name oder Nummer aus dem Browser.
+  var LENA_CHAT_ID='lena-chat-skript', lenaHo={tok:null,busy:false,tries:0};
+  function lenaChatMount(){
+    if(!lenaChatOn()||document.getElementById(LENA_CHAT_ID)) return;
+    var s=document.createElement('script'); s.id=LENA_CHAT_ID; s.src=LENA_CHAT_SRC; s.async=true; s.setAttribute('data-projekt','mitglieder');
+    document.body.appendChild(s);
+    // „Zum Vertrag“, „Termine“ … aus Lenas Antwort: Bereich hier öffnen (nur freigegebene Bereiche, siehe ACT.finnGo).
+    document.addEventListener('lena-chat-ziel', function(e){
+      var z=e&&e.detail; if(typeof z!=='string'||!/^[a-z]+$/.test(z)) return;
+      try{ if(window.innerWidth<600&&window.LenaChat) window.LenaChat.schliessen(); }catch(_e){}
+      ACT.finnGo(z);
+    });
+  }
+  function lenaChatReady(fn){ var n=0; (function go(){ if(window.LenaChat&&window.LenaChat.oeffnen){ fn(window.LenaChat); return; } if(++n<80) setTimeout(go,150); })(); }
+  function lenaChatOpen(q){ lenaChatMount(); lenaChatReady(function(L){ L.oeffnen(q||undefined); }); }
+  function lenaChatSync(){
+    var on=lenaChatOn();
+    document.body.classList.toggle('lenaChatOn', on);
+    if(!on){ document.body.classList.remove('lenaChatHide'); return; }
+    lenaChatMount();
+    var block=!!(S.finnOpen||S.qaOpen||S.ernChatOpen||S.ernUpgrade||S.ciPopup||S.vaOpen||S.findOpen||S.fbOpen);
+    document.body.classList.toggle('lenaChatHide', block);
+    if(TOKEN&&lenaHo.tok!==TOKEN&&!lenaHo.busy&&lenaHo.tries<3){
+      lenaHo.busy=true; lenaHo.tries++; var fuer=TOKEN;
+      api('/api/member/chat-handover',{method:'POST',body:'{}'}).then(function(d){
+        lenaHo.busy=false;
+        if(!d||!d.ok||!d.uebergabe||TOKEN!==fuer) return;
+        lenaChatReady(function(L){ if(L.portalAnmelden) L.portalAnmelden(d.uebergabe).then(function(ok){ if(ok){ lenaHo.tok=fuer; lenaHo.tries=0; } }); });
+      }).catch(function(){ lenaHo.busy=false; });
+    } else if(!TOKEN&&lenaHo.tok!=='aus'){
+      // Abgemeldet (oder alte Chat-Anmeldung aus einer früheren Sitzung): Portal-Anmeldung im Chat beenden.
+      lenaHo.tok='aus'; lenaHo.tries=0;
+      lenaChatReady(function(L){ if(L.abmelden) L.abmelden(); });
+    }
+  }
   // ── App-Download-Banner (nur im Browser, nie in der installierten App) ──
   // Store-Links kommen aus /api/app-info (Vercel-Env). iOS zeigt das Banner,
   // sobald APP_STORE_URL_IOS gesetzt ist; Android automatisch, sobald
@@ -3995,7 +4039,10 @@
   // geprüft: ein manipulierter localStorage-Cache darf nie ein fremdes Skript laden.
   var ML_CHAT_RE=/^https:\/\/[a-z0-9-]+\.web\.magicline\.com\/chatbot\/widget\/widget\.js\?uuid=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   function mlChatUrl(){ try{ var u=srvFlags().mlchat; return (typeof u==='string'&&ML_CHAT_RE.test(u))?u:null; }catch(e){ return null; } }
-  function mlChatOn(){ return !!TOKEN && !!mlChatUrl(); }
+  function mlChatOn(){ return !!TOKEN && !!mlChatUrl() && !lenaChatOn(); }
+  // A-0443 Lena-Chat: nur die EINE feste Adresse wird geladen (Cache im localStorage darf kein fremdes Skript bringen).
+  var LENA_CHAT_SRC='https://briefing.fit-inn-trier.de/lena-chat/lena-chat.js';
+  function lenaChatOn(){ try{ return srvFlags().lenachat===LENA_CHAT_SRC; }catch(e){ return false; } }
   // Der Tab „Ernährung" existiert, solange es ETWAS dahinter gibt: das eigene
   // Modul oder den Partner. Ohne beides rückt „Termine" nach (wie bisher).
   function ernTabOn(){ return ERN_ON || !!upfitUrl(); }
@@ -4042,12 +4089,13 @@
     if(!f||typeof f!=='object') return;
     var up=(p&&typeof p.upfit==='string'&&/^https:\/\//.test(p.upfit))?p.upfit:null;
     var mc=(p&&typeof p.mlchat==='string'&&ML_CHAT_RE.test(p.mlchat))?p.mlchat:null;
-    var upVorher=upfitUrl(), mcVorher=mlChatUrl();
-    try{ localStorage.setItem('fi_flags_srv',JSON.stringify({ern:f.ern!==false,social:f.social===true,demo:f.demo===true,train:f.train===true,vital:f.vital===true,abo:f.abo===true,upfit:up,mlchat:mc})); }catch(e){}
+    var lc=(p&&p.lenachat===LENA_CHAT_SRC)?LENA_CHAT_SRC:null;
+    var upVorher=upfitUrl(), mcVorher=mlChatUrl(), lcVorher=lenaChatOn();
+    try{ localStorage.setItem('fi_flags_srv',JSON.stringify({ern:f.ern!==false,social:f.social===true,demo:f.demo===true,train:f.train===true,vital:f.vital===true,abo:f.abo===true,upfit:up,mlchat:mc,lenachat:lc})); }catch(e){}
     ERN_LAUNCH=(f.ern!==false); SOCIAL_LAUNCH=(f.social===true);
     var e2=ERN_LAUNCH||ernTestOn(), s2=SOCIAL_LAUNCH||socialTestOn();
     var t2=(f.train===true), v2=(f.vital===true), a2=(f.abo===true);
-    if(e2!==ERN_ON||s2!==SOCIAL_ON||t2!==TRAIN_ON||v2!==VITAL_ON||a2!==ABO_ON||up!==upVorher||mc!==mcVorher){ ERN_ON=e2; SOCIAL_ON=s2; TRAIN_ON=t2; VITAL_ON=v2; ABO_ON=a2; render(); }
+    if(e2!==ERN_ON||s2!==SOCIAL_ON||t2!==TRAIN_ON||v2!==VITAL_ON||a2!==ABO_ON||up!==upVorher||mc!==mcVorher||!!lc!==lcVorher){ ERN_ON=e2; SOCIAL_ON=s2; TRAIN_ON=t2; VITAL_ON=v2; ABO_ON=a2; render(); }
   }
   function ernSeedForm(){ var pr=(DATA.nutri&&DATA.nutri.profile)||{};
     S.ernGoal=pr.goal||'abnehmen'; S.ernSex=pr.sex||'w'; S.ernH=pr.height||170; S.ernW=pr.weight||70; S.ernAge=pr.age||30; S.ernAct=pr.activity||'moderat'; S.ernDiet=pr.diet||'omnivor'; }
@@ -11949,6 +11997,7 @@
   function renderChrome(){
     var inApp = !!(TOKEN && S.screen!=='login');
     document.body.className = inApp ? 'app-in' : 'app-guest';
+    lenaChatSync();   // A-0443: auch für Gäste (normaler Chat), deshalb vor dem frühen Ausstieg
     // Statische Fußzeile: „Widerruf" führt zum Screen „recht", den es ohne Abo-Modell nicht
     // gibt (nav schickt ihn zur Startseite) – also den Link samt Trennpunkt ausblenden.
     ['footWiderruf','footWiderrufSep'].forEach(function(id){ var el=$(id); if(el) el.style.display=ABO_ON?'':'none'; });
@@ -12027,7 +12076,7 @@
         !S.ernFavMgr&&!S.ernMealMgr&&!S.ernSelfNew&&!S.ernEntryEdit&&!S.ernLesson&&!S.ernVert&&!S.ernCk&&!(S.ernKoch!=null);
       var onTagTab=(S.screen==='tag')&&!S.trainRun&&!S.trainDetail&&!S.trainGenOpen;
       var miniBlock=S.finnOpen||S.qaOpen||S.ernChatOpen||S.ernUpgrade||S.ciPopup||S.vaOpen||S.findOpen;
-      var showMini=(onErnTab||onTagTab)&&!miniBlock&&!mlOn;   // mit Magicline-Chat übernimmt dessen Blase
+      var showMini=(onErnTab||onTagTab)&&!miniBlock&&!mlOn&&!lenaChatOn();   // mit Magicline-/Lena-Chat übernimmt dessen Blase
       fm.style.display=showMini?'flex':'none';
       if(showMini) fm.setAttribute('data-arg', S.screen==='ern'?'ernaehrung':'training');
     }
@@ -12730,9 +12779,9 @@
     },
     // Auf Touch-Geräten KEIN automatischer Fokus: die Tastatur würde sofort die
     // Begrüßung und die Vorschläge verdecken. Am Schreibtisch darf der Cursor blinken.
-    openFinn:function(topic){ if(mlChatOn()){ mlChatOpen(); return; } S.finnTopic=(topic==='ernaehrung'||topic==='training')?topic:''; if(DATA.finnMem==null) loadFinnMem(); S.finnStick=true; setS({finnOpen:true}); setTimeout(function(){ var t=$('finn_q'); if(t&&!upfitTouch()) t.focus(); finnScrollBottom(); },60); },
+    openFinn:function(topic){ if(lenaChatOn()){ lenaChatOpen(); return; } if(mlChatOn()){ mlChatOpen(); return; } S.finnTopic=(topic==='ernaehrung'||topic==='training')?topic:''; if(DATA.finnMem==null) loadFinnMem(); S.finnStick=true; setS({finnOpen:true}); setTimeout(function(){ var t=$('finn_q'); if(t&&!upfitTouch()) t.focus(); finnScrollBottom(); },60); },
     // Schnellfrage aus dem Coach-Hub: Lena-Chat öffnen und die Frage direkt senden.
-    finnQuick:function(q){ if(mlChatOn()){ mlChatOpen(); return; } S.finnTopic=''; if(DATA.finnMem==null) loadFinnMem(); S.finnStick=true; setS({finnOpen:true}); setTimeout(function(){ finnAsk(q); },140); },
+    finnQuick:function(q){ if(lenaChatOn()){ lenaChatOpen(q); return; } if(mlChatOn()){ mlChatOpen(); return; } S.finnTopic=''; if(DATA.finnMem==null) loadFinnMem(); S.finnStick=true; setS({finnOpen:true}); setTimeout(function(){ finnAsk(q); },140); },
     finnRefresh:function(){ S.finnTip=''; S.finnTipLoaded=false; loadFinnTip(); render(); },
     ciToggle:function(){ if(S.screen!=='home') nav('home'); if(S.checkedInAt){ if(ACT.doCheckout) ACT.doCheckout(); } else { if(ACT.doCheckin) ACT.doCheckin(); } },
     obGoal:function(a){ setS({obGoal:a}); },
