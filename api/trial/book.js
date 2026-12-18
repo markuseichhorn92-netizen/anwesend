@@ -136,6 +136,8 @@ module.exports = async function handler(req, res) {
           consent: { service: b.waService === true, marketing: b.waMarketing === true },
         });
       } catch (e) { /* egal */ }
+      // A-0421: Freunde werben – Probetraining mit Werber-Code merken (Nachverfolgung, Prämie prüft das Team). Best effort.
+      if (b.referralCode) { try { await require('../../lib/empfehlungLog').record('probetraining', { code: b.referralCode, customerId: Phone.customerIdFrom(r.json), customerNumber: Phone.customerNumberFrom(r.json) }); } catch (e) { /* egal */ } }
       const token = await storeTrial(b);
       const infoUrl = token ? (BASE + '/probetraining-info?t=' + token) : null;
       await sendTrialMail(b, infoUrl);
