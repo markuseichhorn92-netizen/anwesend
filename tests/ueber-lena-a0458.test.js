@@ -221,12 +221,21 @@ const CODE = 'Bevor ich dir deine Daten zeigen kann, brauche ich noch den Code, 
   delete process.env.WA_UEBERLENA_MS;
   UL.endTurn(MEMBER.id);
 
-  // ════════ K) Korrektur mit neuem Link wird nicht übernommen → STOPP ════════
+  // ════════ K) Korrektur mit neuem Link wird nicht übernommen ════════
+  // A-0463 (Markus 18.12.: „kläre das mit dem Team“ nur bei echten Zweifeln mit Kundenwirkung): verspricht der Entwurf nichts,
+  // geht das Original raus (korrektur_verworfen); enthält er eine Zusage, bleibt es beim STOPP.
   await reset('an');
   UL.beginTurn(MEMBER.id, { frage: 'Wo kann ich kündigen?' });
   urteile = [{ ergebnis: 'KORRIGIEREN', punkt: 'c', grund: 'Link fehlte.', fassung: 'Hier geht es lang: https://irgendwo.example/kuendigen' }];
   await WA.ownerReply(MEMBER.id, 'V1', 'Das geht im Mitgliederbereich.', 'Lena');
-  ok(sent[0].text === UL.STOPP_TEXT, 'K Korrektur mit erfundenem Link → STOPP');
+  ok(sent[0].text === 'Das geht im Mitgliederbereich.', 'K Korrektur mit erfundenem Link verworfen → Original ohne Zusage geht raus (A-0463)');
+  L = await log(); ok(L[0].aktion === 'korrektur_verworfen' && L[0].gesendet === 'vorher', 'K Protokoll: Korrektur verworfen');
+  UL.endTurn(MEMBER.id);
+  await reset('an');
+  UL.beginTurn(MEMBER.id, { frage: 'Wo kann ich kündigen?' });
+  urteile = [{ ergebnis: 'KORRIGIEREN', punkt: 'c', grund: 'Link fehlte.', fassung: 'Hier geht es lang: https://irgendwo.example/kuendigen' }];
+  await WA.ownerReply(MEMBER.id, 'V1', 'Ich schicke dir den Link per E-Mail.', 'Lena');
+  ok(sent[0].text === UL.STOPP_TEXT, 'K Korrektur mit erfundenem Link + Zusage im Entwurf → STOPP');
   UL.endTurn(MEMBER.id);
 
   // ════════ L) Nachricht mit Knöpfen: Text wird korrigiert, Knöpfe bleiben; STOPP ohne Knöpfe ════════
