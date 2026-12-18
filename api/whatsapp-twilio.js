@@ -22,6 +22,8 @@ const AI = require('../lib/ai');
 const WAAssistant = require('../lib/waAssistant');
 // Lena Journeys: 24-h-Fenster, STOP/START, Opt-in-Codes – vor jedem anderen Routing.
 const Journeys = require('../lib/journeys');
+const WebchatHandover = require('../lib/webchatHandover');
+const M = require('../lib/members');
 
 // WhatsApp-KI (siehe api/whatsapp-webhook.js): per Flag, standardmäßig AUS,
 // fail-closed. Gleiche zentrale Behandlung wie beim Meta-Webhook.
@@ -97,6 +99,11 @@ module.exports = async function handler(req, res) {
       // Doppelte Zustellung desselben Webhooks (Retry des Anbieters) nur einmal verarbeiten.
       // Eigener Schlüssel – die WhatsApp-KI führt ihre eigene Sperre (wa:seen:).
       if (!(await Journeys.firstDelivery(msg.id))) continue;
+      // A-0357: Code aus dem Website-Chat (LENA-XXXX) → Gespräch übernehmen, Text ersetzen. Nur mit WEBCHAT_HANDOVER=1.
+      try {
+        const wh = await WebchatHandover.process(msg, { rateLimit: M.rateLimit });
+        if (wh.handled) { msg.text = wh.text; WAAssistant.waLog('webchat_handover', { ok: !!wh.ok, grund: wh.grund || null, projekt: wh.projekt || null }); }
+      } catch (e) { WAAssistant.waLog('webchat_handover_error', { name: String(e && e.name) }); }
       // Wer schreibt? (lib/waIdentity) – gemerkte Verknüpfung, sonst Magicline-Nummernsuche:
       // genau ein Kunde mit laufendem Vertrag → Mitglied; geteilte Nummer / kein laufender
       // Vertrag → Geburtsdatum im Chat; kein Treffer → Interessent (Pseudo-Id im Posteingang).
