@@ -1,4 +1,5 @@
 'use strict';
+process.env.WA_PLAN_DIREKT = '0';   // A-0445: dieser Test prüft den alten Ablauf (Ja-Knopf/Ersetzen-Frage) = Rückweg-Schalter
 // A-0428: Christopher (18.12.) war nur über seine Nummer erkannt (kein alter Bestätigungs-Link) →
 // Lena zeigte keinen „Ja"-Knopf, schickte nur QR-Links und erfand später zwei Plan-Links.
 // Jetzt: per Nummer erkannte Mitglieder (planOk) bekommen Vorschlag + Zuweisung; erfundene Plan-Links
