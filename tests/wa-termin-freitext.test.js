@@ -94,6 +94,12 @@ const Channels = require(path.join(ROOT, 'lib/finn/channels.js'));
     ok('4e. Getippt „' + t + '“ → Termin-Agent mit Slot-Werkzeug', r.agent === 'appointment' && c.tools.indexOf('find_appointment_slots') >= 0 && lastText().indexOf(t) >= 0, r.agent);
   }
 
+  // Frage vor dem Werkzeugaufruf, danach nur Knöpfe (Trockenlauf-Fund mit echtem Modell): Frage bleibt erhalten
+  script = [{ content: [X('Morgen ist Samstag. Welche Terminart interessiert dich?'), { type: 'tool_use', id: 'tu_t', name: 'list_appointment_types', input: {} }] },
+    { content: [X('[[antworten: Stoffwechselanalyse | Einführungstraining]]')] }];
+  const f = await Orc.handle(wa(), { message: 'Morgen', conversationId: 'wa:t11' });
+  ok('4h. Frage vor Werkzeug + nur Knöpfe danach → Frage bleibt, Knöpfe da', /Welche Terminart/.test(f.text) && !/nicht weiter/.test(f.text) && f.choicesExplicit && f.choices.length === 2, JSON.stringify({ t: f.text, c: f.choices }));
+
   // ID ohne gemerkte Optionen: nie als Text ans Modell
   calls.length = 0;
   const e = await Orc.handle(wa(), { message: 'finn:q:2', payload: 'finn:q:2', conversationId: 'wa:t9' });
