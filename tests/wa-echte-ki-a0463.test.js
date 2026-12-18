@@ -174,7 +174,7 @@ const letzte = () => sent[sent.length - 1];
   ok(out.length === 1 && out[0].buttons && out[0].text.indexOf('Deine Kraftwerte aus dem letzten Test') === 0 && out[0].text.indexOf(V.TXT.zurueck + '\nFrage 9/13: Wie viel schläfst du') > 0, 'B3 Zwischenfrage beantwortet, dann dieselbe Frage mit Knöpfen wieder: ' + out[0].text.slice(-80));
   ok(out[0].buttons.options.map((o) => o.title).join('|') === 'Unter 6 Stunden|6–7 Stunden|7–9 Stunden', 'B3 Knöpfe der Frage sind wieder da');
   ok((await klState()).step === 'schlaf' && agentFragen[0] === 'Schau bitte nochmal nach meinen Kraftwerten', 'B3 Fragebogen bleibt stehen, Frage ging an Lena');
-  const o3 = (await WAC.load(MEMBER.id)).open; ok(o3 && o3.label === 'kennenlernen' && !(await WAC.load(MEMBER.id)).parked, 'B3 offene Frage wieder gemerkt, nichts geparkt');
+  const o3 = (await WAC.load(MEMBER.id)).open; ok(o3 && o3.ablauf === 'kennenlernen' && o3.label === 'dem Kennenlern-Fragebogen' && !(await WAC.load(MEMBER.id)).parked, 'B3 offene Frage wieder gemerkt, nichts geparkt');
   out = await inbound('7–9 Stunden');
   ok(/^Frage 10\/13/.test(out[0].text) && (await P.get(MEMBER.id)).lifestyle.sleep === 'gut', 'B3 Antwort danach läuft normal weiter');
   // B4) klare Frage → ohne Modell
@@ -242,7 +242,7 @@ const letzte = () => sent[sent.length - 1];
   out = await inbound('so alle zwei drei tage wenn\'s passt');
   ok(btCalls.length === 2 && btCalls[0] === 'so alle zwei drei tage wenn\'s passt' && btCalls[1] === '3 Tage', 'D Betreuungs-Dienst sieht erst die freie Antwort (eigene Regeln), dann den Knopftext „3 Tage“');
   ok(out.length === 1 && out[0].buttons && /^Alle zwei, drei Tage – ein guter Rhythmus\.\n\nUnd wie viel Trainingserfahrung/.test(out[0].text) && out[0].text !== UL.STOPP_TEXT, 'D Satz + nächste Betreuungs-Frage, Über-Lena stoppt nicht');
-  ok((await WAC.load(MEMBER.id)).open.label === 'betreuung', 'D nächste Frage als Betreuung gemerkt');
+  ok((await WAC.load(MEMBER.id)).open.ablauf === 'betreuung', 'D nächste Frage als Betreuung gemerkt');
   // D2) unklar → Nachfrage + Frage nochmal (fester Ablauf)
   await reset();
   await WAC.setOpen(MEMBER.id, 'Danke! Wie oft pro Woche möchtest du trainieren?', ['1–2 Tage', '3 Tage', '4+ Tage'], { label: 'betreuung' });
@@ -255,7 +255,7 @@ const letzte = () => sent[sent.length - 1];
   concierge = 'Wir haben Mo–Fr 7–22 Uhr, Sa/So 9–18 Uhr geöffnet.';
   out = await inbound('Wie sind eure Öffnungszeiten?');
   ok(out.length === 1 && out[0].text.indexOf('Wir haben Mo–Fr') === 0 && out[0].text.indexOf(V.TXT.zurueck + '\nDanke! Wie oft pro Woche') > 0 && out[0].buttons, 'D3 Betreuung: Zwischenfrage beantwortet, Frage direkt wieder gestellt');
-  ok((await WAC.load(MEMBER.id)).open.label === 'betreuung', 'D3 offene Frage wieder als Betreuung gemerkt');
+  ok((await WAC.load(MEMBER.id)).open.ablauf === 'betreuung', 'D3 offene Frage wieder als Betreuung gemerkt');
   // D4) Dank im Betreuungs-Ablauf
   await reset();
   await WAC.setOpen(MEMBER.id, 'Danke! Wie oft pro Woche möchtest du trainieren?', ['1–2 Tage', '3 Tage', '4+ Tage'], { label: 'betreuung' });

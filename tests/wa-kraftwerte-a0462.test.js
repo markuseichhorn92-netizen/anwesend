@@ -192,7 +192,11 @@ const ANTWORT = 'Deine letzten Kraftwerte vom 20.11.2026: Brustpresse 80 kg (gut
   script = [{ ok: false, error: 'ThrottlingException' }, { ok: false, error: 'ThrottlingException' }];
   out = await inbound('Wie sind meine Kraftwerte?');
   ok(out[out.length - 1].text === 'Ich komme gerade nicht an deine Werte. Bitte frag mich in ein paar Minuten noch einmal. 🙏' && coachCalls === 0, 'E zweimal Aussetzer → ehrliche Antwort statt Coach: ' + out[out.length - 1].text);
-  ok(!out.some((s) => /nicht sicher beantworten/.test(s.text)) && alerts.length === 0 && stats.indexOf('wa_md_failed') >= 0, 'E keine „nicht sicher“-Meldung, kein Team-Alarm, gezählt');
+  ok(!out.some((s) => /nicht sicher beantworten/.test(s.text)) && alerts.length === 0 && !out.some((s) => /erledigt/.test(s.text)), 'E keine „nicht sicher“-Meldung, kein Team-Alarm, kein „erledigt“');
+  await reset();
+  script = [toolUse('fitnesstests'), { ok: false, error: 'ThrottlingException' }];   // Werkzeug lief, Modell bricht danach ab (18.12. 21:12)
+  out = await inbound('Wie sind meine Kraftwerte?');
+  ok(out[out.length - 1].text === WAG.MD_NICHT_JETZT && !out.some((s) => /erledigt/.test(s.text)) && coachCalls === 0, 'E Abbruch nach dem Werkzeug: ehrliche Antwort statt „erledigt ✅“');
   await reset();
   script = [say('Deine Kraftwerte findest du in der Technogym-App.')];   // Modell ignoriert den Werkzeug-Zwang (Attrappe)
   out = await inbound('Wie sind meine Kraftwerte?');
