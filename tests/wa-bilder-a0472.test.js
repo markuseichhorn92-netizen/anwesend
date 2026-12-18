@@ -231,6 +231,17 @@ function reset() { sent.length = 0; coachFragen.length = 0; ssCalls.length = 0; 
   reset(); MODELL_FEHLER = 'ThrottlingException';
   await foto(BEISPIELE.uebung[1], '');
   ok(modellAufrufe.length === 3 && sent[0].text === B.TXT.zwischen && sent.slice(-1)[0].text === B.TXT.fehler, 'Drosselung → Zwischenmeldung, höchstens zwei Nachversuche, dann freundlicher Hinweis');
+  // Leere Modellantwort (selten, Echt-Messung 18.12. bei Mail-Bildern) → kurzer Nachversuch; „bilder“ als JSON-Text wird angenommen
+  reset();
+  const mrOrig = AI.messagesRaw; let leerEinmal = true;
+  AI.messagesRaw = async (o) => { if (leerEinmal) { leerEinmal = false; modellAufrufe.push(o); return { ok: true, content: [], usage: { input_tokens: 10, output_tokens: 0 } }; } return mrOrig(o); };
+  await foto(BEISPIELE.mail[0], '');
+  ok(modellAufrufe.length === 2 && coachFragen.length === 1 && /\[mail\]/.test(coachFragen[0]), 'leere Antwort → ein Nachversuch, dann normaler Weg');
+  reset();
+  AI.messagesRaw = async (o) => { const r = await mrOrig(o); const tu = r.content[0]; tu.input = Object.assign({}, tu.input, { bilder: JSON.stringify(tu.input.bilder) }); return r; };
+  await foto(BEISPIELE.mail[1], '');
+  ok(modellAufrufe.length === 1 && /\[mail\]/.test(coachFragen[0]), '„bilder“ als JSON-Text → trotzdem verstanden');
+  AI.messagesRaw = mrOrig;
   // Laden scheitert / falsches Format / zu groß
   reset();
   await foto({ mediaUrl: 'https://api.twilio.invalid/Media/weg', mediaType: 'image/jpeg' }, '');
