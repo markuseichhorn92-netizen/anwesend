@@ -120,6 +120,16 @@ LS._setDeps({ katalog: async () => KAT, seiteOk: async (u) => !/gibtsnicht/.test
   ok(z[7] === 'WhatsApp: https://wa.me/4951328533010', 'mehrere: fremde Links unberührt');
   ok(r.funde.length === 5, 'mehrere: genau 5 Funde (' + r.funde.length + ')');
 
+  // ── 8b) Erfundenes Plan-Bild (18.12. 11:36): Server liefert die App-Seite statt eines Bildes → Link fliegt raus ──
+  LS._setDeps({ katalog: async () => KAT });
+  global.fetch = async (u) => ({ status: 200, headers: { get: () => (/943c17a8/.test(u) ? 'image/png' : 'text/html; charset=utf-8') } });
+  r = await LS.sichern('QR: https://mitglieder.fit-inn-trier.de/assets/plan-qr/943c17a8-fa1e-434d-a765-fd39149b2c2b.png', { memberId: MID });
+  ok(!r.geaendert, 'echtes Plan-Bild bleibt');
+  r = await LS.sichern('QR: https://mitglieder.fit-inn-trier.de/assets/plan-qr/b8g3d2c4-0f5e-53g9-c0d3-e2f6g9b4d7c0.png', { memberId: MID });
+  ok(r.text === 'QR:' && r.funde[0].wie === 'entfernt', 'erfundenes Plan-Bild → weggelassen');
+  global.fetch = async () => { throw new Error('kein Netz im Test'); };
+  LS._setDeps({ katalog: async () => KAT, seiteOk: async (u) => !/gibtsnicht/.test(u) });
+
   // ── 9) Dokument-Link ──
   const docTok = crypto.randomBytes(32).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   r = await LS.sichern('PDF: https://wa.fit-inn-trier.de/api/wa-doc?t=' + docTok, { memberId: MID });
