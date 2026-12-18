@@ -208,6 +208,12 @@ async function run() {
   ok('11n. Bestätigungs-Link (verified) braucht keinen Code', r.ok && r.vertrag);
   r = await MD.run(1001, 'vertrag_details', {}, { angemeldet: true });
   ok('11o. Angemeldete Web-Sitzung braucht keinen Code', r.ok && r.vertrag);
+  { const vorher = MD.D.kanal; let web = true;
+    MD.D.kanal = () => ({ web: () => web, name: () => 'portal' });
+    LOG.length = 0;
+    r = await MD.run(1001, 'vertrag_details', {}, { planOk: true, phone: '9990001001' });
+    ok('11u. Web-/Portal-Chat (angemeldet, A-0446): kein zweiter Code, Protokoll mit Kanal', r.ok && r.vertrag && LOG.length === 1 && LOG[0].e.k === 'portal', JSON.stringify(LOG));
+    web = false; MD.D.kanal = vorher; }
   r = await MD.run(1001, 'vertrag_details', {}, { planOk: true });
   ok('11p. Ohne Nummer und ohne Anmeldung: nichts', r.ok === false && /Anmeldung/.test(r.message));
   // alte Kurzauskünfte nur mit WA_MD_CODE_ALLE=1
