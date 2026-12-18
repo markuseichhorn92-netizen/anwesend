@@ -93,15 +93,18 @@ const CHRIS = { ziel: 'muskelaufbau', niveau: 'f', minuten: 60, tage: 4, geraete
   let out = await WAG.execInfoTool(MEMBER.id, 'plan_custom', CHRIS, { planOk: true, vorgangId: 'V1' });
   ok(out.ok && out.indiv && out.neu && out.prog === PROG, 'neuer Plan angelegt');
   ok(calls.anlegen.length === 1 && calls.anlegen[0].name === r.name && calls.anlegen[0].schluessel === r.schluessel && calls.anlegen[0].body.workoutSessions.length === 2, 'Dienst bekommt Name, Schlüssel, Plan');
-  ok(out.choice && out.choice.buttons.options.map((o) => o.title).join('|') === PF.OPT_YES + '|' + PF.OPT_QR, 'Vorschlag mit „Ja, in Technogym-App“');
+  ok(out.choice && out.choice.buttons.options.map((o) => o.title).join('|') === PF.OPT_YES + '|' + PF.OPT_OTHER + '|' + PF.OPT_NO, 'Vorschlag mit „Ja, in meine App“ (A-0436: kein QR-Knopf)');
   ok(out.choice.text.indexOf(PF.CONFIRM_MARK + ' ' + r.name) === 0 && /Tag A · Oberkörper: Bankdrücken/.test(out.choice.text), 'Vorschlag zeigt Name + Übungen');
   ok(waits.length === 1 && /etwa eine Minute/.test(waits[0]), 'Zwischenmeldung vor dem Anlegen');
   ok(notes.some((t) => /Lena hat einen individuellen Plan erstellt/.test(t) && /Bankdrücken/.test(t)) && mails.length === 1, 'Trainer-Hinweis zum Nachsehen (Notiz + Mail)');
   ok(TP.bekannt(PROG) && TP.katAlle().individuell.some((p) => p.prog === PROG), 'Plan ist jetzt im Katalog');
   ok(TP.qrUrl(PROG) === 'https://bridge.example.invalid/intern-api/mw-plan-qr/' + PROG + '.png', 'QR-Bild vom Dienst');
-  const qi = TP.qrImageFromText(TP.anleitung(r.name, PROG));
+  const qi = TP.qrImageFromText('Code: ' + TP.qrUrl(PROG));   // A-0436: QR-Weg nur noch hinter WA_PLAN_QR_BILD=1
   ok(qi && qi.prog === PROG && qi.caption.indexOf(r.name) >= 0, 'QR-Bild wird auch für Lena-Pläne erkannt');
-  ok(!TP.planLinkGuard('Scan: ' + TP.qrUrl(PROG), new Set([PROG])).blocked, 'Link-Schutz lässt Lena-Plan aus Werkzeug-Ergebnis durch');
+  ok(TP.planLinkGuard('Scan: ' + TP.qrUrl(PROG), new Set([PROG])).blocked, 'A-0436: Link-Schutz blockt auch Lena-Plan-Links aus Werkzeug-Ergebnis');
+  process.env.WA_PLAN_QR_BILD = '1';
+  ok(!TP.planLinkGuard('Scan: ' + TP.qrUrl(PROG), new Set([PROG])).blocked, 'WA_PLAN_QR_BILD=1: Link aus Werkzeug-Ergebnis geht durch (alter Stand)');
+  delete process.env.WA_PLAN_QR_BILD;
   ok(TP.planLinkGuard('Scan: https://x/intern-api/mw-plan-qr/0a0b0c0d-1111-4222-8333-999999999999.png', new Set()).blocked, 'erfundener Lena-Plan-Link wird blockiert');
 
   // gleicher Wunsch nochmal → kein zweites Anlegen (Doppelte vermeiden)
@@ -129,10 +132,11 @@ const CHRIS = { ziel: 'muskelaufbau', niveau: 'f', minuten: 60, tage: 4, geraete
   out = await WAG.execInfoTool(MEMBER.id, 'plan_custom', CHRIS, { planOk: true, vorgangId: 'V1' });
   ok(out.ok && /Ein Trainer stellt ihn dir zeitnah zusammen/.test(out.antwortText) && notes.some((t) => /mw_ui/.test(t)), 'Anlegen gescheitert → Trainer übernimmt, Mitglied informiert');
   global.fetch = f0;
-  // ohne erkannte Nummer → QR + Anleitung statt Knopf
+  // ohne erkannte Nummer → Trainer-Hinweis + Team-Notiz statt Knopf (A-0436: kein QR)
   await reset();
   out = await WAG.execInfoTool(MEMBER.id, 'plan_custom', CHRIS, { planOk: false, vorgangId: 'V1' });
-  ok(out.ok && !out.choice && out.antwortText.indexOf('mw-plan-qr/' + PROG) >= 0, 'ohne Zuordnung: QR-Code + Anleitung');
+  ok(out.ok && !out.choice && out.antwortText.indexOf('mw-plan-qr/') < 0 && /Trainer hinterlegt/.test(out.antwortText), 'ohne Zuordnung: Trainer-Hinweis, kein QR');
+  ok(notes.some((t) => t.indexOf(r.name) >= 0 && /manuell in MyWellness/.test(t)), 'ohne Zuordnung: Team-Notiz');
 
   // ── 4. Ganzer Chat: Vorschlag → „Ja" → Dienst meldet laufenden Plan → Rückfrage → „Ja, ersetzen" ──
   await reset();
@@ -150,7 +154,7 @@ const CHRIS = { ziel: 'muskelaufbau', niveau: 'f', minuten: 60, tage: 4, geraete
   ok(c.buttons && c.text.indexOf(PF.REPLACE_MARK) === 0 && c.text.indexOf(r.name) >= 0, 'laufender Plan → Rückfrage wie A-0429');
   c = await say(PF.OPT_REPLACE);
   ok(calls.zuweisen.length === 2 && calls.zuweisen[1].prog === PROG && calls.zuweisen[1].ersetzen === true, '„Ja, ersetzen" → ersetzen:true');
-  ok(/jetzt in deiner Technogym-App/.test(c.text) && c.text.indexOf('mw-plan-qr/' + PROG) >= 0, 'Bestätigung mit Link/QR des Lena-Plans');
+  ok(/jetzt in deiner Technogym-App/.test(c.text) && c.text.indexOf('mw-plan-qr/') < 0, 'Bestätigung ohne Link/QR (A-0436)');
   delete process.env.WA_PLAN_WHO;
 
   // ── 5. Variante B „trainer": erst Freigabe, dann anlegen + Mitglied fragen ──
@@ -164,7 +168,7 @@ const CHRIS = { ziel: 'muskelaufbau', niveau: 'f', minuten: 60, tage: 4, geraete
   ok(gp && gp.vorschau && gp.vorschau.einheiten.length === 2 && /Nur Langhantel/.test(gp.vorschau.fokus), 'B: Freigabeseite zeigt Plan');
   const d = await TP.decide({ id: link, entscheidung: 'frei', by: 'Harald' });
   ok(d.ok && d.angelegt && calls.anlegen.length === 1, 'B: nach Freigabe angelegt');
-  ok(sent.length === 1 && /freigegeben/.test(sent[0]) && sent[0].indexOf(PF.CONFIRM_MARK + ' ' + r.name) >= 0 && /1\. Ja, in Technogym-App/.test(sent[0]), 'B: Mitglied bekommt Vorschlag zum Eintragen');
+  ok(sent.length === 1 && /freigegeben/.test(sent[0]) && sent[0].indexOf(PF.CONFIRM_MARK + ' ' + r.name) >= 0 && /1\. Ja, in meine App/.test(sent[0]) && !/QR/.test(sent[0]), 'B: Mitglied bekommt Vorschlag zum Eintragen');
   ok(PF.route([{ role: 'assistant', text: sent[0] }], '1', TP.katAlle()).prog === PROG, 'B: „1" auf den Vorschlag → Zuweisung dieses Plans');
   ok((await TP.decide({ id: link, entscheidung: 'frei', by: 'Harald' })).error === 'already_freigegeben', 'B: nicht doppelt freigeben');
   // Ablehnen

@@ -60,11 +60,11 @@ function chat(o) {
   await c.say('Erstelle mir einen neuen Trainingsplan');
   c.script([toolUse('plan_send', { ziel: 'muskelaufbau', niveau: 'f', minuten: 45 })]);
   let r = await c.say('Lena erstellt Plan');
-  ok(r.handled && titles(r).join('|') === 'Ja, in Technogym-App|Lieber per QR-Code', 'per Nummer erkannt → Vorschlag mit „Ja, in Technogym-App" (statt nur QR-Link)');
+  ok(r.handled && titles(r).join('|') === 'Ja, in meine App|Anderen Plan|Nein, danke', 'per Nummer erkannt → Vorschlag mit „Ja, in meine App" (A-0436: kein QR)');
   ok(svc.length === 0, 'vor dem Ja nichts im Technogym-Konto');
   r = await c.say('Ja, in Technogym-App');
   ok(svc.length === 1 && svc[0].prog === plan.prog && svc[0].ml === String(MEMBER.id), 'Ja → Zuweisung an den Dienst');
-  ok(/Dein Plan ist jetzt in deiner Technogym-App/.test(r.text), 'Bestätigung „Plan ist jetzt in deiner App"');
+  ok(/ist jetzt in deiner Technogym-App/.test(r.text), 'Bestätigung „Plan ist jetzt in deiner App"');
 
   // Fehler-Weg: kein Link als Lösung, Trainer-Hinweis + Team-Notiz
   await MR.store.redisPipeline([['DEL', 'mrl:wa-planassign:' + MEMBER.id]]);
@@ -95,7 +95,7 @@ function chat(o) {
   ok(/Trainer zusammen/.test(out) && /Trainingsplanung/.test(out), 'statt erfundener Links: Hinweis auf Trainer/Termin');
   const real = 'Dein Plan: ' + TP.ltpUrl(plan.prog) + '\nQR-Code: ' + TP.qrUrl(plan.prog);
   ok(WF.toWhatsApp(real) === real, 'echte Katalog-Links bleiben unverändert');
-  ok(WF.toWhatsApp(TP.anleitung(plan.name, plan.prog)).indexOf(TP.qrUrl(plan.prog)) >= 0, 'Anleitung mit echtem QR bleibt');
+  ok(WF.toWhatsApp(TP.anleitung(plan.name, plan.prog)) === TP.anleitung(plan.name, plan.prog), 'Trainer-Hinweis (A-0436) bleibt unverändert');
   ok(!/\/t\/ltp\//.test(WF.toWhatsApp('Link: http://s.technogym.com/t/ltp/12345678-aaaa-bbbb-cccc-1234567890ab?f=fitinntrier')), 'erfundene Technogym-Links werden entfernt');
   ok(WF.toWhatsApp('Hallo *du*') === 'Hallo *du*', 'Texte ohne Plan-Links unverändert');
 
