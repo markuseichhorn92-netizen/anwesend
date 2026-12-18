@@ -104,6 +104,12 @@ module.exports = async function handler(req, res) {
       let memberId = who.memberId, snapshot = who.snapshot;
       const isLead = !!who.isLead;
       if (isLead) leads++;
+      // A-0426: Mitglied mit laufendem Vertrag (Nummer eindeutig oder gemerkt) nie in den Interessenten-Weg,
+      // auch wenn die Nummer aus der Zeit vor dem Vertrag noch an einem offenen Lead hängt.
+      let activeMember = false;
+      if (!isLead && !who.pick) {
+        try { activeMember = who.via === 'phone' || (await WAIdentity.isActive(memberId)); } catch (e) { activeMember = false; }
+      }
       const open = await findOpenWaVorgang(memberId);
       const firstContact = !open;
       let v = open || await createWaVorgang(memberId, msg.from, msg.name, snapshot);
@@ -141,7 +147,8 @@ module.exports = async function handler(req, res) {
       });
       // Interessent: Lena-Lead-Agent antwortet in Sekunden (Lena Journeys, nur mit JOURNEYS=1).
       // Auch wenn die Nummer schon einem Magicline-Lead zugeordnet ist. Ohne Schalter wie bisher.
-      if (isLead || (!choosing && (await Journeys.isLeadConversation(msg.from)))) {
+      if (activeMember) { try { const cl = await Journeys.closeLeadForMember(msg.from); if (cl && cl.closed) WAAssistant.waLog('lead_to_member', { provider: 'twilio' }); } catch (e) {} }
+      if (isLead || (!choosing && !activeMember && (await Journeys.isLeadConversation(msg.from)))) {
         const lr = await Journeys.leadTurn({ provider: 'twilio', memberId: memberId, vorgang: v, msg: msg, firstContact: firstContact, unknown: isLead });
         if (lr && lr.handled) { handled++; continue; }
       }
