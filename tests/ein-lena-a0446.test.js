@@ -107,6 +107,11 @@ async function sitzungAnlegen(token, lv, m) {
   ok((await Kern.antworte({ token: TOKEN, text: 'x' })).grund === 'aus', 'Schalter LENA_KERN=0');
   delete process.env.LENA_KERN;
   ok(!Kern.attrappe(), 'Attrappe nur mit eigenem Schalter');
+  process.env.LENA_KERN_ATTRAPPE = '1'; process.env.KV_REST_API_URL = 'https://beispiel.upstash.io';
+  ok(!Kern.attrappe(), 'Attrappe nie mit echtem Speicher');
+  process.env.NODE_ENV = 'production'; delete process.env.KV_REST_API_URL;
+  ok(!Kern.attrappe(), 'Attrappe nie in Produktion');
+  delete process.env.NODE_ENV; delete process.env.LENA_KERN_ATTRAPPE;
   ok(Kern.webKennung('1212753500') === '9991212753500' && !/^49/.test(Kern.webKennung('1212753500')), 'Web-Kennung ist nie eine deutsche Nummer');
 
   // ── 6 Ende-zu-Ende mit echtem WhatsApp-Ablauf (Selbst-Service, ohne KI) ──
@@ -131,6 +136,20 @@ async function sitzungAnlegen(token, lv, m) {
   const T3 = crypto.randomBytes(32).toString('base64url');
   await sitzungAnlegen(T3, 'portal');
   ok((await Kern.antworte({ token: T3, text: 'Ich möchte meine Adresse ändern', kanal: 'portal' })).ok, 'Portal-Sitzung zählt');
+
+  // ── 6b Gäste: Shop-Empfehlung aus demselben Kern, ohne Personenbezug ──
+  ok((await Kern.gast({ text: 'Welches Protein empfiehlst du?' })).grund === 'kein_thema', 'Shop-Empfehlung aus → nichts');
+  process.env.WA_SHOP_EMPFEHLUNG = '1';
+  const K = require('../lib/shopKatalog');
+  const altKatalog = K.katalog;
+  K.katalog = async () => ({ ok: true, produkte: [K.view({ handle: 'premium-whey-protein-1-000g', title: 'Premium Whey Protein / Eiweiß · 1.000 g', productType: 'Produkt', tags: [], variants: { nodes: [{ id: 'gid://shopify/ProductVariant/58529700000001', title: 'Vanille', price: '39.90', availableForSale: true }] } })] });
+  r = await Kern.gast({ text: 'Welches Protein empfiehlst du?' });
+  ok(r.ok && r.gast && /39,90 €/.test(r.nachrichten[0].text) && /shop\.fit-inn-trier\.de\/products\/premium-whey-protein/.test(r.nachrichten[0].text), 'Gast bekommt dieselbe Shop-Empfehlung wie auf WhatsApp');
+  r = await Kern.gast({ text: 'Welches Protein empfiehlst du, ich bin schwanger?' });
+  ok(r.ok && /Ärztin|Arzt/.test(r.nachrichten[0].text) && !/39,90/.test(r.nachrichten[0].text), 'Gesundheits-Sperre auch für Gäste');
+  ok((await Kern.gast({ text: 'Wann habt ihr offen?' })).grund === 'kein_thema', 'andere Fragen → normaler Website-Chat');
+  K.katalog = altKatalog; delete process.env.WA_SHOP_EMPFEHLUNG;
+  eq(ausWeb(), 0, 'Gast: nichts nach außen');
 
   // ── 7 Signatur ──
   const G = 'geheim-test'; const raw = JSON.stringify({ text: 'x' }); const zeit = Date.now();
