@@ -27,6 +27,7 @@ inject('lib/studioReply.js', { notifyStudio: async () => ({ ok: true }), applyOw
 const AI = require('../lib/ai');
 const TP = require('../lib/waTrainingsplan');
 const PF = require('../lib/waPlanFlow');
+const PI0 = require('../lib/waPlanIntent');
 const WAG = require('../lib/waAgent');
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 const req = { headers: { host: 'x.test' } };
@@ -62,7 +63,7 @@ const titles = (r) => r.buttons.options.map((o) => o.title);
 
 (async () => {
   // ── Bausteine ──
-  ['OPT_LENA', 'OPT_TRAINER', 'OPT_YES', 'OPT_QR'].forEach((k) => ok(PF[k].length <= 20, k + ' passt in einen WhatsApp-Knopf (≤ 20 Zeichen)'));
+  ['OPT_LENA', 'OPT_TRAINER', 'OPT_YES', 'OPT_OTHER', 'OPT_NO'].forEach((k) => ok(PF[k].length <= 20, k + ' passt in einen WhatsApp-Knopf (≤ 20 Zeichen)'));
   ok(PF.parseWeight('78') === 78 && PF.parseWeight('78,5 kg') === 78.5 && PF.parseWeight('20') === null && PF.parseWeight('500') === null && PF.parseWeight('ich wiege viel') === null, 'Gewicht nur plausibel (30–250 kg), sonst nichts');
 
   // ── Weg A: Lena erstellt, mit „Ja" in die App ──
@@ -91,14 +92,15 @@ const titles = (r) => r.buttons.options.map((o) => o.title);
   r = await c.say('45 Min');
   const plan = KAT.basis.find((p) => p.ziel === 'abnehmen' && p.niveau === 'a' && p.min === 45);
   ok(r.handled && r.buttons && r.text.indexOf(plan.name) >= 0, 'Plan-Vorschlag zeigt den Plan');
-  ok(titles(r).join('|') === 'Ja, in Technogym-App|Lieber per QR-Code', 'Vorschlag mit „Ja, in Technogym-App" und QR-Rückfall');
+  ok(titles(r).join('|') === 'Ja, in meine App|Anderen Plan|Nein, danke', 'A-0436: Vorschlag mit „Ja, in meine App" / „Anderen Plan" / „Nein, danke" – kein QR-Knopf');
+  ok(!/QR/i.test(r.text), 'A-0436: Vorschlag erwähnt keinen QR-Code');
   ok(svc.length === 0, 'bis hierhin nichts im Technogym-Konto angelegt');
 
   r = await c.say('Ja, in Technogym-App');
   ok(r.aiCalls === 0 && svc.length === 1 && svc[0].body.prog === plan.prog && svc[0].body.ml === String(MEMBER.id), 'Ja → Zuweisung mit Plan und Mitglied, ohne Modell');
   ok(!('gewicht' in svc[0].body), 'ohne Rückfrage kein Gewicht mitgeschickt (Dienst nutzt das vorhandene)');
-  ok(/Dein Plan ist jetzt in deiner Technogym-App unter „Training"/.test(r.text), 'Bestätigung „Plan ist jetzt in deiner App unter Training"');
-  ok(r.text.indexOf(TP.ltpUrl(plan.prog)) >= 0 && r.text.indexOf(TP.qrUrl(plan.prog)) >= 0 && /noch nicht auftaucht/.test(r.text), 'Nach Zuweisung IMMER Plan-Link + QR + „falls er noch nicht auftaucht" (Markus 17.12.)');
+  ok(/ist jetzt in deiner Technogym-App unter „Training"/.test(r.text), 'Bestätigung „Plan ist jetzt in deiner App unter Training"');
+  ok(r.text.indexOf(TP.ltpUrl(plan.prog)) < 0 && r.text.indexOf(TP.qrUrl(plan.prog)) < 0 && !/QR/i.test(r.text) && /noch nicht auftaucht/.test(r.text), 'A-0436: nach Zuweisung kein Plan-Link/QR mehr, nur „falls er noch nicht auftaucht"');
 
   // ── Gewicht fehlt: Rückfrage, nur Mitgliedsangabe wird weitergegeben ──
   await resetLimit();
@@ -106,13 +108,13 @@ const titles = (r) => r.buttons.options.map((o) => o.title);
   c = chat();
   c.history.push({ role: 'assistant', text: PF.confirmChoice({ name: plan.name, zielDe: 'Abnehmen', niveauDe: 'Anfänger', min: 45 }).text });
   r = await c.say('Ja');
-  ok(svc.length === 1 && /noch dein Gewicht/.test(r.text) && !r.buttons, '„Ja" auf unsere Frage → Dienst meldet Gewicht fehlt → Lena fragt nach');
+  ok(svc.length === 1 && /noch dein Gewicht/.test(r.text) && !/QR/.test(r.text) && !r.buttons, '„Ja" auf unsere Frage → Dienst meldet Gewicht fehlt → Lena fragt nach');
   c.script([{ ok: true, content: [{ type: 'text', text: 'Okay' }] }]);
   r = await c.say('ich weiß nicht');
   ok(svc.length === 1, 'ohne Zahl wird nichts zugewiesen');
   svcAnswer = { ok: true }; svc.length = 0;
   r = await c.say('78,5');
-  ok(svc.length === 1 && svc[0].body.gewicht === 78.5 && /Plan ist jetzt in deiner Technogym-App/.test(r.text), 'Gewicht vom Mitglied → mit Zuweisung weitergegeben');
+  ok(svc.length === 1 && svc[0].body.gewicht === 78.5 && /ist jetzt in deiner Technogym-App/.test(r.text), 'Gewicht vom Mitglied → mit Zuweisung weitergegeben');
   const used = await MR.store.redisPipeline([['GET', 'mrl:wa-planassign:' + MEMBER.id]]);
   ok(Number(used[0]) === 1, 'gescheiterter Versuch (Gewicht fehlt) verbrauchte die Tageszuweisung nicht');
 
@@ -121,18 +123,35 @@ const titles = (r) => r.buttons.options.map((o) => o.title);
   c = chat();
   c.history.push({ role: 'assistant', text: PF.weightAsk(plan.name) });
   r = await c.say('QR');
-  ok(svc.length === 0 && /plan-qr/.test(r.text), '„QR" statt Gewicht → Plan per QR-Code, nichts angelegt');
+  ok(svc.length === 0 && !/plan-qr/.test(r.text) && r.text.indexOf(PF.NO_QR) >= 0 && titles(r)[0] === 'Ja, in meine App', 'A-0436: „QR" statt Gewicht → kurze Erklärung + Angebot „Ja, in meine App", kein QR, nichts angelegt');
   c = chat();
   c.history.push({ role: 'assistant', text: PF.weightAsk(plan.name) });
   r = await c.say('80');
   ok(svc.length === 1 && svc[0].body.gewicht === 80 && /Trainer hinterlegt/.test(r.text) && !/plan-qr/.test(r.text), 'Dienst lehnt trotz Gewicht ab → Trainer-Hinweis statt QR als Lösung');
 
-  // ── QR-Knopf ──
+  // ── A-0436: alter Knopf „Lieber per QR-Code" / Frage nach QR → Erklärung + Angebot, kein QR ──
   svc.length = 0;
   c = chat();
   c.history.push({ role: 'assistant', text: PF.confirmChoice({ name: plan.name, zielDe: 'Abnehmen', niveauDe: 'Anfänger', min: 45 }).text });
   r = await c.say('Lieber per QR-Code');
-  ok(svc.length === 0 && r.aiCalls === 0 && /plan-qr/.test(r.text), '„Lieber per QR-Code" → QR + Anleitung, nichts im Konto');
+  ok(svc.length === 0 && r.aiCalls === 0 && !/plan-qr/.test(r.text) && r.text.indexOf(PF.NO_QR) >= 0 && r.text.indexOf(plan.name) >= 0 && titles(r).join('|') === 'Ja, in meine App|Anderen Plan|Nein, danke', 'A-0436: „Lieber per QR-Code" → Erklärung + Angebot mit Knöpfen, nichts im Konto');
+  r = await c.say('Ja, in meine App');
+  ok(svc.length === 1 && svc[0].body.prog === plan.prog, 'A-0436: danach „Ja, in meine App" → Zuweisung');
+  svc.length = 0; await resetLimit();
+  c = chat();
+  c.history.push({ role: 'assistant', text: PF.confirmChoice({ name: plan.name }).text });
+  r = await c.say('Kannst du mir den QR-Code schicken?');
+  ok(svc.length === 0 && r.aiCalls === 0 && r.text.indexOf(PF.NO_QR) >= 0, 'A-0436: freie Frage nach dem QR-Code → Erklärung + Angebot');
+  // „Anderen Plan" / „Nein, danke"
+  c = chat();
+  c.history.push({ role: 'assistant', text: PF.confirmChoice({ name: plan.name }).text });
+  r = await c.say('Anderen Plan');
+  ok(svc.length === 0 && r.aiCalls === 0 && /Was soll an deinem Plan anders sein\?/.test(r.text), 'A-0436: „Anderen Plan" → Lena fragt, was anders sein soll');
+  ok(PI0.inFlow([{ role: 'assistant', text: r.text }], 'lieber 30 Minuten'), 'A-0436: Antwort darauf bleibt im Plan-Gespräch');
+  c = chat();
+  c.history.push({ role: 'assistant', text: PF.confirmChoice({ name: plan.name }).text });
+  r = await c.say('Nein, danke');
+  ok(svc.length === 0 && r.aiCalls === 0 && /trage ich nichts ein/.test(r.text), 'A-0436: „Nein, danke" → nichts eingetragen');
 
   // ── Kein OK ohne Frage ──
   c = chat();
@@ -164,12 +183,15 @@ const titles = (r) => r.buttons.options.map((o) => o.title);
   ok(c.calls[0].tool_choice && c.calls[0].tool_choice.type === 'any', 'Weg B erzwingt ein Werkzeug');
   ok(svc.length === 0, 'Weg B legt nichts im Technogym-Konto an');
 
-  // ── Nicht bestätigte Nummer: kein Direkt-Weg, QR sofort ──
+  // ── Nicht bestätigte Nummer: kein Direkt-Weg, Trainer-Hinweis + Team-Notiz (A-0436, kein QR) ──
   c = chat({ verified: false });
   await c.say('Trainingsplan bitte');
   c.script([toolUse('plan_send', { ziel: 'muskelaufbau', niveau: 'f', minuten: 60 }), { ok: true, content: [{ type: 'text', text: 'Hier dein Plan – bitte scannen' }] }]);
   r = await c.say('Lena erstellt Plan');
-  ok(!r.buttons && /Plan/.test(r.text), 'unbestätigte Nummer bekommt keinen Zuweisen-Knopf (Plan + QR über das Modell)');
+  ok(!r.buttons && /Plan/.test(r.text), 'unbestätigte Nummer bekommt keinen Zuweisen-Knopf');
+  { const pu = await WAG.execInfoTool(MEMBER.id, 'plan_send', { ziel: 'muskelaufbau', niveau: 'f', minuten: 60 }, { verified: false, vorgangId: 'V1' });
+    ok(pu.ok && !pu.choice && /Trainer hinterlegt/.test(pu.antwortText) && !/plan-qr|QR|ltp/.test(pu.antwortText), 'A-0436: unbestätigt → Trainer-Hinweis statt QR');
+    ok(notes.some((t) => /manuell in MyWellness/.test(t)), 'A-0436: unbestätigt → Team-Notiz'); }
 
   // ── Schalter ──
   process.env.WA_PLAN_WHO = '0';
@@ -180,7 +202,7 @@ const titles = (r) => r.buttons.options.map((o) => o.title);
   delete process.env.WA_PLAN_WHO;
   process.env.WA_PLAN_CONFIRM = '0';
   const ps = await WAG.execInfoTool(MEMBER.id, 'plan_send', { ziel: 'abnehmen', niveau: 'a', minuten: 45 }, { verified: true });
-  ok(ps.ok && !ps.choice && /plan-qr/.test(ps.antwortText), 'WA_PLAN_CONFIRM=0 → Plan + QR sofort (wie früher)');
+  ok(ps.ok && !ps.choice && /Trainer hinterlegt/.test(ps.antwortText) && !/plan-qr|QR/.test(ps.antwortText), 'A-0436: WA_PLAN_CONFIRM=0 → Plan + Trainer-Hinweis, kein QR');
   delete process.env.WA_PLAN_CONFIRM;
   process.env.WA_PLAENE = '0';
   c = chat();
@@ -189,15 +211,15 @@ const titles = (r) => r.buttons.options.map((o) => o.title);
   ok(r.handled === false, 'WA_PLAENE=0 → alles aus');
   delete process.env.WA_PLAENE;
 
-  // ── Zeitüberschreitung des Dienstes: ehrliche Antwort, Tageszähler bleibt, „QR" danach möglich ──
+  // ── Zeitüberschreitung des Dienstes: ehrliche Antwort, kein „schreib QR" (A-0436) ──
   await resetLimit();
   global.fetch = async () => { const e = new Error('abort'); e.name = 'AbortError'; throw e; };
   c = chat();
   c.history.push({ role: 'assistant', text: PF.confirmChoice({ name: plan.name, zielDe: 'Abnehmen', niveauDe: 'Anfänger', min: 45 }).text });
   r = await c.say('Ja, in Technogym-App');
-  ok(/dauert länger/.test(r.text) && r.text.indexOf(plan.name) >= 0, 'Zeitüberschreitung: ehrliche Antwort mit Planname');
+  ok(/dauert länger/.test(r.text) && r.text.indexOf(plan.name) >= 0 && !/QR/.test(r.text) && /Trainer/.test(r.text), 'Zeitüberschreitung: ehrliche Antwort mit Planname, Trainer statt QR');
   r = await c.say('QR');
-  ok(/plan-qr/.test(r.text), 'danach „QR" liefert den Code');
+  ok(!/plan-qr/.test(r.text) && r.text.indexOf(PF.NO_QR) >= 0, 'A-0436: danach „QR" → Erklärung + Angebot statt Code');
 
 
   // ── Markus' Verlauf vom 17.12. wie im echten Webhook (neue Nachricht fehlt im geladenen Verlauf) ──
@@ -220,10 +242,10 @@ const titles = (r) => r.buttons.options.map((o) => o.title);
   r = await c.say('Anfänger');
   c.script([toolUse('plan_send', { ziel: 'abnehmen', niveau: 'a', minuten: 45 })]);
   r = await c.say('45 Min');
-  ok(r.buttons && titles(r)[0] === 'Ja, in Technogym-App', 'echter Verlauf: Bibliotheks-Plan mit Knopf „Ja, in Technogym-App"');
-  r = await c.say('Ja, in Technogym-App');
-  ok(svc.length === 1 && r.aiCalls === 0 && r.text.indexOf(TP.qrUrl(plan.prog)) >= 0 && r.text.indexOf(TP.ltpUrl(plan.prog)) >= 0, 'echter Verlauf: Zuweisung + Plan-Link + QR');
-  // Zuweisung scheitert → Link/QR + Team-Notiz
+  ok(r.buttons && titles(r)[0] === 'Ja, in meine App', 'echter Verlauf: Bibliotheks-Plan mit Knopf „Ja, in meine App"');
+  r = await c.say('Ja, in meine App');
+  ok(svc.length === 1 && r.aiCalls === 0 && /ist jetzt in deiner Technogym-App/.test(r.text) && r.text.indexOf(TP.qrUrl(plan.prog)) < 0, 'echter Verlauf: Zuweisung ohne Link/QR');
+  // Zuweisung scheitert → Trainer-Hinweis + Team-Notiz
   await resetLimit(); svcAnswer = { ok: false, error: 'boom' };
   c = chat({ stale: true });
   c.history.push({ role: 'assistant', text: PF.confirmChoice({ name: plan.name, zielDe: 'Abnehmen', niveauDe: 'Anfänger', min: 45 }).text });

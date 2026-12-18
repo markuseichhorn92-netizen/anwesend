@@ -75,7 +75,7 @@ function chat(o) {
   answers = [{ ok: true }];
   r = await c.say('Ja, ersetzen');
   ok(svc.length === 2 && svc[1].ersetzen === true && svc[1].prog === plan.prog, '„Ja, ersetzen" → Dienst mit ersetzen:true und dem NEUEN Plan');
-  ok(/Dein Plan ist jetzt in deiner Technogym-App/.test(r.text), 'Bestätigung nach dem Ersetzen');
+  ok(/ist jetzt in deiner Technogym-App/.test(r.text) && !/QR/.test(r.text), 'Bestätigung nach dem Ersetzen (ohne QR)');
   ok(stats.indexOf('wa_plan_replace_yes') >= 0, 'Zähler Ja');
 
   // ── 2. Nein → nichts ändern ──
@@ -133,7 +133,7 @@ function chat(o) {
   ok(/statt deines bisherigen Plans/.test(r.text) && /Gewicht/.test(r.text), 'Gewichtsfrage merkt sich das Ersetzen');
   r = await c.say('82');
   ok(svc.length === 2 && svc[1].ersetzen === true && svc[1].gewicht === 82, 'Gewicht nach Ja → ersetzen:true + Gewicht');
-  ok(/Dein Plan ist jetzt/.test(r.text), 'danach Bestätigung');
+  ok(/ist jetzt in deiner Technogym-App/.test(r.text), 'danach Bestätigung');
   const ro = PF.route([{ role: 'assistant', text: PF.weightAsk(plan.name) }], '80', TP.KAT);
   ok(ro && ro.mode === 'assign', 'normale Gewichtsfrage → kein Ersetzen');
 

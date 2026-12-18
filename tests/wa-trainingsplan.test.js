@@ -71,7 +71,7 @@ async function run() {
 
   // ── Stufe 1 ──
   const s1 = TP.planSend({ ziel: 'fit', niveau: 'a', minuten: 30 });
-  ok('6. Stufe 1: passender fertiger Plan mit QR-Bild und Scanner-Anleitung', s1.ok && /Fit & gesund · Anfänger · 30 Min/.test(s1.antwortText) && /assets\/plan-qr\//.test(s1.antwortText) && /Scanner/.test(s1.antwortText), s1.antwortText);
+  ok('6. Stufe 1: passender fertiger Plan, ohne Direkt-Weg Trainer-Hinweis statt QR (A-0436)', s1.ok && /Fit & gesund · Anfänger · 30 Min/.test(s1.antwortText) && !/plan-qr|QR|Scanner/.test(s1.antwortText) && /Trainer hinterlegt/.test(s1.antwortText), s1.antwortText);
   ok('6a. Stufe 1: kein nackter Plan-Link (Antippen lädt den Plan nicht)', !/s\.technogym\.com/.test(s1.antwortText));
   ok('6b. Stufe 1: 40 Min → 45-Min-Plan', /45 Min/.test(TP.planSend({ ziel: 'abnehmen', niveau: 'f', minuten: 40 }).antwortText));
   ok('6c. Stufe 1: unvollständige Angaben → Rückfrage', TP.planSend({ ziel: 'fit' }).ok === false);
@@ -79,7 +79,7 @@ async function run() {
   // ── Stufe 2 ──
   const prog = K.basis[0].prog;
   ok('7. Stufe 2: nicht bestätigte Nummer → keine Zuweisung', (await TP.planAssign({ memberId: 1001, prog, verified: false })).error === 'not_verified');
-  ok('7a. Stufe 2: ohne Dienst → not_configured (Lena schickt QR)', (await TP.planAssign({ memberId: 1001, prog, verified: true })).error === 'not_configured');
+  ok('7a. Stufe 2: ohne Dienst → not_configured (Trainer hinterlegt den Plan)', (await TP.planAssign({ memberId: 1001, prog, verified: true })).error === 'not_configured');
   ok('7b. Stufe 2: unbekannte Plan-ID wird abgewiesen', (await TP.planAssign({ memberId: 1001, prog: 'x', verified: true })).error === 'unknown_plan');
   process.env.MW_ASSIGN_URL = 'https://bridge.example.invalid/zuweisen'; process.env.MW_ASSIGN_TOKEN = 'x'.repeat(40);
   const calls = [];
@@ -120,7 +120,7 @@ async function run() {
   ok('11b. Vorschau verrät keine Mitglieds-ID', JSON.stringify(g.body).indexOf('1001') < 0);
   global.fetch = async () => ({ status: 200, json: async () => ({ ok: true }) });
   const f = await call('POST', '/api/team/trainingsplan', { id: pr.vorschlag, entscheidung: 'frei', direkt: false });
-  ok('12. Freigabe → Plan geht per WhatsApp an den Vorgang des Mitglieds (QR + Anleitung)', f.status === 200 && f.body.status === 'freigegeben' && replies.length === 1 && replies[0].id === 'V1' && /plan-qr/.test(replies[0].text) && replies[0].opt.author === 'Harald', JSON.stringify(f.body));
+  ok('12. Freigabe → Nachricht per WhatsApp an den Vorgang des Mitglieds (Trainer-Hinweis, kein QR – A-0436)', f.status === 200 && f.body.status === 'freigegeben' && replies.length === 1 && replies[0].id === 'V1' && !/plan-qr|QR/.test(replies[0].text) && /Trainer hinterlegt/.test(replies[0].text) && replies[0].opt.author === 'Harald', JSON.stringify(f.body));
   ok('12a. Zweite Entscheidung wird abgewiesen', (await call('POST', '/api/team/trainingsplan', { id: pr.vorschlag, entscheidung: 'ab' })).status === 409);
   const pr2 = await TP.planPropose({ memberId: 1001, vorgangId: 'V2', input: { ziel: 'fit', niveau: 'f', minuten: 45, beschwerden: false } });
   const ab = await call('POST', '/api/team/trainingsplan', { id: pr2.vorschlag, entscheidung: 'ab' });
@@ -143,7 +143,7 @@ async function run() {
   ok('14. Ohne Gesundheits-Einwilligung fragt Lena nicht nach Beschwerden', /Frag NICHT nach Gesundheit/.test(sysNo) && !/Frag NICHT nach Gesundheit/.test(sysYes));
   ok('14a. Lena-Regel: Anfänger nur Biostrength + Eigengewicht, Trainer-Freigabe', /Biostrength/.test(sysNo) && /Freigabe an einen Trainer/.test(sysNo));
   const ex = await WAG.execInfoTool(1001, 'plan_send', { ziel: 'ruecken', niveau: 'f', minuten: 60 }, { verified: true });
-  ok('15. Werkzeug plan_send liefert Vorschlag mit Ja-Knopf statt sofort QR (bestätigt, Dienst an)', ex.ok && ex.choice && /Rücken stärken · Fortgeschritten · 60 Min/.test(ex.choice.text) && ex.choice.buttons.options[0].title === 'Ja, in Technogym-App');
+  ok('15. Werkzeug plan_send liefert Vorschlag mit Ja-Knopf (bestätigt, Dienst an), kein QR-Knopf', ex.ok && ex.choice && /Rücken stärken · Fortgeschritten · 60 Min/.test(ex.choice.text) && ex.choice.buttons.options[0].title === 'Ja, in meine App' && !/QR/.test(ex.choice.text));
   global.fetch = async () => ({ status: 200, json: async () => ({ ok: true }) });
   const ex2 = await WAG.execInfoTool(1001, 'plan_assign', { ziel: 'ruecken', niveau: 'f', minuten: 60 }, { verified: true });
   ok('15a. Werkzeug plan_assign → „liegt jetzt in deiner Technogym-App"', ex2.ok && /Technogym-App/.test(ex2.antwortText));
