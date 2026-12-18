@@ -151,6 +151,20 @@ async function sitzungAnlegen(token, lv, m) {
   K.katalog = altKatalog; delete process.env.WA_SHOP_EMPFEHLUNG;
   eq(ausWeb(), 0, 'Gast: nichts nach außen');
 
+  // ── 6c „neu“ / „neues Gespräch“ (Nachtrag Markus 17:14) ──
+  const WAC = require('../lib/waContext');
+  ['neu', 'Neu', 'neues Gespräch', 'Neues Gespraech!', 'neues Thema', 'von vorne', 'neu anfangen', 'Reset'].forEach((t) => ok(WAC.istNeu(t), '„' + t + '“ = neu'));
+  ['neue Termine?', 'Ist das neu?', 'Neuer Plan bitte', 'neu im Studio', 'Gibt es neue Geräte?'].forEach((t) => ok(!WAC.istNeu(t), '„' + t + '“ ist eine normale Frage'));
+  r = await Kern.antworte({ token: TOKEN, text: 'Neues Gespräch', kanal: 'web' });
+  ok(r.ok && /fangen neu an/.test(r.nachrichten[0].text), 'neu → frischer Start, kurze Bestätigung');
+  const st = await WAC.load('1001');
+  ok(st.neu > 0 && !st.open && !st.parked, 'Zustand zurückgesetzt, Zeitpunkt gemerkt');
+  const vh = { messages: [{ from: 'member', text: 'alt', at: st.neu - 5000 }, { from: 'team', text: 'alte Antwort', at: st.neu - 4000 }, { from: 'member', text: 'neue Frage', at: st.neu + 1000 }] };
+  eq(WAA.buildHistory(vh, null, st.neu).map((m) => m.text), ['neue Frage'], 'Verlauf vor „neu“ geht nicht mehr ans Modell');
+  eq(WAA.buildHistory(vh, null).length, 3, 'ohne Zeitpunkt wie bisher');
+  await WAC.save('1001', Object.assign(await WAC.load('1001'), { open: { body: 'x' } }));
+  ok((await WAC.load('1001')).neu === st.neu, 'neu-Zeitpunkt bleibt bei späteren Speicherungen');
+
   // ── 7 Signatur ──
   const G = 'geheim-test'; const raw = JSON.stringify({ text: 'x' }); const zeit = Date.now();
   const sig = crypto.createHmac('sha256', G).update(zeit + '.' + raw).digest('hex');
