@@ -32,6 +32,7 @@ const LM = require('../lib/lenaMenue');
 LM._setDeps({ hours: async () => ({ openingHours: [{ dayOfWeekFrom: 'MONDAY', dayOfWeekTo: 'SUNDAY', timeFrom: '00:00:00', timeTo: '23:59:59' }] }), utilization: async () => ({ percent: 80, status: 'high' }) });
 const LC = require('../lib/journeys/leadchat');
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
+const T = (x) => x.text || (x.buttons && x.buttons.body) || '';   // A-0494: feste Texte gehen mit „☰ Menü“-Knopf
 async function turn(text, payload, from) {
   out.length = 0; agent.length = 0;
   await LC.leadTurn({ memberId: 'wa1', vorgang: { id: 'V1', messages: [] }, msg: { from: from || PHONE, text: text, payload: payload || '', id: 'm' + Math.random() } });
@@ -40,20 +41,20 @@ async function turn(text, payload, from) {
 (async function () {
   process.env.WA_MENUE = 'markus'; process.env.WA_MENUE_NUR = PHONE;
   let o = await turn('Menü');
-  ok(o.length === 1 && o[0].buttons.content === 'menue_lead' && o[0].buttons.options.length === 7 && agent.length === 0, 'L1 Interessenten-Menü ohne Agent');
+  ok(o.length === 1 && o[0].buttons.content === 'menue_lead' && o[0].buttons.options.length === 8 && agent.length === 0, 'L1 Interessenten-Menü ohne Agent');
   o = await turn('x', 'menu:preise');
-  ok(/fit-inn-trier\.de\/preise/.test(o[0].text) && agent.length === 0, 'L2 Preise fest');
+  ok(/fit-inn-trier\.de\/preise/.test(T(o[0])) && agent.length === 0, 'L2 Preise fest');
   o = await turn('Wie voll ist es?');
-  ok(/ziemlich voll/.test(o[0].text) && agent.length === 0, 'L3 getippter Titel nach Menü');
+  ok(/ziemlich voll/.test(T(o[0])) && agent.length === 0, 'L3 getippter Titel nach Menü');
   o = await turn('x', 'menu:team');
-  ok(alerts.length === 1 && /Team weiter/.test(o[0].text), 'L4 Team-Übergabe');
+  ok(alerts.length === 1 && /Team weiter/.test(T(o[0])), 'L4 Team-Übergabe');
   o = await turn('x', 'menu:probe_chat');
   ok(agent[0] === LM.WEITER.probe_chat && o[0].buttons.options.map((x) => x.id).join() === 'menu:open', 'L5 Chat-Buchung → fester Satz an den Lead-Agenten, Antwort mit „☰ Menü“');
   facts = { trialAt: Date.now() + 2 * 86400000 };
   o = await turn('Menü');
   ok(o[0].buttons.content === 'menue_gast' && o[0].buttons.options[0].id === 'menu:g_termin', 'L6 Probetraining gebucht → Gast-Menü');
   o = await turn('x', 'menu:g_mitbringen');
-  ok(/Handtuch/.test(o[0].text) && agent.length === 0, 'L7 Was mitbringen fest');
+  ok(/Handtuch/.test(T(o[0])) && agent.length === 0, 'L7 Was mitbringen fest');
   o = await turn('x', 'menu:g_termin');
   ok(/Dein Probetraining ist am/.test(o[0].buttons.body), 'L8 Mein Probetraining aus den Termin-Daten');
   facts = {};
