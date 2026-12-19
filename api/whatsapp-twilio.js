@@ -171,6 +171,14 @@ module.exports = async function handler(req, res) {
         try { PEr = await require('../lib/ptErgebnisDienst').turn({ phone: msg.from, text: msg.text, payload: msg.payload, memberId: memberId, vorgangId: v.id }); } catch (e) { PEr = null; }
         if (PEr && PEr.handled) { WAAssistant.waLog('pt_ergebnis', {}); try { await require('../lib/opsStat').bump('wa_pt_ergebnis'); } catch (e) {} handled++; continue; }
       }
+      // A-0518 Report auf Anfrage (WA_PT_ERGEBNIS_ANFRAGE=1|markus): Interessent/Probetraining-Kunde fragt nach seinen Werten
+      // (Menü „📊 Meine Ergebnisse“ oder Freitext). Fester Weg, Nummer muss zur Magicline-Person passen; Mitglieder gehen weiter
+      // zum bisherigen Bericht-Weg (handled:false). VOR onInbound, damit „Nein danke“ nicht als Antwort auf eine Werbe-Frage zählt.
+      if (process.env.WA_PT_ERGEBNIS_ANFRAGE && process.env.WA_PT_ERGEBNIS_ANFRAGE !== '0' && !(v.takeover && v.takeover.by)) {
+        let PA = null;
+        try { PA = await require('../lib/ptAnfrage').turn({ phone: msg.from, text: msg.text, payload: msg.payload, memberId: memberId, vorgangId: v.id }); } catch (e) { PA = null; }
+        if (PA && PA.handled) { WAAssistant.waLog('pt_anfrage', { status: PA.status }); try { await require('../lib/opsStat').bump('wa_pt_anfrage'); } catch (e) {} handled++; continue; }
+      }
       // A-0481 Stoffwechselanalyse (WA_STOFFWECHSEL=markus|1): Vorbereitung + uVida-App-Link nach einer Buchung, feste Texte.
       // Erste Antwort nach der Bestätigungs-/Erinnerungs-Vorlage → Paket bzw. Checkliste; „Termin verschieben" → normaler Termin-Weg.
       if (process.env.WA_STOFFWECHSEL && process.env.WA_STOFFWECHSEL !== '0' && !(v.takeover && v.takeover.by)) {

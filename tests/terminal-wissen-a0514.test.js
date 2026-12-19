@@ -136,7 +136,7 @@ const ERN = { kategorien: [{ id: 'abnehmen', titel: 'Abnehmen', anzahl: 1 }], hi
   ok(/Fit-Inn Mitglieder[^\n]*OHNE Passwort/.test(zeilen) && /Jetzt verbinden/.test(zeilen), '8.1 WLAN-Schritte stehen fest im Prompt-Wissen');
   ok(/nie ein Passwort/.test(zeilen) && /Mitarbeiter-, Kiosk-, Verwaltungs- und Heim-WLANs/.test(zeilen), '8.2 Regel: nie Passwort/Technik-WLANs');
   ok(/52-Wochen-Tarif: 9 € statt 12 €/.test(zeilen), '8.3 Ermäßigung wie am Terminal');
-  ok(LW.SEED.every((e) => String(e.text).length <= 300) && LW.SEED.length === (await LW.eintraege()).length, '8.4 alle Sätze ≤ 300 Zeichen und werden geladen (nichts still verworfen)');
+  ok(LW.SEED.every((e) => String(e.text).length <= 300) && LW.SEED.filter((e) => !e.schalter || (process.env[e.schalter] && process.env[e.schalter] !== '0')).length === (await LW.eintraege()).length, '8.4 alle Sätze ≤ 300 Zeichen und werden geladen (nichts still verworfen)');
 
   console.log('terminal-wissen-a0514: ' + n + ' Prüfungen ok');
 })().catch((e) => { console.error(e); process.exit(1); });
