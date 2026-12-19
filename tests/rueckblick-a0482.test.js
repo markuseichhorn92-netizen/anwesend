@@ -75,6 +75,10 @@ const WERTE = { koerper: { kategorien: [{ name: 'Körperzusammensetzung', werte:
   ok(g.kraft && g.kraft.rekorde === 2 && g.kraft.top === 'Brustpresse', 'Kraft: nur Rekorde aus 2026 (2), Alt-Rekord nicht');
   const g1 = RB.gesundheitAus({ koerper: { kategorien: [{ name: 'K', werte: [{ name: 'Körperfettanteil', wert: '20 %', datum: '2025-05-28' }] }] }, rekorde: [{ rekord: 'X', wann: '2026-01-01' }] }, 2026);
   ok(g1.koerper === null && g1.kraft === null && g1.letzteMessung === 'Mai 2025', 'wenig/alte Werte: keine Karte, stattdessen „Neue Messung?“ (letzte Messung Mai 2025)');
+  ok(RB.gesundheitAus({ koerper: { kategorien: [{ name: 'K', werte: [{ name: 'Körperfettanteil', wert: '20 %', datum: '2026-12-05' }] }] } }, 2026, '2026-12-19').letzteMessung === null, 'frische Messung (unter 90 Tage): kein „Neue Messung?“-Anstoß');
+  ok(RB.gesundheitAus({ koerper: { kategorien: [{ name: 'K', werte: [{ name: 'Körperfettanteil', wert: '20 %', datum: '2026-05-05' }] }] } }, 2026, '2026-12-19').letzteMessung === 'Mai 2026', 'alte Messung (über 90 Tage): Anstoß „Neue Messung?“');
+  const knapp = RB.kennzahlen(['2026-03-03T06:00:00Z', '2026-03-10T06:00:00Z', '2026-03-17T11:00:00Z', '2026-03-24T11:00:00Z', '2026-03-31T19:00:00Z'], [], 2026);
+  ok(knapp.typ === 'flexibel', 'kein klares Zeitmuster (2 : 2 : 1) → flexibel');
   ok(RB.gesundheitAus(null).koerper === null && RB.gesundheitAus({}).kraft === null, 'ohne Werte: nichts erfunden');
 
   // ── 4) Bauen: Datenschutzregeln ──
