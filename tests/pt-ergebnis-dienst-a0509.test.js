@@ -164,6 +164,18 @@ function sign(body) { const z = String(Date.now()); return { 'x-lena-zeit': z, '
   r = await DI.pruefen(O({ phone: NR4, bid: 'B9004', jetzt: JETZT }));
   ok('10. nach 5 Tagen ohne Antwort: erledigt, kein Versand der Werte', r.status === 'keine_antwort' && SENT.length === 1 && (await DI.turn({ phone: NR4, text: 'Ja' })).handled === false);
 
+  // 10b. ohne ausdrücklichen Haken: nur mit eigener Freigabe (PT_ERGEBNIS_OHNE_HAKEN), STOP gilt immer
+  const NR6 = '4915111110033'; SENT.length = 0;
+  r = await DI.pruefen(O({ phone: NR6, bid: 'B9006' }));
+  ok('10b. ohne Einwilligung und ohne Freigabe: nichts', r.grund === 'keine_einwilligung' && SENT.length === 0);
+  process.env.PT_ERGEBNIS_OHNE_HAKEN = '1';
+  r = await DI.pruefen(O({ phone: NR6, bid: 'B9006' }));
+  ok('10c. mit Freigabe PT_ERGEBNIS_OHNE_HAKEN: die Frage (nur Vorlage, keine Werte) geht raus', r.status === 'frage_gesendet' && SENT.length === 1 && SENT[0].k === 'tpl');
+  await Consent.suppress('4915111110022');
+  r = await DI.pruefen(O({ phone: '4915111110022', bid: 'B9007' }));
+  ok('10d. auch mit Freigabe: STOP bleibt STOP', r.grund === 'stop' && SENT.length === 1);
+  delete process.env.PT_ERGEBNIS_OHNE_HAKEN;
+
   // 11. Schnittstelle
   async function call(obj, signed) { const raw = JSON.stringify(obj); const res = res0(); await handler({ method: 'POST', headers: signed === false ? {} : sign(raw) }, res, raw); return res; }
   let c = await call({ art: 'ergebnis', phone: NR }, false);

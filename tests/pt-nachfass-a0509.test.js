@@ -74,6 +74,15 @@ function sign(body) { const z = String(Date.now()); const sig = crypto.createHma
   r = await PT.verbuche({ phone: NR, vorname: 'Robert', trialAt: T0, bid: '5001', jetzt: NOW, trocken: true });
   ok('4. Trockenlauf: würde anlegen, Danke 17:30, kein Lead gespeichert', r.status === 'wuerde_anlegen' && r.schritte[0].art === 'Danke' && r.schritte[0].at === T0 + 3 * H && !(await LF.getLeadByPhone(NR)) && JSON.stringify(r).indexOf(NR) < 0 && JSON.stringify(r).indexOf('Robert') < 0, JSON.stringify(r));
 
+  // 4b. „Was wäre wenn“ nur im Trockenlauf: ohne Einwilligung zeigt es Art + Zeit, legt aber nie etwas an
+  const NR9 = '4915111110089';
+  r = await PT.verbuche({ phone: NR9, vorname: 'Ohne', trialAt: T0, bid: '5099', jetzt: NOW, trocken: true });
+  ok('4b. ohne Einwilligung (Trockenlauf): übersprungen', r.grund === 'keine_einwilligung');
+  r = await PT.verbuche({ phone: NR9, vorname: 'Ohne', trialAt: T0, bid: '5099', jetzt: NOW, trocken: true, wennEinwilligung: 'marketing' });
+  ok('4c. „wenn Werbe-Einwilligung da wäre“: Danke 17:30 geplant, nichts gespeichert', r.status === 'wuerde_anlegen' && r.schritte[0].at === T0 + 3 * H && r.schritte[0].gesendet && !(await LF.getLeadByPhone(NR9)));
+  r = await PT.verbuche({ phone: NR9, vorname: 'Ohne', trialAt: T0, bid: '5099', jetzt: NOW, wennEinwilligung: 'marketing' });
+  ok('4d. ohne Trockenlauf wirkt „wenn“ nie', r.grund === 'keine_einwilligung' && !(await LF.getLeadByPhone(NR9)));
+
   // 5. echt anlegen
   r = await PT.verbuche({ phone: NR, vorname: 'Robert', email: 'r@example.org', customerId: '777001', trialAt: T0, bid: '5001', jetzt: NOW });
   const lead = await LF.getLeadByPhone(NR);
