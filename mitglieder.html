@@ -625,6 +625,19 @@
   .rbTyp{font-size:40px;font-weight:900;text-align:center;line-height:1;letter-spacing:-.02em;text-shadow:3px 3px 0 #F16C59}
   .k-typ .rbS{text-align:center}.k-typ .rbKl{align-self:center}
   .rbPaar{display:grid;gap:16px}
+  .rbH2{font-size:19px;font-weight:800;line-height:1.2;color:#fff}
+  .rbMess{display:grid;gap:9px}.rbMz,.rbKz{background:#ffffff14;border-radius:14px;padding:9px 12px}
+  .rbMz{display:grid;grid-template-columns:1fr 78px 64px;align-items:center;gap:6px}
+  .rbMn{display:flex;flex-direction:column;min-width:0}.rbMn b{font-size:14px;font-weight:800}.rbMn span{font-size:13px;font-weight:600;opacity:.92}
+  .rbSpark{width:78px;height:26px}.rbMd{font-size:13px;font-weight:800;text-align:right;line-height:1.1}.rbMd small{display:block;font-size:10px;font-weight:500;opacity:.7;margin-top:2px}
+  .rbKz .rbMn{flex-direction:row;justify-content:space-between;align-items:baseline;gap:8px}
+  .rbBalk{position:relative;height:9px;margin:6px 0 4px;border-radius:5px;background:#ffffff1c;overflow:hidden}.rbBalk em,.rbBalk i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}.rbBalk em{background:#F16C59;z-index:1}.rbBalk i{background:#fff;z-index:3;width:3px!important;border-radius:2px;transform:translateX(-1.5px)}
+  .rbMd2{font-size:10.5px;opacity:.8}
+  .k-kraft,.k-koerper{gap:9px}
+  .rbTon{position:absolute;top:calc(14px + env(safe-area-inset-top));right:10px;z-index:20;min-width:44px;height:44px;border-radius:22px;border:0;background:#ffffff26;color:#fff;font:inherit;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .rbTon svg{width:20px;height:20px}.rbTon[aria-pressed=true]{background:#F16C59}.rbTon:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  .rbKopf{right:128px}
+
   .rbReihe{display:flex;flex-direction:column;gap:10px;margin-top:auto}
   .rbBtn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:999px;border:0;font:700 15px system-ui,-apple-system,sans-serif;cursor:pointer;text-decoration:none;color:#fff;background:#ffffff22}
   .rbBtn.pri{background:#F16C59;box-shadow:0 4px 0 #a8372a}
@@ -970,19 +983,42 @@
   }
   function rbMas(c){ return '<svg class="rbMas" viewBox="0 0 160 160" aria-hidden="true"><ellipse cx="80" cy="150" rx="46" ry="6" fill="#0003"/><rect x="38" y="30" width="84" height="108" rx="40" fill="'+esc(c)+'"/><circle cx="62" cy="76" r="9" fill="#fff"/><circle cx="98" cy="76" r="9" fill="#fff"/><circle cx="64" cy="78" r="4.5" fill="#14252D"/><circle cx="100" cy="78" r="4.5" fill="#14252D"/><path d="M62 104q18 16 36 0" stroke="#14252D" stroke-width="5" fill="none" stroke-linecap="round"/><rect x="14" y="84" width="30" height="12" rx="6" fill="'+esc(c)+'" transform="rotate(-24 29 90)"/><rect x="116" y="84" width="30" height="12" rx="6" fill="'+esc(c)+'" transform="rotate(24 131 90)"/><rect x="2" y="86" width="14" height="8" rx="3" fill="#14252D" transform="rotate(-24 9 90)"/><rect x="144" y="86" width="14" height="8" rx="3" fill="#14252D" transform="rotate(24 151 90)"/></svg>'; }
   function rbDia(arr,labels,topIdx){ var mx=Math.max.apply(null,arr)||1; return '<div class="rbDia">'+arr.map(function(v,i){ return '<span class="'+(i===topIdx?'top':'')+'" style="height:'+Math.max(3,v/mx*100)+'%;animation-delay:'+(i*40)+'ms"></span>'; }).join('')+'</div><div class="rbLeg">'+labels.map(function(l){ return '<span>'+esc(l)+'</span>'; }).join('')+'</div>'; }
+  // A-0520: Körperanalyse und Kraftwerte – nur Werte, Verlauf und Datum, nie eine Wertung
+  function rbZ1(n){ return (Math.round(n*10)/10).toString().replace('.',','); }
+  function rbKurzD(d){ return String(d||'').slice(0,6); }
+  function rbSpark(pk){
+    var w=100,h=26,ws=pk.map(function(p){return p.z;}), mn=Math.min.apply(null,ws), mx=Math.max.apply(null,ws), sp=(mx-mn)||1;
+    var x=function(i){ return 4+i*(w-8)/Math.max(1,pk.length-1); }, y=function(v){ return 3+(1-(v-mn)/sp)*(h-6); };
+    return '<svg class="rbSpark" viewBox="0 0 '+w+' '+h+'" aria-hidden="true"><polyline points="'+pk.map(function(p,i){return x(i).toFixed(1)+','+y(p.z).toFixed(1);}).join(' ')+'" fill="none" stroke="#F16C59" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'+
+      pk.map(function(p,i){ return '<circle cx="'+x(i).toFixed(1)+'" cy="'+y(p.z).toFixed(1)+'" r="'+(i===pk.length-1?3.2:2)+'" fill="'+(i===pk.length-1?'#F16C59':'#0B3341')+'" stroke="#F16C59" stroke-width="1.4"/>'; }).join('')+'</svg>';
+  }
+  function rbKoerperKarte(K){
+    return '<p class="rbKl">Deine Körperanalyse</p><h2 class="rbH2">'+esc(K.messungen)+' Messungen, '+esc(K.vonDatum)+' bis '+esc(K.bisDatum)+'</h2><div class="rbMess">'+
+      K.reihen.map(function(r){ return '<div class="rbMz"><div class="rbMn"><b>'+esc(r.name)+'</b><span>'+esc(rbZ1(r.von.z))+' → '+esc(rbZ1(r.bis.z))+(r.einheit?' '+esc(r.einheit):'')+'</span></div>'+rbSpark(r.punkte)+'<div class="rbMd">'+esc(r.diff)+'<small>'+esc(rbKurzD(r.von.datum))+' – '+esc(rbKurzD(r.bis.datum))+'</small></div></div>'; }).join('')+'</div>'+
+      '<p class="rbHint">Momentaufnahmen deiner Messungen bei uns – keine Bewertung und kein ärztlicher Rat. Nur mit deinem Okay, nur für dich.</p>';
+  }
+  function rbKraftKarte(K){
+    var mx=Math.max.apply(null,K.geraete.map(function(g){ return Math.max(g.bis.kg,g.von?g.von.kg:0); }).concat([1])), mehr=K.geraete.some(function(g){return g.von;});
+    return '<p class="rbKl">Deine Kraftwerte</p><h2 class="rbH2">'+(mehr?'Erster und letzter Test in '+esc(String(K.zeit||'').replace(/^in /,'')):'Dein letzter Test')+'</h2><div class="rbMess">'+
+      K.geraete.map(function(g){ var b1='<em style="width:'+(g.bis.kg/mx*100).toFixed(1)+'%"></em>', b2=g.von?'<i style="left:'+(g.von.kg/mx*100).toFixed(1)+'%"></i>':'';
+        return '<div class="rbKz"><div class="rbMn"><b>'+esc(g.name)+'</b><span>'+(g.von?esc(rbZ1(g.von.kg))+' → ':'')+esc(rbZ1(g.bis.kg))+' kg</span></div><div class="rbBalk" aria-hidden="true">'+(b1+b2)+'</div><div class="rbMd2">'+(g.diff?esc(g.diff)+(g.prozent!=null?' ('+(g.prozent>0?'+':'')+esc(g.prozent)+' %)':'')+' · ':'')+esc(g.von?rbKurzD(g.von.datum)+' → ':'')+esc(g.bis.datum)+'</div></div>'; }).join('')+'</div>'+
+      '<p class="rbHint">Maximalkraft-Tests an den Geräten, in kg (weißer Strich = erster Test). Keine Bewertung, keine Trainingsgewichte – nur dein Verlauf. Kein ärztlicher Rat.</p>';
+  }
   function rbKarten(B){
     var K=[], mon=['J','F','M','A','M','J','J','A','S','O','N','D'], wt=['Mo','Di','Mi','Do','Fr','Sa','So'];
     var topM=B.monate.indexOf(Math.max.apply(null,B.monate)), topW=B.wochentage.indexOf(Math.max.apply(null,B.wochentage));
     var pw=B.wochen?Math.round(B.tage/B.wochen*10)/10:0;
-    K.push({id:'intro',h:'<p class="rbKl">Dein Fit-Inn-Jahr</p><h1 class="rbZ gross">'+esc(B.jahr)+'</h1><p class="rbS">'+(B.name?esc(B.name)+', schauen':'Schauen')+' wir zusammen zurück: Was du geschafft hast – und was 2027 kommt.</p><p class="rbHint">Tippe rechts zum Weiterblättern. Nur du siehst diese Seite.</p>'});
+    K.push({id:'intro',h:'<p class="rbKl">Dein Fit-Inn-Jahr</p><h1 class="rbZ gross">'+esc(B.jahr)+'</h1><p class="rbS">'+(B.name?esc(B.name)+', schauen':'Schauen')+' wir zusammen zurück: Was du geschafft hast – und was 2027 kommt.</p><p class="rbHint">Tippe rechts zum Weiterblättern. Oben rechts kannst du leise Musik einschalten. Nur du siehst diese Seite.</p>'});
     K.push({id:'tage',h:'<p class="rbKl">Du warst im Studio an</p><div class="rbZ riesig" data-zaehl="'+esc(B.tage)+'">'+esc(B.tage)+'</div><p class="rbS">Trainingstagen.</p>'+(pw?'<p class="rbS zweit">Das sind im Schnitt '+esc(String(pw).replace('.',','))+' Tage pro Woche, in der du da warst.</p>':'')+'<p class="rbHint">Gezählt: Check-ins im Studio und aufgezeichnete Trainingstage.</p>'});
     K.push({id:'tag',h:'<p class="rbKl">Dein Lieblingstag</p><div class="rbZ mittel">'+esc(B.lieblingstag)+'</div>'+(B.zeitband&&B.stunde?'<p class="rbS">Meist '+esc(B.zeitband)+' – am liebsten '+esc(B.stunde)+'.</p>':'')+rbDia(B.wochentage,wt,topW)});
     K.push({id:'monat',h:'<p class="rbKl">Dein stärkster Monat</p><div class="rbZ mittel">'+esc(B.staerkst)+'</div><p class="rbS">'+esc(B.staerkstTage)+' Trainingstage.</p>'+rbDia(B.monate,mon,topM)});
     if(B.serie>=2) K.push({id:'serie',h:'<p class="rbKl">Deine längste Serie</p><div class="rbZ riesig">'+esc(B.serie)+'</div><p class="rbS">Wochen in Folge – ohne eine einzige auszulassen.</p><p class="rbS zweit">Dranbleiben schlägt Perfektion.</p>'});
     if(!B.minderj && B.rang) K.push({id:'rang',h:'<p class="rbKl">Unter allen Mitgliedern</p><div class="rbZ riesig breit">Top '+esc(B.rang)+' %</div><p class="rbS">So oft warst du im Studio – mehr als '+esc(100-B.rang)+' % aller Mitglieder.</p><p class="rbHint">'+(B.rangVorlaeufig?'Vorläufiger Wert. ':'')+'Nur eine Zahl, keine Namen.</p>'});
     K.push({id:'typ',h:'<p class="rbKl">Dein Trainingstyp</p>'+rbMas(B.typFarbe||'#F16C59')+'<h2 class="rbTyp">'+esc(B.typName)+'</h2><p class="rbS">'+esc(B.typSatz)+'</p>'});
-    if(!B.minderj && B.kraft) K.push({id:'kraft',h:'<p class="rbKl">Dein Kraft-Highlight</p><div class="rbZ riesig">'+esc(B.kraft.rekorde)+'</div><p class="rbS">persönliche Rekorde '+esc(B.kraft.zeit||'in diesem Jahr')+'.</p>'+(B.kraft.top?'<p class="rbS zweit">Zuletzt: '+esc(B.kraft.top)+'</p>':'')});
-    if(!B.minderj && B.koerper) K.push({id:'koerper',h:'<p class="rbKl">Dein Körper-Verlauf · nur mit deinem Okay</p><div class="rbPaar">'+B.koerper.zeilen.map(function(z){ return '<div><div class="rbZ mittel">'+esc(z.wert)+'</div><p class="rbS">'+esc(z.label)+'</p></div>'; }).join('')+'</div><p class="rbHint">Messungen '+esc(B.koerper.von)+' bis '+esc(B.koerper.bis)+'. Eine Orientierung, keine ärztliche Aussage.</p>'});
+    if(!B.minderj && B.kraft && B.kraft.geraete && B.kraft.geraete.length) K.push({id:'kraft',h:rbKraftKarte(B.kraft)});
+    else if(!B.minderj && B.kraft && B.kraft.rekorde) K.push({id:'kraft',h:'<p class="rbKl">Dein Kraft-Highlight</p><div class="rbZ riesig">'+esc(B.kraft.rekorde)+'</div><p class="rbS">persönliche Rekorde '+esc(B.kraft.zeit||'in diesem Jahr')+'.</p>'+(B.kraft.top?'<p class="rbS zweit">Zuletzt: '+esc(B.kraft.top)+'</p>':'')});
+    if(!B.minderj && B.koerper && B.koerper.reihen && B.koerper.reihen.length) K.push({id:'koerper',h:rbKoerperKarte(B.koerper)});
+    else if(!B.minderj && B.koerper && B.koerper.zeilen) K.push({id:'koerper',h:'<p class="rbKl">Dein Körper-Verlauf · nur mit deinem Okay</p><div class="rbPaar">'+B.koerper.zeilen.map(function(z){ return '<div><div class="rbZ mittel">'+esc(z.wert)+'</div><p class="rbS">'+esc(z.label)+'</p></div>'; }).join('')+'</div><p class="rbHint">Messungen '+esc(B.koerper.von)+' bis '+esc(B.koerper.bis)+'. Eine Orientierung, keine ärztliche Aussage.</p>'});
     else if(!B.minderj && B.letzteMessung) K.push({id:'messung',h:'<p class="rbKl">Dein nächster Schritt</p><div class="rbZ mittel">Neue Messung?</div><p class="rbS">Deine letzte Körpermessung ist von '+esc(B.letzteMessung)+'. Eine neue zeigt dir, was dein Training bewirkt hat.</p><div class="rbReihe"><a class="rbBtn pri" target="_blank" rel="noopener" href="'+RB_LENA+'?text='+encodeURIComponent('Ich möchte eine neue Körpermessung planen')+'">Termin mit Lena machen</a></div>'});
     if(!B.minderj && B.ziel) K.push({id:'ziel',h:'<p class="rbKl">Dein Ziel für '+esc(B.jahr+1)+'</p><div class="rbZ riesig">'+esc(B.ziel)+'</div><p class="rbS">Trainingstage – ein Ziel, das zu deinem Jahr passt und dich ein Stück weiterbringt.</p><div class="rbReihe"><a class="rbBtn pri" target="_blank" rel="noopener" href="'+RB_LENA+'?text='+encodeURIComponent('Ich möchte mein Trainingsziel für '+(B.jahr+1)+' mit dir planen')+'">Mit Lena planen</a></div>'});
     K.push({id:'teilen',h:'<p class="rbKl">Teilen – wenn du willst</p><div class="rbTeil"><span class="rbKl" style="background:none;color:#fff;padding:0;text-transform:none">Fit-Inn Trier · '+esc(B.jahr)+'</span><div><div class="rbZ">'+esc(B.tage)+'</div><p class="rbS">Trainingstage</p></div><span class="rbKl">'+esc(B.typName)+'</span></div><div class="rbPriv">🔒 <span>Standard: nur für dich. Das Bild zeigt nur Tage und Typ – nie Name oder Körperwerte.</span></div><div class="rbReihe"><button class="rbBtn pri" data-act="rbTeilen">Bild teilen / speichern</button><a class="rbBtn" target="_blank" rel="noopener" href="'+RB_LENA+'?text='+encodeURIComponent('Ich möchte mit Lena über meinen Jahresrückblick sprechen')+'">Mit Lena sprechen</a><button class="rbBtn" data-act="taskDone">Schließen</button><button class="rbLink" data-act="rbAus" id="rbAusBtn">Keinen Rückblick mehr</button></div>'});
@@ -998,11 +1034,57 @@
     }
     return '<div class="rbHost" id="rbRoot"></div>';
   }
+  // A-0520: leise Hintergrundmusik (eigene Komposition, siehe LIZENZ.md). Startet nie von selbst: erst nach einem Tipp auf den Ton-Knopf
+  // (oder – wenn der Wunsch gemerkt ist und keine reduzierte Bewegung eingestellt ist – beim ersten Tipp irgendwo). Pausiert beim Wegwischen / Tab-Wechsel.
+  var RB_TON={a:null,an:false,fehler:false,bereit:false};
+  function rbTonMerk(v){ try{ if(v===undefined) return localStorage.getItem('rbTon')==='1'; localStorage.setItem('rbTon',v?'1':'0'); }catch(e){} return false; }
+  var RB_IC_AN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>';
+  var RB_IC_AUS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
+  function rbTonKnopf(){ return '<button type="button" class="rbTon" id="rbTonBtn" aria-pressed="false" aria-label="Musik einschalten">'+RB_IC_AUS+'<span>Ton aus</span></button>'; }
+  function rbTonAnzeige(){
+    var b=document.getElementById('rbTonBtn'); if(!b) return;
+    b.setAttribute('aria-pressed',RB_TON.an?'true':'false'); b.setAttribute('aria-label',RB_TON.an?'Musik ausschalten':'Musik einschalten');
+    b.innerHTML=(RB_TON.an?RB_IC_AN:RB_IC_AUS)+'<span>'+(RB_TON.an?'Ton an':'Ton aus')+'</span>';
+  }
+  function rbTonAudio(){
+    if(RB_TON.a||RB_TON.fehler) return RB_TON.a;
+    try{ var a=new Audio('/assets/rueckblick-musik.mp3'); a.loop=true; a.preload='none'; a.volume=0; a.setAttribute('playsinline','');
+      a.addEventListener('error',function(){ RB_TON.fehler=true; RB_TON.an=false; var b=document.getElementById('rbTonBtn'); if(b) b.style.display='none'; });
+      RB_TON.a=a; }catch(e){ RB_TON.fehler=true; }
+    return RB_TON.a;
+  }
+  function rbTonFade(zu,ende){
+    var a=RB_TON.a; if(!a) return; clearInterval(RB_TON.f);
+    RB_TON.f=setInterval(function(){ var v=a.volume, st=zu>v?0.04:-0.06; v=Math.max(0,Math.min(.4,v+st)); a.volume=v; if((st>0&&v>=zu)||(st<0&&v<=zu)){ clearInterval(RB_TON.f); if(ende) ende(); } },60);
+  }
+  function rbTonAn(){
+    var a=rbTonAudio(); if(!a) return;
+    var p=a.play(); RB_TON.an=true; rbTonAnzeige(); rbTonMerk(true);
+    if(p&&p.catch) p.catch(function(){ RB_TON.an=false; rbTonAnzeige(); });
+    rbTonFade(.4);
+  }
+  function rbTonAus(merken){
+    RB_TON.an=false; rbTonAnzeige(); if(merken) rbTonMerk(false);
+    if(RB_TON.a) rbTonFade(0,function(){ try{ RB_TON.a.pause(); }catch(e){} });
+  }
+  function rbTonStop(){ clearInterval(RB_TON.f); if(RB_TON.a){ try{ RB_TON.a.pause(); }catch(e){} } RB_TON.an=false; }
+  function rbTonStart(host,reduce){
+    var b=document.getElementById('rbTonBtn'); if(!b) return;
+    b.addEventListener('click',function(e){ e.stopPropagation(); if(RB_TON.an) rbTonAus(true); else rbTonAn(); });
+    b.addEventListener('touchend',function(e){ e.stopPropagation(); },{passive:true});
+    // Gemerkter Wunsch: Ton läuft erst mit dem ersten Tipp (Browser erlauben keinen Ton von selbst) – nie bei „Bewegung reduzieren“
+    if(rbTonMerk()&&!reduce&&!RB_TON.fehler){ var erst=function(){ host.removeEventListener('pointerdown',erst,true); if(!RB_TON.an&&rbTonMerk()) rbTonAn(); }; host.addEventListener('pointerdown',erst,true); }
+    if(!RB_TON.vis){ RB_TON.vis=true;
+      var halt=function(){ if(RB_TON.an&&RB_TON.a){ try{ RB_TON.a.pause(); }catch(e){} RB_TON.weiter=true; } };
+      document.addEventListener('visibilitychange',function(){ if(document.hidden) halt(); else if(RB_TON.weiter&&RB_TON.an&&RB_TON.a){ RB_TON.weiter=false; var p=RB_TON.a.play(); if(p&&p.catch) p.catch(function(){}); } });
+      window.addEventListener('pagehide',halt);
+    }
+  }
   function rbMount(){
     var B=DATA.rueckblick, host=document.getElementById('rbRoot'); if(!B||!host) return;
     try{ document.body.classList.add('rbMode'); }catch(e){}
-    var K=rbKarten(B);
-    host.innerHTML='<div class="rbR"><div class="rbBal">'+K.map(function(){ return '<i><b></b></i>'; }).join('')+'</div><div class="rbKopf"><span>Fit-Inn Trier</span><span>'+esc(B.jahr)+'</span></div><div class="rbKarten">'+K.map(function(k,i){ return '<section class="rbK k-'+k.id+'" data-i="'+i+'">'+k.h+'</section>'; }).join('')+'</div><div class="rbTipp"><div></div><div></div></div></div>';
+    var K=rbKarten(B); rbTonStop();
+    host.innerHTML='<div class="rbR"><div class="rbBal">'+K.map(function(){ return '<i><b></b></i>'; }).join('')+'</div><div class="rbKopf"><span>Fit-Inn Trier</span><span>'+esc(B.jahr)+'</span></div><div class="rbKarten">'+K.map(function(k,i){ return '<section class="rbK k-'+k.id+'" data-i="'+i+'">'+k.h+'</section>'; }).join('')+'</div><div class="rbTipp"><div></div><div></div></div>'+rbTonKnopf()+'</div>';
     var kt=host.querySelectorAll('.rbK'), bl=host.querySelectorAll('.rbBal i'), reduce=false;
     try{ reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
     if(window.__rbTimer) clearTimeout(window.__rbTimer);
@@ -1014,6 +1096,7 @@
       if(zz&&!reduce){ var z=+zz.getAttribute('data-zaehl'), t0=performance.now(); (function f(t){ var p=Math.min(1,(t-t0)/900); zz.textContent=Math.round(z*(1-Math.pow(1-p,3))); if(p<1) requestAnimationFrame(f); })(t0); }
       if(n<kt.length-1 && !reduce) window.__rbTimer=setTimeout(function(){ zeige(S.rbCur+1); },6000);
     }
+    rbTonStart(host,reduce);
     var tp=host.querySelectorAll('.rbTipp div'); tp[0].onclick=function(){ zeige((S.rbCur||0)-1); }; tp[1].onclick=function(){ zeige((S.rbCur||0)+1); };
     var x0=null; host.addEventListener('touchstart',function(e){ x0=e.touches[0].clientX; },{passive:true});
     host.addEventListener('touchend',function(e){ if(x0==null) return; var dx=e.changedTouches[0].clientX-x0; if(Math.abs(dx)>40) zeige((S.rbCur||0)+(dx<0?1:-1)); x0=null; });
