@@ -136,7 +136,7 @@ const KAT = [
 
   // ── 8 Weiche waAssistant + Daten ──
   const asst = fs.readFileSync(path.join(ROOT, 'lib/waAssistant.js'), 'utf8');
-  ok(/shopWish = SE\.on\(\) && SE\.detect\(text\)/.test(asst) && /&& !shopWish\) \{/.test(asst), 'Produktwunsch geht am Concierge vorbei');
+  ok(/shopWish = SE\.on\(\) && \(SE\.detect\(text\)/.test(asst) && /&& !shopWish\) \{/.test(asst), 'Produktwunsch geht am Concierge vorbei');
   ok(fs.existsSync(path.join(ROOT, 'lib/data/shop-wissen.json')), 'Kurztexte liegen im Repo');
   console.log('wa-shop-empfehlung: ' + n + ' Prüfungen ✓');
 })().catch((e) => { console.error(e); process.exit(1); });
