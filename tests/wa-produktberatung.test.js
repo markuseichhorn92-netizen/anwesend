@@ -182,6 +182,13 @@ function leitplanken(r, label) {
     leitplanken(r, 'Ziel ' + z);
   }
 
+  // ── Messung / Tageslauf ──
+  const M = require('../lib/shopMessung');
+  ok((await M.bestellungenUeberLena(14)).ok === false, 'Messung ohne Shop-Zugang: kein Absturz, ok:false');
+  ok(/^\d{4}-\d{2}-\d{2}$/.test(M.tageParam(14)), 'Messung: Datumsparameter');
+  ok(typeof (await M.zaehler()) === 'object', 'Messung: Zähler lesbar (ohne Speicher leer)');
+  ok(typeof IDX.tagesLauf === 'function', 'Tageslauf vorhanden');
+
   // ── Sicherheitsnetz für Modelltexte ──
   const f1 = PB.falschNichts('Leider gibt es zum Thema Abnehmen keine passenden Produkte im Shop. Aber ich helfe dir gern beim Plan.');
   ok(/Im Fit-Inn-Shop gibt es passende Produkte/.test(f1) && !/keine passenden Produkte/.test(f1) && /beim Plan/.test(f1), 'Netz ersetzt die falsche Aussage, Rest bleibt');
