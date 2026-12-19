@@ -121,6 +121,11 @@ module.exports = async function handler(req, res) {
       const firstContact = !open;
       let v = open || await createWaVorgang(memberId, msg.from, msg.name, snapshot);
       if (!v) continue;
+      // A-0482 Jahresrückblick: Knöpfe der Vorlage fi_rueckblick_v1 („Ansehen“ / „Mit Lena sprechen“ / „Keinen Rückblick mehr“)
+      // werden zu festen Auslöser-Sätzen und laufen dann wie getippt (Schalter WA_RUECKBLICK=0 → nichts).
+      if (msg.payload && process.env.WA_RUECKBLICK && process.env.WA_RUECKBLICK !== '0') {
+        try { const rbt = require('../lib/waRueckblick').knopfText(msg.payload); if (rbt) { msg.text = rbt; msg.payload = ''; } } catch (e) {}
+      }
       // A-0455 Nachfassen nach Terminabsage (Schalter WA_STORNO_NACHFASSEN=1): Knöpfe der Vorlagen fi_storno_*_v1.
       // VOR onInbound, damit „Ja, Termin finden" nicht als Ja auf eine offene Journey-Frage zählt.
       // Probetraining/„Später" → feste Antwort; anderer Termin → als normale Termin-Nachricht weiter an Lena.
