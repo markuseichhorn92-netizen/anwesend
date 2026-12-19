@@ -280,6 +280,20 @@ const ids = (s) => (s && s.buttons ? s.buttons.options.map((o) => o.id) : []);
   await Kanal.lauf({ kanal: 'web' }, () => WA.handleInbound({ req, memberId: MEMBER.id, msg: { from: 'web:1', text: 'Menü', id: 'w1', payload: '' }, vorgang: { id: 'V1', messages: [] } }));
   ok(sent.length === 1 && sent[0].buttons && sent[0].buttons.options.length === 10, 'H1 Website-Chat: Menü mit WA_MENUE_WEB=1');
 
+  ok(/Wähl einfach aus/.test(sent[0].buttons.body), 'H2 Website-Text ohne „Auswählen“');
+  // Gäste im Website-Chat: Interessenten-Menü über den Kern, feste Antworten
+  process.env.LENA_KERN = '1';
+  const Kern = require('../lib/lenaKern');
+  let g = await Kern.gast({ text: 'Menü' });
+  ok(g.ok && g.nachrichten[0].optionen.length === 7 && g.nachrichten[0].optionen[0].id === 'menu:probe', 'H3 Gast: Interessenten-Menü');
+  g = await Kern.gast({ text: '📍 Anfahrt' });
+  ok(g.ok && /Auf Hirtenberg 8/.test(g.nachrichten[0].text), 'H4 Gast: Menü-Knopf (Titel) → feste Antwort');
+  g = await Kern.gast({ text: '🙋 Mit dem Team sprechen' });
+  ok(g.ok && /0651 308524/.test(g.nachrichten[0].text), 'H5 Gast: Team-Weg im Website-Chat');
+  delete process.env.WA_MENUE_WEB;
+  g = await Kern.gast({ text: 'Menü' });
+  ok(!g.ok, 'H6 Gast: Schalter aus → wie vorher');
+
   console.log('lena-menue-a0475: ' + n + ' Prüfungen ok');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
