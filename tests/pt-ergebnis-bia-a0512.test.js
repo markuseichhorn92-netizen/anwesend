@@ -50,7 +50,7 @@ const post = async (tok, geb) => { const r = res0(); await seite({ method: 'POST
   // Körperanalyse-Lesen
   const k1 = PE.koerperFuerTermin(mw({ koerper: KOERPER() }).werte, '2026-12-19');
   ok('1. Körperanalyse vom Termintag: Kernwerte da, Arm-Segment nicht', k1 && ['gewicht', 'kfa', 'muskel', 'wasser', 'visz', 'grundumsatz'].every((x) => k1.werte.some((v) => v.key === x)) && !k1.werte.some((v) => /Arm/.test(v.name)) && k1.datum === '19.12.2026');
-  ok('1a. Richtbereich/Lage nur laut Messgerät, Einheit aus dem Wert, nichts umgerechnet', k1.werte.find((v) => v.key === 'kfa').lage === 'im' && k1.werte.find((v) => v.key === 'visz').lage === 'ueber' && k1.werte.find((v) => v.key === 'kfa').einheit === '%' && k1.werte.find((v) => v.key === 'gewicht').wert === 71.3 && !k1.werte.find((v) => v.key === 'gewicht').lage);
+  ok('1a. A-0518: keine Einstufung (kein Richtbereich/Lage), Einheit aus dem Wert, nichts umgerechnet', k1.werte.every((v) => !('lage' in v) && !('richt' in v)) && k1.werte.find((v) => v.key === 'kfa').einheit === '%' && k1.werte.find((v) => v.key === 'gewicht').wert === 71.3);
   ok('1b. alte Messung (vor dem Termintag) zählt nicht', PE.koerperFuerTermin(mw({ koerper: KOERPER('01.06.2026') }).werte, '2026-12-19') === null);
   ok('1c. nur Gewicht/BMI (keine BIA) zählt nicht', PE.koerperFuerTermin({ koerper: { kategorien: [{ werte: [w('Gewicht', '70 kg'), w('BMI', '23,1')] }] } }, '2026-12-19') === null);
   ok('1d. Muskelmasse ohne erkennbare Einheit wird nicht gezeigt (nie geraten)', !(PE.koerperFuerTermin({ koerper: { kategorien: [{ werte: [w('Körperfettanteil', '26 %'), w('Skelettmuskelmasse', '25')] }] } }, '2026-12-19').werte.some((v) => v.key === 'muskel')));
@@ -78,7 +78,7 @@ const post = async (tok, geb) => { const r = res0(); await seite({ method: 'POST
     return { t, tok };
   }
   let x = await lauf('3. nur Kraft', mw({ kraft: KRAFT() }), true);
-  ok('3a. Text: Kraft ja, Körperanalyse nein', /Deine Kraft/.test(x.t) && !/Körperanalyse/.test(x.t) && /117 kg \(Gut\)/.test(x.t) && /nicht als Trainingsgewichte|keine Trainingsgewichte/.test(x.t));
+  ok('3a. Text: Kraft ja, Körperanalyse nein', /Deine Kraft/.test(x.t) && !/Körperanalyse/.test(x.t) && /117 kg/.test(x.t) && !/\(Gut\)/.test(x.t) && /nicht als Trainingsgewichte|keine Trainingsgewichte/.test(x.t));
   x = await lauf('4. nur Körperanalyse', mw({ koerper: KOERPER() }), true);
   ok('4a. Text: Körper ja, Kraft nein, Datum, keine Diagnose, kein Gewichts-Hinweis für Kraft', /Deine Körperanalyse\*? \(gemessen am 19.12.2026\)/.test(x.t) && !/Deine Kraft/.test(x.t) && /71,3 kg/.test(x.t) && /26,4 %/.test(x.t) && /keine Diagnose/.test(x.t) && !/Maximalwerte/.test(x.t));
   ok('4b. Text nennt keine Hersteller-Bewertung und keine Arm-Werte', !/Streng geheim/.test(x.t) && !/2,9/.test(x.t));
