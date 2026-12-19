@@ -29,5 +29,8 @@ ok('7 Körperanalyse aus MyWellness: Wert da, aber ohne Richtbereich/Lage/Bewert
 const kr = PT.kraftFuerTermin({ tests: { ergebnisse: [{ test: '1RM Leg Press Biostrength', geraet: 'Leg Press', ergebnis: '117 kg', datum: '19.12.2026', bewertung: 'Ungenügend' }] } }, '2026-12-19');
 const t2 = PT.nachricht({ vorname: 'T', kraft: kr, url: 'https://x.test/e/abc' });
 ok('8 End-zu-Ende aus MyWellness-Rohdaten: Nachricht ohne Einstufung', kr.length === 1 && /117 kg/.test(t2) && !WERTUNG.test(t2), t2);
+const iso = PE.seitenDaten({ vorname: 'T', kraft: [{ name: 'x', einheit: 'kg', bis: { wert: 50, datum: '2026-12-19' } }] });
+const iso2 = PE.nachricht({ vorname: 'T', kraft: [{ name: 'x', einheit: 'kg', bis: { wert: 50, datum: '2026-12-19' } }], url: 'https://x.test/e/abc' });
+ok('9 Messdatum aus MyWellness (JJJJ-MM-TT) erscheint als 19.12.2026 auf Seite und in der Nachricht', iso.kraft[0].datum === '19.12.2026' && /am 19\.12\.2026/.test(iso2) && !/2026-12-19/.test(iso2), iso2);
 if (fehler) { console.log(fehler + ' Fehler'); process.exit(1); }
 console.log('alle ok');
