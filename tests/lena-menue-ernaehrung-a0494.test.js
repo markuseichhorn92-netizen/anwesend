@@ -202,6 +202,13 @@ const ERN_IDS = ['menu:ern_abnehmen', 'menu:ern_muskel', 'menu:ern_training', 'm
   ok(g.ok && /0651 308524/.test(g.nachrichten[0].text) && g.nachrichten[0].optionen[0].id === 'menu:open', 'E6 Website-Gast: Team-Antwort mit Menü');
   g = await KERN.gast({ text: 'x', payload: 'menu:zeiten' });
   ok(g.ok && g.nachrichten[0].optionen[0].id === 'menu:open', 'E7 Website-Gast: feste Textantwort mit Menü');
+  // Website-Gäste schicken beim Antippen nur den TITEL (ohne Kennung): jeder Knopf der Ernährungs-Zweige muss so erkannt werden
+  const titel = LM.UNTER.ernaehrungLead.options.concat(LM.UNTER.ernMehr.options, LM.UNTER.ernBeratung.options, LM.UNTER.ernFolge.options);
+  for (const t of titel) {
+    g = await KERN.gast({ text: t.title });
+    ok(g.ok && g.nachrichten[0].text && g.nachrichten[0].optionen.some((x) => x.id === 'menu:open'), 'E8 Gast tippt Titel „' + t.title + '“ → feste Antwort mit Menü');
+  }
+  ok(modellAufrufe === 0, 'E9 Website-Gast: nie das Modell');
   delete process.env.WA_MENUE_WEB;
 
   // ── F) Schalter aus / andere Nummer = unverändert ──

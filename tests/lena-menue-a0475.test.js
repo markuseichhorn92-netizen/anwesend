@@ -103,7 +103,7 @@ const ids = (s) => (s && s.buttons ? s.buttons.options.map((o) => o.id) : []);
     p.forEach((x) => ok(x.title.length <= 24 && x.beschreibung.length <= 72 && /^menu:[a-z_]+$/.test(x.id), 'A8 Länge/Kennung ' + x.title));
     ok(p.some((x) => x.id === 'menu:team'), 'A9 Team in jedem Menü (' + t + ')');
   });
-  Object.keys(LM.UNTER).forEach((k) => LM.UNTER[k].options.forEach((o) => ok(o.title.length <= 20, 'A10 Knopf ≤ 20: ' + o.title)));
+  Object.keys(LM.UNTER).forEach((k) => (LM.UNTER[k].options || []).forEach((o) => ok(o.title.length <= (/^ernaehrung/.test(k) ? 24 : 20), 'A10 Knopf ≤ 20 (Liste ≤ 24): ' + o.title)));
 
   // ── B) Menü-Knopf anhängen (rein) ──
   await reset();
