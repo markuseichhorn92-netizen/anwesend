@@ -140,9 +140,26 @@ module.exports = async function handler(req, res) {
           if (SN.question) msg.text = SN.question;
         }
       }
+      // A-0478 Probetraining vorab (WA_PT_VORAB=1): Ziele + Gesundheit vor dem Probetraining, fester Ablauf je Nummer
+      // (Interessenten aus Magicline würden sonst erst nach dem Geburtsdatum gefragt). VOR onInbound: das Ja/Nein einer
+      // Gesundheitsfrage darf nie als Ja auf eine offene Werbe-Frage zählen. Bei Übernahme durch das Team: nichts.
+      if (process.env.WA_PT_VORAB === '1' && !(v.takeover && v.takeover.by)) {
+        let PV = null;
+        try { PV = await require('../lib/waPtVorab').turn({ phone: msg.from, text: msg.text, payload: msg.payload, memberId: memberId, vorgangId: v.id }); } catch (e) { PV = null; }
+        if (PV && PV.handled) {
+          WAAssistant.waLog('pt_vorab', { fertig: !!PV.fertig, warn: !!(PV.warn && PV.warn.length) });
+          try { await require('../lib/opsStat').bump('wa_pt_vorab' + (PV.fertig ? '_fertig' : '')); } catch (e) {}
+          await require('../lib/waPtVorab').answer(memberId, v.id, msg.from, msg.text, PV.reply); handled++; continue;
+        }
+      }
       // STOP/START/Opt-in-Code/Ja-Nein auf eine offene Frage: erledigt, ohne KI oder Team-Alarm.
       const jr = await Journeys.onInbound({ provider: 'twilio', phone: msg.from, text: msg.text, msgId: msg.id, name: msg.name, memberId: memberId, vorgangId: v.id });
-      if (jr && jr.consumed) { handled++; WAAssistant.waLog('journeys', { provider: 'twilio', kind: jr.kind }); continue; }
+      if (jr && jr.consumed) {
+        handled++; WAAssistant.waLog('journeys', { provider: 'twilio', kind: jr.kind });
+        // A-0478: Werbe-Frage nach der Buchung beantwortet → jetzt erst das zurückgestellte Vorab-Angebot (nie zwei offene Fragen)
+        if ((jr.kind === 'optin' || jr.kind === 'optin_no') && process.env.WA_PT_VORAB === '1') { try { await require('../lib/waPtVorab').nachFrage(msg.from, memberId, v.id); } catch (e) {} }
+        continue;
+      }
       // Übernahme durch einen Menschen (A-0365): Lena schweigt komplett (keine KI, kein Lead-Agent,
       // keine Auto-Antwort, keine Links). Nachricht + Medien still protokollieren, Team alarmieren.
       if (v.takeover && v.takeover.by) {
