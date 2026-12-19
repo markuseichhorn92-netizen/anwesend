@@ -109,7 +109,7 @@ const VERBOTEN = /(diagnos(?!e\b)|krankheit|adipos|fettleib|übergewicht|ungesun
   const roh = (await MR.store.redisPipeline([['GET', 'bericht:' + MID]]))[0];
   ok(/^v1\./.test(roh) && roh.indexOf('Körperfett') < 0 && roh.indexOf('Testa') < 0, 'im Speicher nur verschlüsselt (kein Klartext)');
   const set = befehle[0][0];
-  ok(set[0] === 'SET' && set[3] === 'EX' && set[4] === String(24 * 3600) && SP.TTL_SEC === 86400, 'läuft nach 24 h ab (EX 86400)');
+  ok(set[0] === 'SET' && set[3] === 'EX' && set[4] === String(7 * 86400) && SP.TTL_SEC === 7 * 86400, 'läuft nach 7 Tagen ab (A-0480: so lange wie der Link)');
   ok(JSON.stringify(await SP.lesen(MID)) === JSON.stringify(b), 'entschlüsselt identisch');
   process.env.BERICHT_KEY = 'ein-ganz-anderer-schluessel-0474';
   ok((await SP.lesen(MID)) === null, 'falscher Schlüssel → nichts lesbar');

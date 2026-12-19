@@ -121,6 +121,11 @@ module.exports = async function handler(req, res) {
       const firstContact = !open;
       let v = open || await createWaVorgang(memberId, msg.from, msg.name, snapshot);
       if (!v) continue;
+      // A-0482 Jahresrückblick: Knöpfe der Vorlage fi_rueckblick_v1 („Ansehen“ / „Mit Lena sprechen“ / „Keinen Rückblick mehr“)
+      // werden zu festen Auslöser-Sätzen und laufen dann wie getippt (Schalter WA_RUECKBLICK=0 → nichts).
+      if (msg.payload && process.env.WA_RUECKBLICK && process.env.WA_RUECKBLICK !== '0') {
+        try { const rbt = require('../lib/waRueckblick').knopfText(msg.payload); if (rbt) { msg.text = rbt; msg.payload = ''; } } catch (e) {}
+      }
       // A-0455 Nachfassen nach Terminabsage (Schalter WA_STORNO_NACHFASSEN=1): Knöpfe der Vorlagen fi_storno_*_v1.
       // VOR onInbound, damit „Ja, Termin finden" nicht als Ja auf eine offene Journey-Frage zählt.
       // Probetraining/„Später" → feste Antwort; anderer Termin → als normale Termin-Nachricht weiter an Lena.
@@ -140,9 +145,39 @@ module.exports = async function handler(req, res) {
           if (SN.question) msg.text = SN.question;
         }
       }
+      // A-0478 Probetraining vorab (WA_PT_VORAB=1): Ziele + Gesundheit vor dem Probetraining, fester Ablauf je Nummer
+      // (Interessenten aus Magicline würden sonst erst nach dem Geburtsdatum gefragt). VOR onInbound: das Ja/Nein einer
+      // Gesundheitsfrage darf nie als Ja auf eine offene Werbe-Frage zählen. Bei Übernahme durch das Team: nichts.
+      if (process.env.WA_PT_VORAB === '1' && !(v.takeover && v.takeover.by)) {
+        let PV = null;
+        try { PV = await require('../lib/waPtVorab').turn({ phone: msg.from, text: msg.text, payload: msg.payload, memberId: memberId, vorgangId: v.id }); } catch (e) { PV = null; }
+        if (PV && PV.handled) {
+          WAAssistant.waLog('pt_vorab', { fertig: !!PV.fertig, warn: !!(PV.warn && PV.warn.length) });
+          try { await require('../lib/opsStat').bump('wa_pt_vorab' + (PV.fertig ? '_fertig' : '')); } catch (e) {}
+          await require('../lib/waPtVorab').answer(memberId, v.id, msg.from, msg.text, PV.reply); handled++; continue;
+        }
+      }
+      // A-0481 Stoffwechselanalyse (WA_STOFFWECHSEL=markus|1): Vorbereitung + uVida-App-Link nach einer Buchung, feste Texte.
+      // Erste Antwort nach der Bestätigungs-/Erinnerungs-Vorlage → Paket bzw. Checkliste; „Termin verschieben" → normaler Termin-Weg.
+      if (process.env.WA_STOFFWECHSEL && process.env.WA_STOFFWECHSEL !== '0' && !(v.takeover && v.takeover.by)) {
+        let SW = null;
+        try { SW = await require('../lib/waStoffwechsel').turn({ phone: msg.from, text: msg.text, payload: msg.payload }); } catch (e) { SW = null; }
+        if (SW && (SW.handled || SW.vorab)) {
+          WAAssistant.waLog('stoffwechsel', { art: SW.handled ? 'antwort' : 'vorab' });
+          try { await require('../lib/opsStat').bump('wa_stoffwechsel_' + (SW.handled ? 'antwort' : 'vorab')); } catch (e) {}
+          await require('../lib/waStoffwechsel').answer(memberId, v.id, msg.from, SW.handled ? msg.text : null, SW.reply || SW.vorab);
+          if (SW.handled) { handled++; continue; }
+        }
+        if (SW && SW.question) msg.text = SW.question;
+      }
       // STOP/START/Opt-in-Code/Ja-Nein auf eine offene Frage: erledigt, ohne KI oder Team-Alarm.
       const jr = await Journeys.onInbound({ provider: 'twilio', phone: msg.from, text: msg.text, msgId: msg.id, name: msg.name, memberId: memberId, vorgangId: v.id });
-      if (jr && jr.consumed) { handled++; WAAssistant.waLog('journeys', { provider: 'twilio', kind: jr.kind }); continue; }
+      if (jr && jr.consumed) {
+        handled++; WAAssistant.waLog('journeys', { provider: 'twilio', kind: jr.kind });
+        // A-0478: Werbe-Frage nach der Buchung beantwortet → jetzt erst das zurückgestellte Vorab-Angebot (nie zwei offene Fragen)
+        if ((jr.kind === 'optin' || jr.kind === 'optin_no') && process.env.WA_PT_VORAB === '1') { try { await require('../lib/waPtVorab').nachFrage(msg.from, memberId, v.id); } catch (e) {} }
+        continue;
+      }
       // Übernahme durch einen Menschen (A-0365): Lena schweigt komplett (keine KI, kein Lead-Agent,
       // keine Auto-Antwort, keine Links). Nachricht + Medien still protokollieren, Team alarmieren.
       if (v.takeover && v.takeover.by) {

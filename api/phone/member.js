@@ -188,6 +188,7 @@ function euro(v) {
 function kanalWort(channel) {
   if (channel === 'whatsapp') return 'per WhatsApp';
   if (channel === 'email') return 'per E-Mail';
+  if (channel === 'sms') return 'per SMS';   // A-0477
   return null;
 }
 
