@@ -1,0 +1,26 @@
+'use strict';
+
+/**
+ * POST /api/rueckblick-anfrage   { email, dob, hp, dauerMs }   (öffentlich, KEIN Bearer)
+ * A-0522 „Mein Jahresrückblick“ per QR-Code. Logik und Sicherheit: lib/rueckblickAnfrage.js.
+ * Antwort bei Treffer: { ok, token, ttlSec, scope:'rueckblick', go:'home', codeNoetig } – sonst immer dieselbe Form
+ * { ok:false, error, message } (kein Hinweis, ob es die Adresse gibt). Keine Werte in URL oder Logs, nie zwischenspeichern.
+ */
+
+const A = require('../lib/rueckblickAnfrage');
+const M = require('../lib/members');
+
+module.exports = async function handler(req, res) {
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  if (req.method !== 'POST') { res.statusCode = 405; return res.end(JSON.stringify({ ok: false, error: 'method_not_allowed' })); }
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || 'unbekannt';
+  const b = await M.readBody(req);
+  let r;
+  try { r = await A.anfragen({ email: b.email, dob: b.dob, hp: b.hp, dauerMs: b.dauerMs, ip: ip, host: req.headers['host'] }); }
+  catch (e) { r = { status: 200, body: { ok: false, error: 'nichts_gefunden', message: A.NEUTRAL } }; }   // nie Fehlertext nach außen
+  res.statusCode = r.status || 200;
+  return res.end(JSON.stringify(r.body));
+};
