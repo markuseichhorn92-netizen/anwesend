@@ -40,7 +40,7 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.webp': 'image/webp', '.ico': 'image/x-icon',
-  '.txt': 'text/plain; charset=utf-8', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.woff': 'font/woff',
+  '.txt': 'text/plain; charset=utf-8', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.woff': 'font/woff',
 };
 
 const started = Date.now();
@@ -100,6 +100,21 @@ function serveStatic(req, res, file) {
   const ext = path.extname(file).toLowerCase();
   res.statusCode = 200;
   res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
+  // A-0520: Audio/Video brauchen auf dem iPhone Teilabrufe (Range → 206)
+  if (ext === '.mp3' || ext === '.mp4') {
+    let size = 0; try { size = fs.statSync(file).size; } catch (e) { return sendJson(res, 404, { error: 'nicht gefunden' }); }
+    res.setHeader('Accept-Ranges', 'bytes');
+    const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+    if (m && (m[1] !== '' || m[2] !== '')) {
+      const a = m[1] === '' ? Math.max(0, size - parseInt(m[2], 10)) : parseInt(m[1], 10);
+      const b = m[1] === '' || m[2] === '' ? size - 1 : Math.min(parseInt(m[2], 10), size - 1);
+      if (!(a <= b) || a >= size) { res.statusCode = 416; res.setHeader('Content-Range', 'bytes */' + size); return res.end(); }
+      res.statusCode = 206; res.setHeader('Content-Range', 'bytes ' + a + '-' + b + '/' + size); res.setHeader('Content-Length', String(b - a + 1));
+      if (req.method === 'HEAD') return res.end();
+      return fs.createReadStream(file, { start: a, end: b }).on('error', () => res.destroy()).pipe(res);
+    }
+    res.setHeader('Content-Length', String(size));
+  }
   if (req.method === 'HEAD') return res.end();
   fs.createReadStream(file).on('error', () => { if (!res.headersSent) sendJson(res, 500, { error: 'Lesefehler' }); else res.destroy(); }).pipe(res);
 }
