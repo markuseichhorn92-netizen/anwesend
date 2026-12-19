@@ -88,6 +88,8 @@ module.exports = async function handler(req, res) {
     try { const Receipts = require('../lib/receipts'); await Receipts.applyStatus(sid, twStatus, { code: code }); } catch (e) {}
     // Journeys: Fenster zu (63016), Meta-Marketingdeckel (63049), ungültige Nummer -> Schritt neu planen.
     try { await Journeys.onStatus(sid, twStatus, code); } catch (e) {}
+    // A-0505: Twilio 63024 („kein WhatsApp") → Nummer vermerken (Journey-/Vorlagen-Versand überspringt sie, Ersatzweg E-Mail).
+    if (code === '63024' && /^whatsapp:/i.test(String(params.To || ''))) { try { await require('../lib/keinWhatsapp').merke(params.To, 63024); } catch (e) {} }
     res.statusCode = 200; res.setHeader('Content-Type', 'text/xml');
     return res.end('<?xml version="1.0" encoding="UTF-8"?><Response></Response>');
   }
@@ -99,6 +101,8 @@ module.exports = async function handler(req, res) {
       // Doppelte Zustellung desselben Webhooks (Retry des Anbieters) nur einmal verarbeiten.
       // Eigener Schlüssel – die WhatsApp-KI führt ihre eigene Sperre (wa:seen:).
       if (!(await Journeys.firstDelivery(msg.id))) continue;
+      // A-0505: Person schreibt selbst per WhatsApp → Vermerk „kein WhatsApp" löschen.
+      try { await require('../lib/keinWhatsapp').loesche(msg.from); } catch (e) {}
       // A-0357: Code aus dem Website-Chat (LENA-XXXX) → Gespräch übernehmen, Text ersetzen. Nur mit WEBCHAT_HANDOVER=1.
       try {
         const wh = await WebchatHandover.process(msg, { rateLimit: M.rateLimit });
@@ -156,6 +160,24 @@ module.exports = async function handler(req, res) {
           try { await require('../lib/opsStat').bump('wa_pt_vorab' + (PV.fertig ? '_fertig' : '')); } catch (e) {}
           await require('../lib/waPtVorab').answer(memberId, v.id, msg.from, msg.text, PV.reply); handled++; continue;
         }
+      }
+      // A-0509 Kraftwerte nach dem Probetraining (WA_PT_ERGEBNISSE=1): „Ja, schick sie mir“ / „Nein danke“ auf die Frage-Vorlage.
+      // Die Antwort ist die Einwilligung (Art. 9); VOR onInbound, damit das Ja nicht als Ja auf eine offene Werbe-Frage zählt. Nur mit offener Frage dieser Nummer.
+      if (process.env.WA_PT_ERGEBNISSE === '1' && !(v.takeover && v.takeover.by)) {
+        let PEr = null;
+        // A-0517 Ablehnen nach dem Direktversand („Nein danke“ → Link löschen, nichts mehr)
+        try { PEr = await require('../lib/ptDirekt').turn({ phone: msg.from, text: msg.text, payload: msg.payload, memberId: memberId, vorgangId: v.id }); } catch (e) { PEr = null; }
+        if (!(PEr && PEr.handled))
+        try { PEr = await require('../lib/ptErgebnisDienst').turn({ phone: msg.from, text: msg.text, payload: msg.payload, memberId: memberId, vorgangId: v.id }); } catch (e) { PEr = null; }
+        if (PEr && PEr.handled) { WAAssistant.waLog('pt_ergebnis', {}); try { await require('../lib/opsStat').bump('wa_pt_ergebnis'); } catch (e) {} handled++; continue; }
+      }
+      // A-0518 Report auf Anfrage (WA_PT_ERGEBNIS_ANFRAGE=1|markus): Interessent/Probetraining-Kunde fragt nach seinen Werten
+      // (Menü „📊 Meine Ergebnisse“ oder Freitext). Fester Weg, Nummer muss zur Magicline-Person passen; Mitglieder gehen weiter
+      // zum bisherigen Bericht-Weg (handled:false). VOR onInbound, damit „Nein danke“ nicht als Antwort auf eine Werbe-Frage zählt.
+      if (process.env.WA_PT_ERGEBNIS_ANFRAGE && process.env.WA_PT_ERGEBNIS_ANFRAGE !== '0' && !(v.takeover && v.takeover.by)) {
+        let PA = null;
+        try { PA = await require('../lib/ptAnfrage').turn({ phone: msg.from, text: msg.text, payload: msg.payload, memberId: memberId, vorgangId: v.id }); } catch (e) { PA = null; }
+        if (PA && PA.handled) { WAAssistant.waLog('pt_anfrage', { status: PA.status }); try { await require('../lib/opsStat').bump('wa_pt_anfrage'); } catch (e) {} handled++; continue; }
       }
       // A-0481 Stoffwechselanalyse (WA_STOFFWECHSEL=markus|1): Vorbereitung + uVida-App-Link nach einer Buchung, feste Texte.
       // Erste Antwort nach der Bestätigungs-/Erinnerungs-Vorlage → Paket bzw. Checkliste; „Termin verschieben" → normaler Termin-Weg.
