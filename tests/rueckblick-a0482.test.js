@@ -276,6 +276,11 @@ const WERTE = { koerper: { kategorien: [{ name: 'Körperzusammensetzung', werte:
   e = await Lauf.lauf({ ids: ['5030', '5031'], pause: 0 });
   ok(e.abgemeldet === 1 && (await SP.lesen('5030')) === null, 'Lauf überspringt Abgemeldete');
   const a = Lauf.argsLesen(['--alle', '--pause', '2500', '--max', '10', '--trocken', '--nur', '1212753500,abc;77']);
+  const popF = '/tmp/rb-pop-test-0482.json'; fs.writeFileSync(popF, JSON.stringify({ zaehlungen: Array.from({ length: 100 }, (_, i) => i) }));
+  ok(Lauf.argsLesen(['--nur', '1', '--pop-datei', popF]).popDatei === popF, 'Probelauf-Verteilung aus Datei');
+  const nurRang = await Lauf.lauf({ ids: ['5059'], pause: 0, trocken: true, popDatei: popF, log: () => {} });
+  ok(nurRang.gesamt === 1 && nurRang.ok === 1, 'Lauf mit Verteilung aus Datei (nichts gespeichert)');
+  fs.unlinkSync(popF);
   ok(a.alle && a.pause === 2500 && a.max === 10 && a.trocken && a.ids.join() === '1212753500,77', 'Aufruf-Argumente (nur Ziffern als ID)');
 
   // ── 13) Versand (nur nach Freigabe, ohne Vorlage nichts) ──
