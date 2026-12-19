@@ -88,6 +88,8 @@ module.exports = async function handler(req, res) {
     try { const Receipts = require('../lib/receipts'); await Receipts.applyStatus(sid, twStatus, { code: code }); } catch (e) {}
     // Journeys: Fenster zu (63016), Meta-Marketingdeckel (63049), ungültige Nummer -> Schritt neu planen.
     try { await Journeys.onStatus(sid, twStatus, code); } catch (e) {}
+    // A-0505: Twilio 63024 („kein WhatsApp") → Nummer vermerken (Journey-/Vorlagen-Versand überspringt sie, Ersatzweg E-Mail).
+    if (code === '63024' && /^whatsapp:/i.test(String(params.To || ''))) { try { await require('../lib/keinWhatsapp').merke(params.To, 63024); } catch (e) {} }
     res.statusCode = 200; res.setHeader('Content-Type', 'text/xml');
     return res.end('<?xml version="1.0" encoding="UTF-8"?><Response></Response>');
   }
@@ -99,6 +101,8 @@ module.exports = async function handler(req, res) {
       // Doppelte Zustellung desselben Webhooks (Retry des Anbieters) nur einmal verarbeiten.
       // Eigener Schlüssel – die WhatsApp-KI führt ihre eigene Sperre (wa:seen:).
       if (!(await Journeys.firstDelivery(msg.id))) continue;
+      // A-0505: Person schreibt selbst per WhatsApp → Vermerk „kein WhatsApp" löschen.
+      try { await require('../lib/keinWhatsapp').loesche(msg.from); } catch (e) {}
       // A-0357: Code aus dem Website-Chat (LENA-XXXX) → Gespräch übernehmen, Text ersetzen. Nur mit WEBCHAT_HANDOVER=1.
       try {
         const wh = await WebchatHandover.process(msg, { rateLimit: M.rateLimit });
