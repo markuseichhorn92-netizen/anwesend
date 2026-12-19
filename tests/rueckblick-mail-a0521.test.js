@@ -77,6 +77,10 @@ function zurueck() { mem.reset(); gesendet = []; neu(); }
   const s = await RM.sendeEine('99', { anlass: 'besuch' });
   ok('10 Wer über die Anfrage-Seite angefordert hat, bekommt keine Mail', s.status === 'uebersprungen' && s.grund === 'schon_gesendet' && !gesendet.length);
 
+  zurueck(); mem.S.set('rueckblick:gesendet:1', 'mail-besuch');
+  const pr = await RM.sendeEine('1', { anlass: 'besuch', probe: true, aufAdresse: 'markus@example.test' });
+  ok('10a Probe geht nur an die angegebene Adresse, trägt [TEST], setzt keinen Merker', pr.status === 'gesendet' && gesendet[0].to === 'markus@example.test' && /^\[TEST\]/.test(gesendet[0].subject) && mem.S.get('rueckblick:gesendet:1') === 'mail-besuch');
+  zurueck();
   // 31.12.
   ok('11 ohne Knopf nichts', (await RM.silvesterWelle({ jetzt: T('2026-12-31T10:05:00'), ids: ['1'] })).grund === 'nicht_scharf');
   ok('11a ungültiger Termin abgelehnt', (await RM.scharfStellen('morgen')).ok === false);
