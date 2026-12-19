@@ -101,6 +101,11 @@ function zurueck() { mem.reset(); gesendet = []; neu(); }
   zurueck(); await SP.abmelden('7'); mem.S.set('rueckblick:gesendet:1', 'seite'); M[4].email = 'dora2@example.test';
   const z = await RM.zahlen({ ids: IDS });
   ok('16 Zahlen-Karte ohne zu senden: hatten es, ohne Mail, unter 18, zu wenig, abgemeldet, Empfänger', z.mitglieder === 8 && z.hattenEs === 1 && z.ohneMail === 1 && z.minderj === 1 && z.zuWenig === 1 && z.abgemeldet === 1 && z.sonstige === 1 && z.empfaenger === 2 && gesendet.length === 0);
+  process.env.RESEND_API_KEY = 'test';
+  const seite = (data, more) => ({ json: async () => ({ data, has_more: more }) });
+  const fake = async (url) => /after=b/.test(url) ? seite([{ id: 'c', subject: 'Dein Fit-Inn-Jahr 2026 ist da', last_event: 'bounced' }], false) : seite([{ id: 'a', subject: 'Dein Fit-Inn-Jahr 2026 ist da', last_event: 'delivered' }, { id: 'b', subject: 'Dein Fit-Inn-Jahr 2026 ist da', last_event: 'delivered' }, { id: 'x', subject: 'Anderes', last_event: 'delivered' }], true);
+  const br = await RM.bericht({ fetch: fake });
+  ok('16a Zustellbericht zählt nur Rückblick-Mails nach Status, ohne Adressen', br.gepruefte === 3 && br.status.delivered === 2 && br.status.bounced === 1 && br.seiten === 2 && !/@/.test(JSON.stringify(br)));
   const lw = console.log; let log = ''; console.log = (...a) => { log += a.join(' '); }; await RM.sendeEine('8', { anlass: 'besuch', trocken: true }); console.log = lw;
   ok('17 Keine Namen/Adressen in Logs', !/example\.test|Hana/.test(log));
   console.log(fail ? 'FEHLER: ' + fail : 'ALLE OK');
