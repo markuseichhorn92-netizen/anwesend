@@ -6,10 +6,13 @@
  * A-0482 „Dein Fit-Inn-Jahr“: liefert den von Lena erstellten Jahresrückblick der EIGENEN Sitzung (rueckblick:<id>, verschlüsselt).
  * Über den Link (Aktion rueckblick) ist die Sitzung nur für me + rueckblick freigegeben (lib/linkScope).
  * Keine Werte in Logs, nicht zwischenspeichern, nicht indexieren.
+ * A-0522: Sitzung von der Seite /jahr im Modus „code“: Körperanalyse/Kraftwerte fehlen, bis der E-Mail-Code stimmt
+ * (POST { codeAnfordern:true } → Code an die hinterlegte Adresse, POST { code } → prüfen); POST { mailAnfordern:true } → Link per E-Mail.
  */
 
 const M = require('../../lib/members');
 const Speicher = require('../../lib/rueckblickSpeicher');
+const Anfrage = require('../../lib/rueckblickAnfrage');   // A-0522: Code-Schranke + E-Mail-Knopf
 
 function leseBody(req) {
   if (req.body && typeof req.body === 'object') return Promise.resolve(req.body);
@@ -36,10 +39,14 @@ module.exports = async function handler(req, res) {
       res.statusCode = ok ? 200 : 500;
       return res.end(JSON.stringify({ ok: ok }));
     }
+    if (b && b.codeAnfordern === true) { const r = await Anfrage.codeSenden(sess.id, M.bearer(req), req.headers['host']).catch(function () { return { ok: false, error: 'fehler' }; }); res.statusCode = r.ok ? 200 : 400; return res.end(JSON.stringify(r)); }
+    if (b && b.code != null) { const r = await Anfrage.codePruefen(sess.id, M.bearer(req), b.code).catch(function () { return { ok: false, error: 'fehler' }; }); res.statusCode = r.ok ? 200 : 400; return res.end(JSON.stringify(r)); }
+    if (b && b.mailAnfordern === true) { const r = await Anfrage.mailNachfordern(sess.id).catch(function () { return { ok: false, error: 'fehler' }; }); res.statusCode = r.ok ? 200 : 400; return res.end(JSON.stringify(r)); }
     res.statusCode = 400; return res.end(JSON.stringify({ error: 'bad_request' }));
   }
   const rb = await Speicher.lesen(sess.id);
   res.statusCode = 200;
   if (!rb) return res.end(JSON.stringify({ ok: false, error: (await Speicher.istAbgemeldet(sess.id)) ? 'abgemeldet' : 'kein_rueckblick' }));
-  return res.end(JSON.stringify({ ok: true, rueckblick: rb }));
+  const zu = await Anfrage.gesperrt(M.bearer(req));
+  return res.end(JSON.stringify({ ok: true, rueckblick: zu ? Anfrage.ohneGesundheit(rb) : rb, codeNoetig: zu }));
 };
