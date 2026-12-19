@@ -29,7 +29,7 @@ W.sendButtons = async (to, b) => { out.push({ to, buttons: b }); return { ok: tr
 W.sendText = async (to, t) => { out.push({ to, text: t }); return { ok: true, id: 'y' }; };
 require('../lib/ai').hasAI = true;
 const LM = require('../lib/lenaMenue');
-LM._setDeps({ hours: async () => ({ openingHours: [{ dayOfWeekFrom: 'SATURDAY', dayOfWeekTo: 'SATURDAY', timeFrom: '13:00:00', timeTo: '18:00:00' }] }), utilization: async () => ({ percent: 80, status: 'high' }) });
+LM._setDeps({ hours: async () => ({ openingHours: [{ dayOfWeekFrom: 'MONDAY', dayOfWeekTo: 'SUNDAY', timeFrom: '00:00:00', timeTo: '23:59:59' }] }), utilization: async () => ({ percent: 80, status: 'high' }) });
 const LC = require('../lib/journeys/leadchat');
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 async function turn(text, payload, from) {

@@ -50,8 +50,11 @@ let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 // Magicline-Daten als Attrappe (für jeden Typ umschaltbar)
 let vertrag, pausen;
 const termine = [{ bookingId: 1, title: 'Trainingsplanung', start: '2026-12-22T16:00:00Z' }];
+let stunden = 'offen';   // 'offen' = rund um die Uhr (Tests unabhängig von der Uhrzeit), 'echt' = Studiozeiten, 'zu' = nie offen
+const OFFEN = { openingHours: [{ dayOfWeekFrom: 'MONDAY', dayOfWeekTo: 'SUNDAY', timeFrom: '00:00:00', timeTo: '23:59:59' }], closingHours: [] };
+const ZU = { openingHours: [{ dayOfWeekFrom: 'MONDAY', dayOfWeekTo: 'SUNDAY', timeFrom: '00:00:00', timeTo: '00:00:00' }], closingHours: [] };
 LM._setDeps({
-  hours: async () => ({ openingHours: [{ dayOfWeekFrom: 'MONDAY', dayOfWeekTo: 'FRIDAY', timeFrom: '09:30:00', timeTo: '13:00:00' }, { dayOfWeekFrom: 'MONDAY', dayOfWeekTo: 'FRIDAY', timeFrom: '15:00:00', timeTo: '21:30:00' }, { dayOfWeekFrom: 'SUNDAY', dayOfWeekTo: 'SUNDAY', timeFrom: '09:00:00', timeTo: '15:00:00' }],
+  hours: async () => (stunden === 'offen' ? OFFEN : stunden === 'zu' ? ZU : { openingHours: [{ dayOfWeekFrom: 'MONDAY', dayOfWeekTo: 'FRIDAY', timeFrom: '09:30:00', timeTo: '13:00:00' }, { dayOfWeekFrom: 'MONDAY', dayOfWeekTo: 'FRIDAY', timeFrom: '15:00:00', timeTo: '21:30:00' }, { dayOfWeekFrom: 'SUNDAY', dayOfWeekTo: 'SUNDAY', timeFrom: '09:00:00', timeTo: '15:00:00' }],
     closingHours: [{ reason: 'Neujahr', dateTimeFrom: '2099-01-01T00:00:00', dateTimeTo: '2099-01-02T00:00:00' }] }),
   utilization: async () => ({ count: 30, max: 120, percent: 25, status: 'low' }),
   termine: async () => termine,
@@ -67,7 +70,7 @@ const req = { headers: { host: 'x.test' } };
 const V1 = { id: 'V1', messages: [] };
 async function reset(stufe) {
   sent.length = 0; alerts.length = 0; stats.length = 0; agentAufrufe.length = 0; modellAufrufe = 0;
-  concierge = 'Alles klar.'; V1.messages = []; fenster = 'open'; vPhone = PHONE; takeover = null;
+  concierge = 'Alles klar.'; V1.messages = []; fenster = 'open'; vPhone = PHONE; takeover = null; stunden = 'offen';
   vertrag = { contractId: 77, rateName: 'Basic 52', cancelled: false, endDate: '31.12.2027' }; pausen = { current: [] };
   const keys = await MR.store.redisPipeline([['KEYS', '*']]);
   for (const k of (keys[0] || [])) await MR.store.redisPipeline([['DEL', k]]);
@@ -144,8 +147,15 @@ const ids = (s) => (s && s.buttons ? s.buttons.options.map((o) => o.id) : []);
   ok(out[0].buttons.content === 'menue_mitglied', 'D4 Knopf „☰ Menü“');
   out = await inbound('Wie voll ist es?');   // ohne Emoji, Menü wurde gerade gezeigt → Menüpunkt
   ok(/angenehm ruhig/.test(out[0].text) && agentAufrufe.length === 0, 'D5 getippter Titel nach Menü');
+  stunden = 'echt';
   out = await inbound('9');
   ok(/Öffnungszeiten/.test(out[0].text) && /Mo–Fr: 09:30–13:00 und 15:00–21:30 Uhr/.test(out[0].text) && /Neujahr/.test(out[0].text), 'D6 Nummer 9 → Öffnungszeiten');
+
+  stunden = 'zu';
+  out = await inbound('x', 'menu:voll');
+  ok(/Gerade ist das Studio geschlossen/.test(out[0].text) && !/%/.test(out[0].text), 'D6b Studio zu → „geschlossen“ statt „0 % ruhig“');
+  const endeOhne = LM.endeText({ rateName: 'Basic', cancelled: false, endDate: '01.01.2028', nextCancellationDate: '01.01.2028' });
+  ok(/keine Kündigung eingetragen/.test(endeOhne) && !/gekündigt/.test(endeOhne), 'D6c Vertragsende ohne Kündigung: nichts behauptet');
 
   // Jeder Punkt der Mitglieder-Menüs (Mitglied/Pause/Kündigung) per Knopf: feste Antwort, kein Modell
   const erwartet = {
