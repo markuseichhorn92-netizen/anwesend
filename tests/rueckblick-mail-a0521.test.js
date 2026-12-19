@@ -27,6 +27,7 @@ function neu() {
 let gesendet = []; let linkN = 0;
 RM.D.M = () => ({ getMember: async (id) => M[String(id)] || null });
 RM.D.RB = () => ({ erzeugen: async (id) => String(id) === '3' ? { ok: true, minderj: true, rb: { jahr: 2026 } } : String(id) === '6' ? { ok: false, grund: 'zu_wenig' } : { ok: true, minderj: false, rb: { jahr: 2026, tage: 99, name: 'X' } } });
+RM.D.SP = () => ({ lesen: async (id) => String(id) === '3' ? { jahr: 2026, minderj: true } : String(id) === '6' ? null : { jahr: 2026, tage: 99 } });
 RM.D.AL = () => ({ create: async () => ({ ok: true, url: 'https://mitglieder.test/mitglieder?alt=tok' + (++linkN) }) });
 RM.D.AW = () => ({ refFuer: (e) => 'ref-' + e, abgemeldet: async (ref) => ref === 'ref-dora@example.test', mailAdresse: () => 'lena@fit-inn-trier.de', antwortLink: async () => ({ ok: true, id: 'abc', url: 'https://chat.test/a/abc', abmelden: 'https://chat.test/abmelden/abc' }) });
 RM.D.mail = () => ({ sendMailRaw: async (o) => { gesendet.push(o); return { ok: true, id: 'm' + gesendet.length }; } });
