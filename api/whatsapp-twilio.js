@@ -165,6 +165,9 @@ module.exports = async function handler(req, res) {
       // Die Antwort ist die Einwilligung (Art. 9); VOR onInbound, damit das Ja nicht als Ja auf eine offene Werbe-Frage zählt. Nur mit offener Frage dieser Nummer.
       if (process.env.WA_PT_ERGEBNISSE === '1' && !(v.takeover && v.takeover.by)) {
         let PEr = null;
+        // A-0517 Ablehnen nach dem Direktversand („Nein danke“ → Link löschen, nichts mehr)
+        try { PEr = await require('../lib/ptDirekt').turn({ phone: msg.from, text: msg.text, payload: msg.payload, memberId: memberId, vorgangId: v.id }); } catch (e) { PEr = null; }
+        if (!(PEr && PEr.handled))
         try { PEr = await require('../lib/ptErgebnisDienst').turn({ phone: msg.from, text: msg.text, payload: msg.payload, memberId: memberId, vorgangId: v.id }); } catch (e) { PEr = null; }
         if (PEr && PEr.handled) { WAAssistant.waLog('pt_ergebnis', {}); try { await require('../lib/opsStat').bump('wa_pt_ergebnis'); } catch (e) {} handled++; continue; }
       }

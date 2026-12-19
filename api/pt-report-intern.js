@@ -24,9 +24,10 @@ module.exports = async function handler(req, res, rawIn) {
   if (!K.signaturOk(req.headers, raw)) return json(res, 403, { ok: false });
   let b = {}; try { b = JSON.parse(raw || '{}'); } catch (e) { return json(res, 400, { ok: false, grund: 'eingabe' }); }
   try {
-    let r;
+    let r = null;
     if (b.art === 'nachfass') r = await require('../lib/ptNachfass').verbuche({ phone: b.phone, vorname: b.vorname, email: b.email, customerId: b.customerId, trialAt: Number(b.at), bid: b.bid, trocken: b.trocken === true });
     else if (b.art === 'absage') r = await require('../lib/ptNachfass').absage({ bid: b.bid, trocken: b.trocken === true });
+    else if (b.art === 'ergebnis' && (r = await require('../lib/ptDirekt').pruefen({ phone: b.phone, vorname: b.vorname, nachname: b.nachname, geburt: b.geburt, email: b.email, customerId: b.customerId, bid: b.bid, start: Number(b.start), end: Number(b.end), trocken: b.trocken === true }))) { /* A-0517 Direktversand (WA_PT_ERGEBNISSE_DIREKT) */ }
     else if (b.art === 'ergebnis') r = await require('../lib/ptErgebnisDienst').pruefen({ phone: b.phone, vorname: b.vorname, nachname: b.nachname, geburt: b.geburt, email: b.email, customerId: b.customerId, bid: b.bid, start: Number(b.start), end: Number(b.end), trocken: b.trocken === true });
     else return json(res, 400, { ok: false, grund: 'art' });
     console.log('[pt-report-intern] ' + JSON.stringify({ art: b.art, ok: !!(r && r.ok), status: (r && (r.status || r.grund)) || null }));
