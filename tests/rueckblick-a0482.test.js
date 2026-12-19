@@ -287,6 +287,16 @@ const WERTE = { koerper: { kategorien: [{ name: 'Körperzusammensetzung', werte:
   fs.unlinkSync(popF);
   ok(a.alle && a.pause === 2500 && a.max === 10 && a.trocken && a.ids.join() === '1212753500,77', 'Aufruf-Argumente (nur Ziffern als ID)');
 
+  // Rückweg: löscht Rückblicke + Verteilung, Abmeldungen bleiben
+  await SP.abmelden('5031'); await SP.speichern('5032', voll); await MR.store.redisPipeline([['SET', 'rueckblick:gesendet:5032', '1']]);
+  const geloescht = await SP.alleLoeschen();
+  ok(geloescht > 10 && (await SP.lesen('5032')) === null && (await SP.popLesen()) === null && (await MR.store.redisPipeline([['GET', 'rueckblick:ids']]))[0] === null, 'Rückweg: Rückblicke, Verteilung und ID-Liste gelöscht (' + geloescht + ')');
+  ok((await SP.istAbgemeldet('5031')) && (await MR.store.redisPipeline([['GET', 'rueckblick:gesendet:5032']]))[0] === '1', 'Rückweg: Abmeldungen und gesendet-Merker bleiben');
+  // Liste für den Versand-Test neu aufbauen
+  for (const id of ['5059', '5058', '5057', '5056', '5055', '5054', '5053', '5052']) await SP.speichern(id, Object.assign({}, voll, { name: 'T' + id }));
+  await SP.speichern('5010', Object.assign({}, voll, { minderj: true }));
+  await MR.store.redisPipeline([['SET', 'rueckblick:ids', JSON.stringify({ at: 1, ids: ['5010', '5059', '5058', '5057', '5056', '5055', '5054', '5053', '5052'] })]]);
+
   // ── 13) Versand (nur nach Freigabe, ohne Vorlage nichts) ──
   const V = require('../lib/rueckblickVersand');
   const gesendet = []; let consent = { marketing: true, suppressed: false }; let zeit = Date.parse('2026-12-31T18:00:00+01:00');
