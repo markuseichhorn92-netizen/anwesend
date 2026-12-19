@@ -127,13 +127,14 @@ const ids = (s) => (s && s.buttons ? s.buttons.options.map((o) => o.id) : []);
   const q1 = W.twilioButtonVars({ body: 'Text', options: [LM.KNOPF] });
   ok(q1 && q1.sid === 'HXabd8155a682235e779f43e2c3c454f56' && q1.vars[2] === '☰ Menü' && q1.vars[3] === 'menu:open', 'C1 Ein-Knopf-Vorlage');
   ok(W.twilioButtonVars({ body: 'x', options: [{ id: 'opt_1', title: 'Ja' }] }) === null, 'C2 ein normaler Knopf allein: nein');
+  ['MITGLIED', 'PAUSE', 'KUENDIGUNG', 'LEAD'].forEach((t) => { process.env['TWILIO_WA_MENUE_' + t + '_SID'] = 'HXtest' + t; });   // A-0494: v2-Vorlagen (live.sh trägt die echten Kennungen ein)
   LM.TYPEN.forEach((t) => {
     const nm = LM.nachricht(t);
     const tv = W.twilioButtonVars({ body: nm.body, options: nm.options, content: nm.content });
     ok(tv && /^HX/.test(tv.sid) && Object.keys(tv.vars).length === 1, 'C3 Menü-Vorlage ' + t);
   });
   const fremd = W.twilioButtonVars({ body: 'x', options: LM.nachricht('lead').options, content: 'menue_mitglied' });
-  ok(fremd && fremd.sid !== 'HX843ba7106382757e9b396a89ee0efaa6' && fremd.vars[3], 'C4 Einträge passen nicht zur Vorlage → allgemeine Liste');
+  ok(fremd && fremd.sid !== 'HXtestMITGLIED' && fremd.vars[3], 'C4 Einträge passen nicht zur Vorlage → allgemeine Liste');
   const mi = W.metaInteractive({ body: 'x', options: LM.nachricht('mitglied').options });
   ok(mi.type === 'list' && mi.action.sections[0].rows[0].description, 'C5 Meta-Liste mit Beschreibung');
 
@@ -148,8 +149,10 @@ const ids = (s) => (s && s.buttons ? s.buttons.options.map((o) => o.id) : []);
   out = await inbound('Wie voll ist es?');   // ohne Emoji, Menü wurde gerade gezeigt → Menüpunkt
   ok(/angenehm ruhig/.test(out[0].text) && agentAufrufe.length === 0, 'D5 getippter Titel nach Menü');
   stunden = 'echt';
-  out = await inbound('9');
-  ok(/Öffnungszeiten/.test(out[0].text) && /Mo–Fr: 09:30–13:00 und 15:00–21:30 Uhr/.test(out[0].text) && /Neujahr/.test(out[0].text), 'D6 Nummer 9 → Öffnungszeiten');
+  out = await inbound('8');
+  ok(ids(out[0]).join() === 'menu:zeiten,menu:voll,menu:anfahrt,menu:open', 'D6a Nummer 8 → Studio-Infos mit Menü');
+  out = await inbound('Öffnungszeiten');
+  ok(/Öffnungszeiten/.test(out[0].text) && /Mo–Fr: 09:30–13:00 und 15:00–21:30 Uhr/.test(out[0].text) && /Neujahr/.test(out[0].text), 'D6 Studio-Infos → Öffnungszeiten');
 
   stunden = 'zu';
   out = await inbound('x', 'menu:voll');
@@ -161,18 +164,20 @@ const ids = (s) => (s && s.buttons ? s.buttons.options.map((o) => o.id) : []);
   const erwartet = {
     bereich: (o) => /mitglieder\.fit-inn-trier\.de\/l\/TEST/.test(o[0].text),
     bericht: () => agentAufrufe.length === 1 && agentAufrufe[0].text === LM.WEITER.bericht,
-    profil: (o) => ids(o[0]).join() === 'menu:profil_zeigen,menu:fragebogen',
-    termine: (o) => /Trainingsplanung/.test(o[0].text) && ids(o[0]).join() === 'menu:termin_buchen,menu:termin_absagen',
+    profil: (o) => ids(o[0]).join() === 'menu:profil_zeigen,menu:fragebogen,menu:open',
+    termine: (o) => /Trainingsplanung/.test(o[0].text) && ids(o[0]).join() === 'menu:termin_buchen,menu:termin_absagen,menu:open',
     voll: (o) => /angenehm ruhig \(etwa 25 %/.test(o[0].text),
-    plan: (o) => ids(o[0]).join() === 'menu:plan_zeigen,menu:plan_neu',
-    shop: (o) => ids(o[0]).join() === 'menu:shop_bestellungen,menu:shop_oeffnen',
-    vertrag: (o) => ids(o[0]).length === 5,
+    plan: (o) => ids(o[0]).join() === 'menu:plan_zeigen,menu:plan_neu,menu:open',
+    shop: (o) => ids(o[0]).join() === 'menu:shop_bestellungen,menu:shop_oeffnen,menu:open',
+    vertrag: (o) => ids(o[0]).length === 6 && ids(o[0])[5] === 'menu:open',
+    studio: (o) => ids(o[0]).join() === 'menu:zeiten,menu:voll,menu:anfahrt,menu:open',
+    ernaehrung: (o) => ids(o[0]).length === 8 && ids(o[0])[7] === 'menu:open' && /keine ärztliche/.test(o[0].text),
     zeiten: (o) => /Öffnungszeiten/.test(o[0].text),
     team: (o) => alerts.length === 1 && /Team weiter/.test(o[0].text),
     p_zeigen: (o) => /Ruhezeit läuft seit 01\.12\.2026 bis 31\.01\.2027/.test(o[0].text),
     p_aendern: (o) => /Link pause/.test(o[0].text),
     k_ende: (o) => /gekündigt und läuft bis zum 31\.03\.2027/.test(o[0].text),
-    k_bleiben: (o) => ids(o[0]).join() === 'menu:team,menu:nein' && !/Rabatt|gratis|€/.test(o[0].text),
+    k_bleiben: (o) => ids(o[0]).join() === 'menu:team,menu:nein,menu:open' && !/Rabatt|gratis|€/.test(o[0].text),
   };
   const typDaten = {
     mitglied: () => {},
@@ -267,6 +272,7 @@ const ids = (s) => (s && s.buttons ? s.buttons.options.map((o) => o.id) : []);
     zeiten: (r) => r.art === 'text' && /Öffnungszeiten/.test(r.text),
     voll: (r) => r.art === 'text' && /Auslastung/.test(r.text),
     anfahrt: (r) => r.art === 'text' && /Auf Hirtenberg 8, 54296 Trier/.test(r.text),
+    ernaehrung: (r) => r.art === 'auswahl' && r.options.length === 7 && r.options[6].id === 'menu:open' && !r.options.some((x) => x.id === 'menu:ern_plan'),
     team: (r) => r.art === 'team',
     g_termin: (r) => r.art === 'auswahl' && /Dein Probetraining ist am/.test(r.body),
     g_aendern: (r) => r.art === 'weiter' && r.text === LM.WEITER.g_aendern,
@@ -295,7 +301,7 @@ const ids = (s) => (s && s.buttons ? s.buttons.options.map((o) => o.id) : []);
   process.env.LENA_KERN = '1';
   const Kern = require('../lib/lenaKern');
   let g = await Kern.gast({ text: 'Menü' });
-  ok(g.ok && g.nachrichten[0].optionen.length === 7 && g.nachrichten[0].optionen[0].id === 'menu:probe', 'H3 Gast: Interessenten-Menü');
+  ok(g.ok && g.nachrichten[0].optionen.length === 8 && g.nachrichten[0].optionen[0].id === 'menu:probe', 'H3 Gast: Interessenten-Menü');
   g = await Kern.gast({ text: '📍 Anfahrt' });
   ok(g.ok && /Auf Hirtenberg 8/.test(g.nachrichten[0].text), 'H4 Gast: Menü-Knopf (Titel) → feste Antwort');
   g = await Kern.gast({ text: '🙋 Mit dem Team sprechen' });
