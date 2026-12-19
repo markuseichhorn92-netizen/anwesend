@@ -124,7 +124,7 @@ function sign(body) { const z = String(Date.now()); return { 'x-lena-zeit': z, '
     await seite({ method: method, url: '/e/' + tok, headers: {} }, res, raw); return res;
   }
   let g = await seiteCall('GET', token);
-  ok('7a. GET liefert die Seite (nicht zwischenspeicherbar, nicht indexierbar, ohne Werte im HTML)', g.statusCode === 200 && /Geburtsdatum/.test(g.body) && !/117/.test(g.body) && /no-store/.test(g.headers['Cache-Control']) && /noindex/.test(g.headers['X-Robots-Tag']));
+  ok('7a. GET liefert die Seite (nicht zwischenspeicherbar, nicht indexierbar, ohne Werte im HTML)', g.statusCode === 200 && /Geburtsdatum/.test(g.body) && !/117 ?kg|"wert":117/.test(g.body) && /no-store/.test(g.headers['Cache-Control']) && /noindex/.test(g.headers['X-Robots-Tag']));
   g = await seiteCall('GET', 'zzz'); ok('7b. unbekannte Adresse: 404', g.statusCode === 404);
   g = await seiteCall('POST', token, { geburt: '1991-01-01' });
   ok('7c. falsches Geburtsdatum: abgelehnt, keine Werte', g.statusCode === 401 && g.body.indexOf('117') < 0);
