@@ -152,6 +152,19 @@ module.exports = async function handler(req, res) {
           await require('../lib/waPtVorab').answer(memberId, v.id, msg.from, msg.text, PV.reply); handled++; continue;
         }
       }
+      // A-0481 Stoffwechselanalyse (WA_STOFFWECHSEL=markus|1): Vorbereitung + uVida-App-Link nach einer Buchung, feste Texte.
+      // Erste Antwort nach der Bestätigungs-/Erinnerungs-Vorlage → Paket bzw. Checkliste; „Termin verschieben" → normaler Termin-Weg.
+      if (process.env.WA_STOFFWECHSEL && process.env.WA_STOFFWECHSEL !== '0' && !(v.takeover && v.takeover.by)) {
+        let SW = null;
+        try { SW = await require('../lib/waStoffwechsel').turn({ phone: msg.from, text: msg.text, payload: msg.payload }); } catch (e) { SW = null; }
+        if (SW && (SW.handled || SW.vorab)) {
+          WAAssistant.waLog('stoffwechsel', { art: SW.handled ? 'antwort' : 'vorab' });
+          try { await require('../lib/opsStat').bump('wa_stoffwechsel_' + (SW.handled ? 'antwort' : 'vorab')); } catch (e) {}
+          await require('../lib/waStoffwechsel').answer(memberId, v.id, msg.from, SW.handled ? msg.text : null, SW.reply || SW.vorab);
+          if (SW.handled) { handled++; continue; }
+        }
+        if (SW && SW.question) msg.text = SW.question;
+      }
       // STOP/START/Opt-in-Code/Ja-Nein auf eine offene Frage: erledigt, ohne KI oder Team-Alarm.
       const jr = await Journeys.onInbound({ provider: 'twilio', phone: msg.from, text: msg.text, msgId: msg.id, name: msg.name, memberId: memberId, vorgangId: v.id });
       if (jr && jr.consumed) {
