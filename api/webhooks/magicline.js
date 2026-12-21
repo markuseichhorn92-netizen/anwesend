@@ -28,6 +28,7 @@ const W = require('../../lib/welcome');
 const NM = require('../../lib/newMembers');
 const MlEvents = require('../../lib/mlEvents');
 const WhLog = require('../../lib/mlWebhookLog');
+const TerminSofort = require('../../lib/terminSofort');   // A-0546 Sofort-Bestätigung (Warteschlange)
 // Lena Event Bus: Idempotenz (Replay-Schutz je Event) + Automationen – liegt UM die
 // bestehende Verarbeitung, ersetzt sie nicht. Ohne KV: kein Dedup, alles wie bisher.
 const FinnEvents = require('../../lib/finn/events');
@@ -347,10 +348,14 @@ async function handleWebhook(req, res, opts) {
       }
       // Studioweiter Termin-Feed (Live) aus den Buchungs-Webhooks.
       else if (type === 'APPOINTMENT_BOOKING_CREATED' || type === 'APPOINTMENT_BOOKING_UPDATED') {
+        // A-0546: neue Buchung zuerst nur als Nummer für die Sofort-Bestätigung einreihen (Schalter TERMIN_SOFORT,
+        // kein Open-API-Aufruf, höchstens 1,5 s). Bestätigt wird auf dem Host nach eigener Prüfung bei Magicline.
+        if (type === 'APPOINTMENT_BOOKING_CREATED') { try { const p = payloadOf(e); await TerminSofort.enqueue(e.entityId != null ? e.entityId : (p.bookingId || p.id)); } catch (eq) {} }
         action = (await onAppointmentUpsert(e)) ? 'appt_upsert' : 'appt_skip';
       }
       else if (type === 'APPOINTMENT_BOOKING_CANCELLED') {
         const p = payloadOf(e); const bid = e.entityId || p.bookingId || p.id || e.objectId;
+        if (bid != null) { try { await TerminSofort.dequeue(bid); } catch (eq) {} }   // A-0546: noch nicht abgeholt → raus
         if (bid != null) { await MlEvents.removeAppointment(bid); action = 'appt_removed'; }
       }
       // Live-Check-in-Feed („wer ist gerade da").

@@ -93,7 +93,7 @@ const O = (x) => Object.assign({ phone: NR, vorname: 'Anna', nachname: 'Muster',
   r = await PD.pruefen(O(), D0);
   const w = SENT[0];
   ok('5b. Fenster offen: ein Freitext an die Nummer, keine Mail', r.status === 'werte_gesendet' && r.weg === 'whatsapp_text' && SENT.length === 1 && w.k === 'text' && MAILS.length === 0, JSON.stringify(r));
-  ok('5c. Text ohne Messwerte, mit Link, Ablehnen-Hinweis und Haftungshinweis', !/117|43,5/.test(w.text) && /https:\/\/wa\.fit-inn-trier\.de\/e\/[a-f0-9]{48}/.test(w.text) && /Nein danke/.test(w.text) && /keine ärztliche Beratung/.test(w.text) && /Schätzwerte/.test(w.text), w.text);
+  ok('5c. Text ohne Messwerte, mit Link, Ablehnen-Hinweis und Haftungshinweis', !/117|43,5/.test(w.text.replace(/\/e\/[a-f0-9]{48}/g, '')) && /https:\/\/wa\.fit-inn-trier\.de\/e\/[a-f0-9]{48}/.test(w.text) && /Nein danke/.test(w.text) && /keine ärztliche Beratung/.test(w.text) && /Schätzwerte/.test(w.text), w.text);
   const m = /\/e\/([a-f0-9]{48})/.exec(w.text);
   const rec = await R.store.redisPipeline([['GET', 'ptergebnis:' + m[1]]]);
   ok('5d. Link-Eintrag vorhanden, Werte nur verschlüsselt', rec[0] && rec[0].indexOf('117') < 0 && rec[0].indexOf('"d":"v1.') > 0);
@@ -126,7 +126,7 @@ const O = (x) => Object.assign({ phone: NR, vorname: 'Anna', nachname: 'Muster',
   r = await PD.pruefen(O({ phone: '4915111110099', bid: 'D9010', customerId: '900002' }), D0);
   ok('8. Fenster zu, keine Vorlage: E-Mail', r.status === 'werte_gesendet' && r.weg === 'email' && SENT.length === s0 && MAILS.length === m0 + 1 && MAILS[m0].to === MAIL);
   const ab = JSON.stringify(MAILS[m0].absaetze);
-  ok('8a. Mail: kein Messwert, Link, Ablehn-Weg, Hinweis', !/117|43,5/.test(ab) && /\/e\/[a-f0-9]{48}/.test(ab) && /antworte einfach/.test(ab) && /keine ärztliche Beratung/.test(ab));
+  ok('8a. Mail: kein Messwert, Link, Ablehn-Weg, Hinweis', !/117|43,5/.test(ab.replace(/\/e\/[a-f0-9]{48}/g, '')) && /\/e\/[a-f0-9]{48}/.test(ab) && /antworte einfach/.test(ab) && /keine ärztliche Beratung/.test(ab));
   const SIDX = 'HX' + 'c'.repeat(32); process.env.PT_ERGEBNIS_DIREKT_SID = SIDX;
   r = await PD.pruefen(O({ phone: '4915111110055', bid: 'D9011', customerId: '900003' }), D0);
   const tp = SENT[SENT.length - 1];
