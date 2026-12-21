@@ -1088,6 +1088,7 @@
     try{ document.body.classList.add('rbMode'); }catch(e){}
     var K=rbKarten(B); rbTonStop();
     host.innerHTML='<div class="rbR"><div class="rbBal">'+K.map(function(){ return '<i><b></b></i>'; }).join('')+'</div><div class="rbKopf"><span>Fit-Inn Trier</span><span>'+esc(B.jahr)+'</span></div><div class="rbKarten">'+K.map(function(k,i){ return '<section class="rbK k-'+k.id+'" data-i="'+i+'">'+k.h+'</section>'; }).join('')+'</div><div class="rbTipp"><div></div><div></div></div>'+rbTonKnopf()+'</div>';
+    if(!S.rbGemessen){ S.rbGemessen=true; try{ if(typeof fiM==='function') fiM('rueckblick_gesehen',{art:rbSeite()?'seite':'link'}); }catch(e){} }   // Messung A-0549: einmal je Ansicht, ohne Daten
     var kt=host.querySelectorAll('.rbK'), bl=host.querySelectorAll('.rbBal i'), reduce=false;
     try{ reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
     if(window.__rbTimer) clearTimeout(window.__rbTimer);
@@ -1133,13 +1134,14 @@
       var post=function(o){ return api('/api/member/rueckblick',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)}); };
       if(m) m.textContent='Einen Moment …';
       post({codeAnfordern:true}).then(function(j){
+        try{ if(typeof fiM==='function') fiM('rueckblick_code',{art:(j&&j.ok)?'angefordert':'fehler'}); }catch(e){}   // Messung A-0549
         if(!(j&&j.ok)){ if(m) m.textContent=(j&&j.error==='zu_viele')?'Das waren zu viele Codes. Bitte versuch es später noch einmal oder frag an der Theke.':'Der Code konnte nicht gesendet werden. Bitte frag an der Theke.'; return; }
         box.innerHTML='<label for="rbCodeIn" style="display:block;width:100%;font-size:14px;margin-bottom:6px">Code aus der E-Mail an '+esc(j.hint||'deine Adresse')+'</label><input id="rbCodeIn" inputmode="numeric" autocomplete="one-time-code" maxlength="8" style="width:100%;height:52px;border-radius:14px;border:2px solid #ffffff55;background:#ffffff14;color:#fff;font-size:22px;letter-spacing:.3em;text-align:center"><button class="rbBtn pri" id="rbCodeOk" style="margin-top:12px">Bestätigen</button>';
         if(m) m.textContent='Der Code kommt meist innerhalb einer Minute und gilt 10 Minuten.';
         document.getElementById('rbCodeOk').onclick=function(){
           var c=(document.getElementById('rbCodeIn').value||'').trim(); if(!c) return;
           post({code:c}).then(function(r){
-            if(r&&r.ok){ S.rbCodeNoetig=false; S.rbCur=0; loadRueckblick(); }
+            if(r&&r.ok){ try{ if(typeof fiM==='function') fiM('rueckblick_code',{art:'bestaetigt'}); }catch(e){} S.rbCodeNoetig=false; S.rbCur=0; loadRueckblick(); }
             else if(m) m.textContent=r&&r.error==='falsch'?'Der Code stimmt nicht. Noch '+(r.versucheUebrig!=null?r.versucheUebrig:'einige')+' Versuche.':'Der Code ist abgelaufen oder ungültig. Bitte fordere einen neuen an.';
           }).catch(function(){ if(m) m.textContent='Das hat nicht geklappt. Bitte versuch es noch einmal.'; });
         };
@@ -1148,6 +1150,7 @@
     rbMail:function(){
       var b=document.getElementById('rbMailBtn'); if(!b) return;
       api('/api/member/rueckblick',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mailAnfordern:true})}).then(function(j){
+        try{ if(typeof fiM==='function') fiM('rueckblick_mail',{art:(j&&j.ok)?'ok':'fehler'}); }catch(e){}   // Messung A-0549
         b.textContent=(j&&j.ok)?'Per E-Mail unterwegs ✓':(j&&j.error==='schon_heute'?'Heute schon geschickt':'Das hat nicht geklappt – frag an der Theke');
       }).catch(function(){ b.textContent='Das hat nicht geklappt – frag an der Theke'; });
     },
