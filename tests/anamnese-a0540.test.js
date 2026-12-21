@@ -112,7 +112,7 @@ const VOLL = { ziele: ['kraft', 'ruecken', 'quatsch'], zielFrei: 'Wieder wandern
   const falsch = A._intern.entschluesseln(roh, crypto.createHash('sha256').update('anderer').digest());
   ok('falscher Schlüssel → nichts lesbar', falsch === null);
   ok('Einwilligung nachgewiesen (anamnese_link, ja)', CONSENTS.some((c) => c.typ === 'anamnese_link' && c.granted === true && c.id === 'c900000001'));
-  ok('MyWellness: nur Beschwerden (Knie re + Rücken), Vermerk mit Datum', MW.length === 2 && MW.every((x) => x.aktion === 'setzen' && /^Laut Anamnesebogen vom 21\.12\.2026/.test(x.vermerk)));
+  ok('MyWellness: nur Beschwerden (Knie re + Rücken), Vermerk mit Datum + Ampel + Trainer-Link', MW.length === 2 && MW.every((x) => x.aktion === 'setzen' && /^Laut Anamnesebogen vom 21\.12\.2026 🟡 – Details: https:\/\/.+team-anamnese\.html\?b=[a-zA-Z0-9]{16}\. Keine ärztliche Angabe\.$/.test(x.vermerk)));
   ok('MyWellness: nie Medikamente/Herz/Schwangerschaft', MW.every((x) => !/Blutdruck|Medikament|Herz|schwanger/i.test(JSON.stringify(x))));
   ok('Magicline: nur Ampel + Datum + Trainer-Link', MLR.length === 1 && /^🟡 Anamnese 21\.12\. · https:\/\/.+team-anamnese\.html\?b=[a-zA-Z0-9]{16}$/.test(MLR[0].body[0].value) && MLR[0].body[0].additionalInformationFieldId === 4711);
   ok('Magicline: keine Krankheitsangabe im Feld', !/Knie|Rücken|Medikament|Blutdruck/.test(MLR[0].body[0].value));
