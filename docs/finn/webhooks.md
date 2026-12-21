@@ -8,7 +8,8 @@
 - Auth: Shared Secret `MAGICLINE_WEBHOOK_KEY` (kommagetrennt mehrere erlaubt),
   Reihenfolge Pfad → Header (`x-api-key`, `x-webhook-secret`, `x-magicline-secret`) → `?key=`.
   Zeitkonstanter Vergleich. Kein Secret → 503, falscher Key → 401 + Zähler `_AUTH_REJECTED`.
-- Body-Formate: Einzel-Event, `{events:[]}`, `{notifications:[]}`, Array; max. 50 Events.
+- Body-Formate: offizielles Magicline-Format `{entityId, uuid, payload:[{type, timestamp(ms), content}]}` (Typ NUR in `payload[].type`, A-0543), Einzel-Event, `{events:[]}`, `{notifications:[]}`, Array, auch verschachtelt; max. 50 Events.
+- Protokoll (A-0543, `lib/mlWebhookLog.js`): je Meldung EINE Zeile `[magicline-webhook] {at,typ,aktion,n,felder,ids(Kurzhash)}` (+ `struktur` bis Tiefe 2 bei UNKNOWN), zusätzlich 7 Tage im KV `mlwh:proto:<Tag>`; `?health=1` → `protokoll.proTyp`. Keine Werte, keine Klartext-IDs.
 - Diagnose: `GET …?health=1` → `{ stats, feedReady, feed }`. **Muss erhalten bleiben** – FINN
   ergänzt nur einen Block `finn` (siehe unten).
 - Antwort immer `200 { ok, handled, summary:[{type, action}] }`.

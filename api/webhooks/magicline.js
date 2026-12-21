@@ -27,6 +27,7 @@ const crypto = require('node:crypto');
 const W = require('../../lib/welcome');
 const NM = require('../../lib/newMembers');
 const MlEvents = require('../../lib/mlEvents');
+const WhLog = require('../../lib/mlWebhookLog');
 // Lena Event Bus: Idempotenz (Replay-Schutz je Event) + Automationen – liegt UM die
 // bestehende Verarbeitung, ersetzt sie nicht. Ohne KV: kein Dedup, alles wie bisher.
 const FinnEvents = require('../../lib/finn/events');
@@ -63,15 +64,70 @@ function readBody(req) {
   });
 }
 
-// Magicline kann ein Einzel-Event, ein { events:[…] } oder ein Array schicken.
-function eventsFrom(body) {
-  if (Array.isArray(body)) return body;
-  if (body && Array.isArray(body.events)) return body.events;
-  if (body && Array.isArray(body.notifications)) return body.notifications;
-  return [body || {}];
+// Formen (alle werden auf flache Ereignisse { type, entityId, timestamp, content, uuid } gebracht):
+//  - offizielles Magicline-Format (Open-API-/Partner-Webhooks, Doku Sport Alliance):
+//    { entityId, uuid, payload: [ { type, timestamp, content } ] } – der Typ steht NUR in
+//    payload[].type, entityId/uuid im Umschlag (seit 21.12.2026 so live, A-0543)
+//  - ältere/eigene Formen: Einzel-Event { type, entityId, content }, { events:[…] },
+//    { notifications:[…] }, Array; ein Element darf selbst wieder einen payload-Umschlag haben.
+function flattenEnvelope(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x) || !Array.isArray(x.payload)) return [x || {}];
+  const items = x.payload.filter((p) => p && typeof p === 'object' && !Array.isArray(p));
+  if (!items.length) return [x];
+  const env = Object.assign({}, x); delete env.payload;
+  return items.map((p, i) => {
+    const e = Object.assign({}, env, p);
+    if (p.entityId == null && x.entityId != null) e.entityId = x.entityId;
+    // uuid gilt für den Umschlag: bei mehreren Ereignissen je Element eindeutig machen (Replay-Schutz).
+    if (p.uuid == null && x.uuid != null) e.uuid = items.length > 1 ? (String(x.uuid) + '#' + i) : x.uuid;
+    return e;
+  });
 }
-function typeOf(e) {
-  return String((e && (e.type || e.eventType || e.event || e.notificationType || e.name)) || '').toUpperCase();
+function eventsFrom(body) {
+  let list;
+  if (Array.isArray(body)) list = body;
+  else if (body && Array.isArray(body.events)) list = body.events;
+  else if (body && Array.isArray(body.notifications)) list = body.notifications;
+  else list = [body || {}];
+  const out = [];
+  list.forEach((x) => { flattenEnvelope(x).forEach((e) => out.push(e)); });
+  return out;
+}
+// Typ-Felder: type/eventType/notificationType wie bisher frei; die mehrdeutigen Felder
+// (event/name/topic/eventName/webhookType) nur, wenn der Wert wie ein Ereignisname aussieht
+// (z. B. CUSTOMER_CHECKIN) – `name` könnte sonst ein Personenname sein.
+// Ereignisname: ohne Leerzeichen, mit Trenner, einheitlich GROSS oder klein („CUSTOMER_CHECKIN“,
+// „customer.checkin“, „contract-created“) – „Anna-Lena“ oder „Erika Muster“ fallen durch.
+function looksLikeEvent(v) {
+  if (typeof v !== 'string') return false;
+  const s = v.trim();
+  if (!/^[A-Za-z][A-Za-z0-9]*([_.\-][A-Za-z0-9]+)+$/.test(s) || s.length > 80) return false;
+  return s === s.toUpperCase() || s === s.toLowerCase();
+}
+function normType(v) { return String(v == null ? '' : v).trim().replace(/[.\- ]+/g, '_').toUpperCase(); }
+function typeOf(e, headerType) {
+  if (!e || typeof e !== 'object') return '';
+  for (const f of ['type', 'eventType', 'notificationType']) {
+    if (typeof e[f] === 'string' && e[f].trim()) return normType(e[f]);
+  }
+  for (const f of ['event', 'eventName', 'topic', 'webhookType', 'name']) {
+    if (looksLikeEvent(e[f])) return normType(e[f]);
+  }
+  return looksLikeEvent(headerType) ? normType(headerType) : '';
+}
+function headerTypeOf(req) {
+  const h = (req && req.headers) || {};
+  return h['x-webhook-event'] || h['x-event-type'] || h['x-magicline-event'] || h['x-webhook-type'] || '';
+}
+// Zeitstempel: Magicline schickt payload[].timestamp in Millisekunden (Zahl); ISO-Texte auch.
+function timeMsOf(e, p) {
+  const c = [p.checkinDateTime, p.dateTime, p.timestamp, e.timestamp];
+  for (const v of c) {
+    if (v == null || v === '') continue;
+    if (typeof v === 'number' || /^\d{9,}$/.test(String(v))) { const n = Number(v); return n < 1e12 ? n * 1000 : n; }
+    const t = Date.parse(v); if (t) return t;
+  }
+  return Date.now();
 }
 // Kunden-ID bestimmen. Laut offizieller Magicline-Doku ist bei Kunden-/Vertrags-
 // Events die customerId gleich `entityId` (Zusatzdaten stehen unter `content`,
@@ -246,8 +302,10 @@ async function handleWebhook(req, res, opts) {
         const caps = await Cap.status();
         finn = { events: await FinnEvents.stats(10), capabilities: { ok: caps.filter((c) => c.light === 'green').map((c) => c.scope), forbidden: caps.filter((c) => c.light === 'red').map((c) => c.scope), unknown: caps.filter((c) => c.light === 'yellow').length }, mockRequestedInProd: ML.mockRequestedInProd() };
       } catch (e) { finn = { error: 'unavailable' }; }
+      // Protokoll (A-0543): Zähler je Typ der letzten 7 Tage + letzte Zeilen (ohne Personendaten).
+      let protokoll = null; try { protokoll = await WhLog.summary7d(10); } catch (e) { protokoll = { error: 'unavailable' }; }
       res.statusCode = 200;
-      return res.end(JSON.stringify({ ok: true, health: true, feedReady: !!MlEvents.hasStore, stats: stats, feed: { apptsAround30d: appts, checkinsStored: checkins, presentToday: present }, finn: finn }));
+      return res.end(JSON.stringify({ ok: true, health: true, feedReady: !!MlEvents.hasStore, stats: stats, feed: { apptsAround30d: appts, checkinsStored: checkins, presentToday: present }, protokoll: protokoll, finn: finn }));
     }
     res.statusCode = 405; return res.end(JSON.stringify({ ok: false, error: 'method_not_allowed' }));
   }
@@ -258,9 +316,12 @@ async function handleWebhook(req, res, opts) {
   const body = await readBody(req);
   const events = eventsFrom(body).slice(0, MAX_EVENTS);
   const summary = [];
+  const ids = [];   // nur fürs Protokoll – dort ausschließlich als Kurzhash
+  const hType = headerTypeOf(req);
 
   for (const e of events) {
-    const type = typeOf(e);
+    const type = typeOf(e, hType);
+    if (e && e.entityId != null) ids.push(e.entityId);
     let action = 'ignored';
     try { await MlEvents.bumpStat(type || 'UNKNOWN'); } catch (e0) {}
     // Replay-Schutz: dasselbe Event (Id bzw. Typ+Entität+Zeitstempel) läuft nur einmal
@@ -290,8 +351,12 @@ async function handleWebhook(req, res, opts) {
       // Live-Check-in-Feed („wer ist gerade da").
       else if (type === 'CUSTOMER_CHECKIN') {
         const cid = customerIdOf(e); const p = payloadOf(e);
-        if (cid) { const nm = await checkinName(cid, p); await MlEvents.recordCheckin({ customerId: cid, memberName: nm, atMs: Date.parse(p.checkinDateTime || p.dateTime || p.timestamp || '') || Date.now() }); action = 'checkin'; }
+        if (cid) { const nm = await checkinName(cid, p); await MlEvents.recordCheckin({ customerId: cid, memberName: nm, atMs: timeMsOf(e, p) }); action = 'checkin'; }
       }
+      // Check-out (manuell/automatisch) und Partner-Lebenszyklus: quittiert, damit sie im
+      // Protokoll als bekannt zählen (bei AUTOMATIC_CUSTOMER_CHECKOUT ist entityId die Studio-Id).
+      else if (type === 'CUSTOMER_CHECKOUT' || type === 'AUTOMATIC_CUSTOMER_CHECKOUT') { action = 'checkout_noted'; }
+      else if (type === 'PARTNER_INTEGRATION_ACTIVATED' || type === 'PARTNER_INTEGRATION_DEACTIVATED') { action = 'partner_noted'; }
       // Neuer Kunde/Interessent -> in die Team-Lead-Pipeline übernehmen.
       else if (type === 'CUSTOMER_CREATED') {
         const cid = customerIdOf(e);
@@ -318,8 +383,8 @@ async function handleWebhook(req, res, opts) {
     summary.push({ type: type || null, action: action });
   }
 
-  // Kompakte, NICHT personenbezogene Log-Zeile (nur Typ/ID/Aktion) für die Vercel-Logs.
-  try { console.log('[magicline-webhook]', JSON.stringify(summary)); } catch (e) {}
+  // EINE datensparsame Protokollzeile je Meldung (Container-Log + 7 Tage KV), siehe lib/mlWebhookLog.
+  try { await WhLog.record(body, summary, ids); } catch (e) {}
 
   res.statusCode = 200;
   return res.end(JSON.stringify({ ok: true, handled: summary.length, summary: summary }));
@@ -327,3 +392,4 @@ async function handleWebhook(req, res, opts) {
 
 module.exports = function handler(req, res) { return handleWebhook(req, res); };
 module.exports.handleWebhook = handleWebhook;
+module.exports._intern = { eventsFrom, typeOf, customerIdOf, timeMsOf };
