@@ -338,7 +338,12 @@ async function handleWebhook(req, res, opts) {
       // NUR echter Vertragsabschluss -> Willkommens-/Zugangs-Mail (mit Dedup) + „Neue Mitglieder".
       if (type === 'CONTRACT_CREATED') {
         const cid = customerIdOf(e);
-        if (cid) { const r = await W.sendAccessInfoOnce(cid); action = r.sent ? 'welcome_sent' : ('welcome_' + (r.reason || 'skip')); try { await NM.recordJoin(cid); } catch (e3) {} }
+        // A-0547: Bestandsmitglieder (Tarifwechsel/Folgevertrag) bekommen keine Willkommensmail und landen nicht in „Zuletzt beigetreten“.
+        if (cid) {
+          const r = W.welcomeForContract ? await W.welcomeForContract(cid) : await W.sendAccessInfoOnce(cid);
+          action = r.sent ? 'welcome_sent' : ('welcome_' + (r.reason || 'skip'));
+          if (r.neu !== false) { try { await NM.recordJoin(cid); } catch (e3) {} }
+        }
       }
       // Studioweiter Termin-Feed (Live) aus den Buchungs-Webhooks.
       else if (type === 'APPOINTMENT_BOOKING_CREATED' || type === 'APPOINTMENT_BOOKING_UPDATED') {

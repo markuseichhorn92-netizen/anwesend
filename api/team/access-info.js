@@ -44,6 +44,7 @@ module.exports = async function handler(req, res) {
   }
 
   const r = await W.sendAccessInfoMail(id);
+  if (r.sent && W.markWelcomed) { try { await W.markWelcomed(id); } catch (e) {} }   // A-0547: Webhook danach nicht doppelt
   res.statusCode = 200;
   return res.end(JSON.stringify({
     ok: !!r.sent,
