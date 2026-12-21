@@ -86,9 +86,19 @@
 
   <p class="fuss"><a href="/impressum">Impressum</a> · Fit-Inn Trier</p>
 </main>
+<!-- Besucher-Messung (A-0549): cookielos, gleiche Domain, nur Zähler ohne Angaben aus dem Formular -->
+<script defer src="/_m/m.js" data-website-id="741f44d3-e98d-4737-9234-334cba697da8"></script>
 <script>
 (function(){
   'use strict';
+  // Messung: nur feste Namen und feste Arten – NIE E-Mail, Geburtsdatum, Token oder Texte übergeben. Ohne Lader (Werbeblocker, /_m/ tot) passiert nichts.
+  var MQ=[], MT=0;
+  function mess(name,art){ MQ.push([name,art?{art:art}:{}]); mFlush(); }
+  function mFlush(){
+    if(!window.fiMess){ if(!MT){ var n=0; MT=setInterval(function(){ if(window.fiMess||++n>60){ clearInterval(MT); MT=0; if(window.fiMess) mFlush(); else MQ.length=0; } },250); } return; }
+    while(MQ.length){ var e=MQ.shift(); try{ window.fiMess(e[0],e[1]); }catch(x){} }
+  }
+  mess('rueckblick_seite');
   var f=document.getElementById('f'), em=document.getElementById('email'), dob=document.getElementById('dob'), hp=document.getElementById('hp'),
       err=document.getElementById('err'), go=document.getElementById('go'), lade=document.getElementById('lade'), balken=document.getElementById('balken'), satz=document.getElementById('ladeSatz');
   var t0=Date.now(), busy=false, timer=null, reduce=false;
@@ -112,8 +122,8 @@
   f.addEventListener('submit',function(ev){
     ev.preventDefault(); if(busy) return; err.hidden=true; err.style.borderColor='';
     var e=em.value.trim(), d=dob.value.trim();
-    if(!e||e.indexOf('@')<1||!/^\d{2}\.\d{2}\.\d{4}$/.test(d)){ zeigeFehler('Bitte gib deine E-Mail-Adresse und dein Geburtsdatum ein (TT.MM.JJJJ).'); (e?dob:em).focus(); return; }
-    busy=true; go.disabled=true; ladeStart();
+    if(!e||e.indexOf('@')<1||!/^\d{2}\.\d{2}\.\d{4}$/.test(d)){ mess('rueckblick_antwort','eingabe'); zeigeFehler('Bitte gib deine E-Mail-Adresse und dein Geburtsdatum ein (TT.MM.JJJJ).'); (e?dob:em).focus(); return; }
+    busy=true; go.disabled=true; ladeStart(); mess('rueckblick_anfrage');
     var kontroll=new AbortController(), abbruch=setTimeout(function(){ kontroll.abort(); },70000);
     fetch('/api/rueckblick-anfrage',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:kontroll.signal,
       body:JSON.stringify({email:e,dob:d,hp:hp.value,dauerMs:Date.now()-t0})})
@@ -121,17 +131,17 @@
       .then(function(j){
         clearTimeout(abbruch);
         if(j&&j.ok&&j.token){
-          balken.style.width='100%'; satz.textContent='Fertig! Los geht’s …';
+          mess('rueckblick_antwort','sofort'); balken.style.width='100%'; satz.textContent='Fertig! Los geht’s …';
           try{ sessionStorage.setItem('fi_rb_seite','1'); sessionStorage.setItem('fi_task',JSON.stringify({t:j.token,scope:'rueckblick',sub:'',go:j.go||'home',exp:Date.now()+(Math.max(60,+j.ttlSec||1800))*1000})); }
           catch(x){ zurueck(); zeigeFehler('Dein Browser erlaubt gerade keine Sitzung. Bitte öffne die Seite ohne privaten Modus noch einmal.'); return; }
           setTimeout(function(){ location.replace('/mitglieder'); },reduce?200:700);
           return;
         }
         zurueck();
-        if(j&&j.ok&&j.mail){ zeigeFehler(j.message); err.style.borderColor='#3FB8AF'; return; }
-        zeigeFehler((j&&j.message)||'Das hat gerade nicht geklappt. Bitte versuch es gleich noch einmal.');
+        if(j&&j.ok&&j.mail){ mess('rueckblick_antwort','mail'); zeigeFehler(j.message); err.style.borderColor='#3FB8AF'; return; }
+        mess('rueckblick_antwort','fehler'); zeigeFehler((j&&j.message)||'Das hat gerade nicht geklappt. Bitte versuch es gleich noch einmal.');
       })
-      .catch(function(){ clearTimeout(abbruch); zurueck(); zeigeFehler('Das hat gerade nicht geklappt. Bitte versuch es gleich noch einmal.'); });
+      .catch(function(){ clearTimeout(abbruch); mess('rueckblick_antwort','fehler'); zurueck(); zeigeFehler('Das hat gerade nicht geklappt. Bitte versuch es gleich noch einmal.'); });
   });
 })();
 </script>
