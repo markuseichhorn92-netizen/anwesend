@@ -1,13 +1,14 @@
 # Ergebnisse nach dem Probetraining: Seite, E-Mail, WhatsApp
 
-Stand 22.12.2026 (A-0575). Nach dem Probetraining bekommt der Kunde einen persönlichen Link. Dahinter stehen seine
-Kraft- und Körperwerte, jeder mit „Was bedeutet das?“ und „Was kannst du tun?“.
+Stand 22.12.2026 (A-0575, Einschätzung A-0577). Nach dem Probetraining bekommt der Kunde einen persönlichen Link. Dahinter stehen seine
+Kraft- und Körperwerte, jeder mit Einschätzung, „Was bedeutet das?“ und „Was kannst du tun?“. Oben steht „Dein Gesamtbild“.
 
 ## Wo ändere ich was?
 
 | Was | Datei |
 |---|---|
 | **Erklärungen und Tipps je Wert, Quellen** | `lib/ptErklaerungen.js` |
+| **Noten, Bereiche, Gesamtbild, Quellen dazu** | `lib/ptEinschaetzung.js` (rechnet auf dem Server) |
 | Aufbau der Karten, Balken, BMI-Skala | `lib/ptErgebnisAnsicht.js` (läuft im Browser des Kunden, ES5) |
 | Gestaltung der Seite, Abfrage des Geburtsdatums | `lib/ptErgebnisSeite.js` |
 | Logo und Foto der Seite (eingebettet) | `lib/ptErgebnisBilder.js` |
@@ -19,19 +20,28 @@ Kommt ein Messwert oder Gerät dazu, schlägt `tests/pt-erklaerungen-a0575.test.
 zeigt die Seite einen neutralen Ersatztext. Die Meta-Vorlage `fi_pt_ergebnis_direkt_v1` gehört nicht hierher: Ein
 geänderter Text wäre eine neue Vorlage mit neuer Freigabe.
 
-## Einordnung ohne Einstufung
+## Einschätzung (A-0577)
 
-Markus hat mit A-0518 entschieden: keine Bewertung und kein Richtbereich im Report, das macht ein Trainer im Gespräch.
-A-0575 wünscht eine Einordnung je Wert. Beides zusammen heißt:
+Markus hat am 22.12.2026 zu Version 1 geschrieben, dass er auch eine Einschätzung haben will. Damit gilt die Regel aus
+A-0518 („keine Bewertung im Report“) nur noch für die Einstufung von Technogym: Die passt bei Probetrainings nicht und
+wird weiter nirgends übernommen. Die Noten kommen aus eigenen Regeln mit Quelle.
 
-- **Kraft:** Balken im Verhältnis zum eigenen höchsten Wert. Bei nur einem Gerät kein Balken.
-- **Körperfett, Muskelmasse, Körperwasser:** Balken als Anteil am eigenen Gewicht. Aus kg oder Litern nur, wenn das
-  Gewicht vom selben Tag ist.
-- **BMI:** einfarbige Skala mit den WHO-Marken 18,5 / 25 / 30 und einem Zeiger. Die Karte nennt keine eigene Stufe.
-  Unter 18 steht dort ein Hinweis statt der Skala, ohne bekanntes Alter nichts.
-- **Viszeralfett, Grundumsatz, Gewicht:** nur Text. Für das Viszeralfett gibt es keine belegte Skala des Geräts.
+| Wert | Bereich | Braucht |
+|---|---|---|
+| BMI | 18,5 bis unter 25, ab 30 „Ausbaufähig“ | ab 18 Jahren |
+| Körperfett | nach Geschlecht und Alter (Gallagher) | Geschlecht, ab 20 Jahren |
+| Skelettmuskeln | Durchschnitt 38 % (Männer), 31 % (Frauen), 3 Punkte Spielraum | Geschlecht, Gewicht vom selben Tag |
+| Körperwasser | 50 bis 65 % (Männer), 45 bis 60 % (Frauen), sonst 45 bis 65 % | ab 18 Jahren |
+| Viszeralfett | unter 10 gut, 10 bis 12 ohne Note, ab 13 „Ausbaufähig“ | ab 18 Jahren |
+| Gewicht, Grundumsatz | nie eine Note | |
+| Kraft | keine Norm. Nur Brustpresse und Rudern werden miteinander verglichen | beide vom selben Tag |
 
-Keine Ampel: Rot, Gelb und Grün wären eine Bewertung.
+- Fehlt eine Angabe oder ist ein Wert nicht plausibel, steht dort „Ohne Note“ mit dem Grund.
+- Körperfett, Viszeralfett und BMI zählen im Gesamtbild als ein Thema, Körperwasser zählt gar nicht.
+- Liegen BMI oder Körperfett unter dem Bereich, rät die Seite zum Aufbauen und nennt die Arztpraxis.
+- **Eigene Setzungen ohne Fundstelle** (im Code mit `eigen` markiert, ein Trainer sollte sie prüfen): die 3 Punkte
+  Spielraum bei den Muskeln und die Grenze von zwei Dritteln zwischen Brustpresse und Rudern.
+- Ohne Einschätzung (Fehler) zeigt die Seite Werte und Erklärungen wie in A-0575.
 
 ## Link und Datenschutz (nicht lockern)
 
@@ -41,7 +51,11 @@ Keine Ampel: Rot, Gelb und Grün wären eine Bewertung.
   oder im Protokoll.
 - Die Seite lädt nichts von fremden Servern (CSP in `api/pt-ergebnis.js`). Deshalb sind Logo und Foto eingebettet, und
   die Quellen stehen nur hier.
-- Das Alter für die BMI-Skala rechnet der Browser aus dem eingegebenen Datum aus. Es wird nicht gespeichert.
+- Das Alter wird bei jedem Öffnen aus dem eingegebenen Datum berechnet und nicht gespeichert.
+- Das Geschlecht fragt der Server bei jedem Öffnen in Magicline ab, erst nach dem richtigen Geburtsdatum und nur, wenn
+  Körperwerte da sind. Es wird nicht gespeichert oder protokolliert. Dauert das länger als 2,5 Sekunden, fehlen nur die
+  Noten, die es brauchen.
+- Die E-Mail kündigt die Einschätzung für alle gleich an. Sie nennt nie eine Note oder einen Wert.
 
 ## Quellenlage
 
@@ -50,8 +64,8 @@ seine Kürzel.
 
 **Nicht belegt, deshalb nicht behauptet:**
 
-- Was die Viszeralfett-Kennzahl des Geräts genau bedeutet und welcher Bereich üblich ist.
-- Normwerte für Körperfett. Die Seite nennt keine.
+- Welche der beiden Hersteller-Skalen für das Viszeralfett unser Gerät nutzt. Deshalb gibt es zwischen 10 und 12 keine Note.
+- Kraft-Normen für die Biostrength-Geräte.
 - Wie das Gerät die Kraft für eine Wiederholung ausrechnet.
 
 **Eigene Formulierungen ohne Fundstelle:** die Alltagsbeispiele bei den Geräten, die Tipps „passt gut dazu“ und der
@@ -59,5 +73,5 @@ Text zur Kniebeuge (nicht im ausgewerteten Technogym-Katalog). Ein Trainer sollt
 
 ## Prüfen
 
-`tests/pt-erklaerungen-a0575.test.js` (Tabelle und Aufbau), `tests/pt-ergebnis-mail-a0575.test.js` (E-Mail),
+`tests/pt-einschaetzung-a0577.test.js` (Noten, Gesamtbild, Schnittstelle), `tests/pt-erklaerungen-a0575.test.js` (Tabelle und Aufbau), `tests/pt-ergebnis-mail-a0575.test.js` (E-Mail),
 dazu die älteren `tests/pt-ergebnis-*.test.js`, `tests/pt-direkt-a0517.test.js` und `tests/pt-ohne-einstufung-a0518.test.js`.
