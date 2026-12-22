@@ -98,8 +98,9 @@ const WERTE = { koerper: { kategorien: [{ name: 'Körperzusammensetzung', werte:
   ok(/^v1\./.test(roh) && roh.indexOf('Stratege') < 0 && roh.indexOf('Testa') < 0, 'im Speicher nur verschlüsselt');
   ok(JSON.stringify(await SP.lesen(MID)) === JSON.stringify(voll), 'entschlüsselt identisch');
   process.env.BERICHT_KEY = 'ein-ganz-anderer-schluessel-0482';
+  const webhookAlt = process.env.MAGICLINE_WEBHOOK_KEY; process.env.MAGICLINE_WEBHOOK_KEY = 'auch-ein-ganz-anderer-schluessel';   // A-0560: Lesen probiert auch den abgeleiteten Schlüssel
   ok((await SP.lesen(MID)) === null, 'falscher Schlüssel → nichts lesbar');
-  delete process.env.BERICHT_KEY;
+  delete process.env.BERICHT_KEY; process.env.MAGICLINE_WEBHOOK_KEY = webhookAlt;
   ok(!(await SP.istAbgemeldet(MID)), 'zuerst nicht abgemeldet');
   ok(await SP.abmelden(MID) && (await SP.lesen(MID)) === null && (await SP.istAbgemeldet(MID)), '„Keinen Rückblick mehr“: gelöscht + Merker');
   ok((await MR.store.redisPipeline([['GET', 'rueckblick:aus:' + MID]]))[0] === '1', 'Merker ohne Inhalt');
