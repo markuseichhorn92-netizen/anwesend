@@ -109,6 +109,10 @@ const texte = () => sent.map((s) => s.text + ' ' + JSON.stringify(s.buttons || '
   a = await ruf('id=1211232710&days=1&start=2027-01-29'); ok(a.j.ok && a.j.slots.length === ZEITEN.length && a.j.type.id === '1211232710', '1o Schnittstelle: Startdatum');
   a = await ruf('id=1211232710&days=1&start=2020-01-01'); ok(a.j.ok && a.j.tage[0] >= '2026-12-22', '1p Vergangenheit → heute');
 
+  process.env.WA_BUCHUNG_SICHER = '1';
+  const bs = await require('../lib/buchungSicher').buchen(async (m, p) => (/bookable/.test(p) ? { ok: true, types: ARTEN } : { ok: false, error: 'kalender', slots: [] }), { bookableAppointmentId: '1211232710', startDateTime: '2027-01-29T09:30:00+01:00' }, { jetzt: JETZT });
+  ok(!bs.ok && bs.grund === 'technik', '1q Buchung: Kalenderfehler ist nicht „nicht frei“'); delete process.env.WA_BUCHUNG_SICHER;
+
   // ── (2)+(3) Absage nur für wirklich gelesene Tage ──
   await neu();
   await finde({ typeId: '1211232710', title: 'Inbody', startDate: '2027-01-18', days: 3 });   // gelesen 18.–23.01., 29.01. NICHT dabei
