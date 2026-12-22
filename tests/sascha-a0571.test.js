@@ -163,6 +163,8 @@ const texte = () => sent.map((s) => s.text + ' ' + JSON.stringify(s.buttons || '
   ok(u.text === 'Der 29.01. ist ein **Freitag**. Da haben wir ab 9:30 Uhr offen.' && !u.stopp, '5b falscher Wochentag in der Korrektur wird berichtigt ' + u.aktion);
   fassung = 'Mittwoch passt: Der 29.01. ist ein Mittwoch.'; u = await UL.pruefe({ memberId: ID, text: 'Der 29.01. ist ein Freitag.', author: 'Lena' });
   ok(!/29\.01\. ist ein Mittwoch/.test(u.text), '5c nicht eindeutig → Fassung gilt nicht');
+  fassung = 'So machen wir das: Sonntag, den 29.01. um 9:30 Uhr.'; u = await UL.pruefe({ memberId: ID, text: 'Am 29.01. um 9:30 Uhr.', author: 'Lena' });
+  ok(/^So machen wir das: Freitag, den 29\.01\./.test(u.text), 'R9 „So“ am Satzanfang bleibt ' + u.text);
   UL.endTurn(ID); delete process.env.WA_UEBERLENA; AI.messagesRaw = async () => ({ ok: false, error: 'aus' });
 
   // ── (6) Tag + Uhrzeit im Termin-Gespräch → Termin-Agent, nicht der Werte-Weg ──
@@ -198,12 +200,47 @@ const texte = () => sent.map((s) => s.text + ' ' + JSON.stringify(s.buttons || '
   denkt = 0;
 
   // ── (9) Verschiebewunsch ohne Termin im System → Team ──
-  await neu(); antwort = 'Ich sehe gerade keine gebuchten Termine bei dir. Vielleicht hast du noch gar nicht gebucht?';
+  await neu(); await Tools.get('list_appointments').run(member, {}); antwort = 'Ich sehe gerade keine gebuchten Termine bei dir. Vielleicht hast du noch gar nicht gebucht?';
   await rede('Ich habe morgen einen Termin für eine Analyse und bin erkältet. Kann ich den verschieben?', []);
   ok(sent.length === 1 && /ans Team weitergegeben/.test(sent[0].text) && !/noch gar nicht gebucht/.test(sent[0].text) && alarme.length === 1, '9a ehrlich + Team wirklich benachrichtigt');
   await rede('Ich möchte den Termin verschieben', []); ok(alarme.length === 1, '9b Team nur einmal');
   await neu(); await rede('Habe ich einen Termin?', []); ok(alarme.length === 0 && /keine gebuchten Termine/.test(sent[0].text), '9c reine Auskunft bleibt');
   const la = await Tools.get('list_appointments').run(member, {}); ok(la.ok && la.info && /handoff_to_team/.test(la.info.hinweis), '9d Hinweis für das Modell');
+
+  // ── (R) Review-Befunde ──
+  await neu(); await Tools.get('list_appointments').run(member, {}); TP.vermerke(ID, 'geaendert');
+  antwort = 'Dein Termin ist abgesagt. Du hast jetzt keine weiteren Termine gebucht.';
+  await rede('Ich muss meinen Termin morgen leider absagen', []); ok(alarme.length === 0 && /ist abgesagt/.test(sent[0].text), 'R1 nach echter Absage bleibt die Bestätigung');
+  await neu();
+  const HARMLOS = ['Für das freie Training brauchst du keinen Termin, das ist während der Öffnungszeiten immer möglich.', 'Die Sauna ist am Montag leider nicht verfügbar.', 'Das Angebot ist leider schon weg, es galt nur bis Sonntag.',
+    'Freitag ab 9:30 Uhr ist es meist nicht voll belegt.', 'Du hast noch keinen Termin bei uns, möchtest du mehr erfahren?', 'Du hast jetzt keine weiteren Termine gebucht.', 'Am Freitag ist abends oft alles voll.', 'In den nächsten 14 Tagen sehe ich keinen Termin bei dir.', 'Am Sonntag ist nach 15 Uhr kein Training mehr möglich.'];
+  for (const t of HARMLOS) ok(!(await TP.guard(ID, t)).blocked, 'R2 harmlos: ' + t);
+  await finde({ typeId: '1211232710', startDate: '2027-01-29', days: 1 });
+  for (const t of HARMLOS.filter((x) => !/alles voll/.test(x))) ok(!(await TP.guard(ID, t)).blocked, 'R2b harmlos auch im Termin-Gespräch: ' + t);
+  for (const t of ['Leider ist schon alles ausgebucht.', 'Da ist leider nichts mehr frei.', 'Am Freitag ist leider alles voll.', 'Am Freitag gibt es leider keine Termine.', 'Am 05.02. habe ich leider keinen Termin für dich.', 'Am 05.02. um 9:30 Uhr ist leider nicht verfügbar.'])
+    ok((await TP.guard(ID, t)).blocked, 'R3 falsche Absage gestoppt: ' + t);
+  for (const t of ['Ja, 10 Uhr passt, ich melde mich dann an der Theke', 'Ja buch das. Wenn was ist, melde ich mich nochmal', 'Ich melde mich bei euch ab, ich möchte kündigen', 'Der erste passt, ich melde mich dann']) ok(!EK.meldetSich(t), 'R4 kein Abschied: ' + t);
+  ok(EK.meldetSich('Passt leider nicht, ich melde mich wieder') && !EK.meldetSich('Ich melde mich wieder', ['Ich melde mich wieder']), 'R4b');
+  await neu(); await finde({ typeId: '1210192880', startDate: '2027-01-04', days: 1 }); await finde({ typeId: '1211232710', startDate: '2027-01-29', days: 1 });
+  slotRufe = []; g = await TP.guard(ID, 'Am 05.01. um 12:15 Uhr ist frei.');
+  ok(g.blocked && slotRufe.length === 1 && (await KV.getJSON(TP.TAGE_KEY(ID))).art.id === '1211232710', 'R6 erfundene Zeit → der Tag wird für die besprochene Terminart nachgelesen');
+  { // gleicher Tag, zwei Terminarten im Speicher: angeboten wird nur die besprochene
+    const gemischt = [{ start: '2027-01-05T08:00:00+01:00', end: '2027-01-05T09:00:00+01:00', a: '1210192880' }, { start: '2027-01-05T10:30:00+01:00', end: '2027-01-05T11:30:00+01:00', a: '1211232710' }];
+    const alt = TP.alternativen({ slots: gemischt, jetzt: JETZT, abfrage: { art: { id: '1211232710', title: 'x' }, tage: {} } }, []);
+    ok(alt.length === 1 && /10:30/.test(alt[0]), 'R6 Alternativen nur aus der besprochenen Terminart ' + JSON.stringify(alt));
+  }
+  await neu(); await finde({ typeId: '1211232710', startDate: '2027-02-03', days: 1 }); slotRufe = [];
+  g = await TP.guard(ID, 'Für die Trainingsplanung ist am 04.02. leider nichts frei.'); ok(g.blocked && slotRufe.length === 1 && (await KV.getJSON(TP.TAGE_KEY(ID))).art.id === '1210192880', 'R6b Absage nennt andere Terminart → diese wird gelesen');
+  process.env.WA_BUCHUNG_SICHER = '1';
+  const b7 = await require('../lib/buchungSicher').buchen(async (m, p) => (/bookable/.test(p) ? { ok: true, types: ARTEN } : { ok: true, lueckenhaft: true, tage: ['2027-01-25'], slots: [{ start: '2027-01-25T09:30:00+01:00', end: '2027-01-25T10:30:00+01:00', instructorIds: [] }] }), { bookableAppointmentId: '1211232710', startDateTime: '2027-01-29T09:30:00+01:00' }, { jetzt: JETZT });
+  ok(b7.grund === 'technik', 'R7 Wunschtag nicht lesbar'); delete process.env.WA_BUCHUNG_SICHER;
+  { // R5: schnelles Foto darf laufenden Text nicht aus der Schlange werfen
+    await neu(); maxLaufend = 0; laufend = 0; antwort = 'ok'; denkt = 200;
+    const A1 = rede('Erster langer Text von mir', []); await new Promise((r2) => setTimeout(r2, 20));
+    const F = WA.handleInbound({ req: { headers: {} }, memberId: ID, msg: { from: '49150000000', text: '', id: 'f1', image: { data: 'x', mediaType: 'image/jpeg' } }, vorgang: null });
+    await F; await Promise.all([A1, rede('Dritter Text von mir danach', [])]); denkt = 0;
+    ok(maxLaufend === 1, 'R5 Text C wartet weiter auf Text A');
+  }
 
   // Kalender kaputt im echten Versandweg: Team wird benachrichtigt
   await neu(); await finde({ typeId: '1211232710', startDate: '2027-01-25', days: 1 }); kalenderKaputt = true;
