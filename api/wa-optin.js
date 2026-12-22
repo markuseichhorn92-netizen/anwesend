@@ -6,6 +6,7 @@
  * (Header x-optin-secret = WA_OPTIN_SECRET). Ohne gesetztes Geheimnis ist der Endpunkt aus (503).
  * Body: { email, phone, checked:true, src? }. Antwort ohne Rufnummer.
  * A-0594: { phone, nachfassen:'A'|'B' } speichert nur die Einwilligung für die Nachfrage nach einem verpassten Probetraining.
+ * A-0598: { kontakt:{ id, vorname, kanal, wert, ja, src } | { id, stand } } = „Kontakt zuerst“ (lib/kontaktZuerst.js), eigenes Limit.
  */
 
 const crypto = require('node:crypto');
@@ -29,8 +30,13 @@ module.exports = async function handler(req, res) {
   if (secret.length < 16) return J({ ok: false, error: 'off' }, 503);
   if (!same(req.headers['x-optin-secret'] || '', secret)) return J({ ok: false, error: 'unauthorized' }, 401);
   const M = require('../lib/members');
-  if (!(await M.rateLimit('wa-optin', 120, 3600))) return J({ ok: false, error: 'rate' }, 429);
   const b = await readBody(req);
+  if (b.kontakt !== undefined) {
+    if (!(await M.rateLimit('kontakt-zuerst', 300, 3600))) return J({ ok: false, error: 'rate' }, 429);
+    const k = await require('../lib/kontaktZuerst').annehmen(b.kontakt);
+    return J({ ok: k.ok, error: k.error }, k.ok ? 200 : (k.error === 'store_failed' ? 500 : 400));
+  }
+  if (!(await M.rateLimit('wa-optin', 120, 3600))) return J({ ok: false, error: 'rate' }, 429);
   if (b.nachfassen !== undefined) {
     const n = await require('../lib/journeys/optin').recordNachfassen({ phone: b.phone, variante: b.nachfassen });
     return J(n, n.ok ? 200 : (n.error === 'store_failed' ? 500 : 400));
