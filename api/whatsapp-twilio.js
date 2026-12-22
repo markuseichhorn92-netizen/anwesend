@@ -110,6 +110,14 @@ module.exports = async function handler(req, res) {
       const firstContact = !open;
       let v = open || await createWaVorgang(memberId, msg.from, msg.name, snapshot);
       if (!v) continue;
+      // A-0576: Abmeldung ist die ALLERERSTE Prüfung – vor Rückblick, Nachfassen, Vorab-Fragen, Ergebnissen und jedem anderen Ablauf.
+      if (msg.text) {
+        let ab = null;
+        try { ab = await Journeys.abmeldung({ provider: 'twilio', phone: msg.from, text: msg.text, payload: msg.payload, msgId: msg.id, name: msg.name, memberId: memberId, vorgangId: v.id }); } catch (e) { ab = null; }
+        if (ab) msg.abmeldungGeprueft = true;
+        if (ab && ab.kind) WAAssistant.waLog('journeys', { provider: 'twilio', kind: ab.kind });
+        if (ab && ab.consumed) { handled++; continue; }
+      }
       // A-0482 Jahresrückblick: Knöpfe der Vorlage fi_rueckblick_v1 („Ansehen“ / „Mit Lena sprechen“ / „Keinen Rückblick mehr“)
       // werden zu festen Auslöser-Sätzen und laufen dann wie getippt (Schalter WA_RUECKBLICK=0 → nichts).
       if (msg.payload && process.env.WA_RUECKBLICK && process.env.WA_RUECKBLICK !== '0') {
@@ -178,7 +186,7 @@ module.exports = async function handler(req, res) {
         if (SW && SW.question) msg.text = SW.question;
       }
       // STOP/START/Opt-in-Code/Ja-Nein auf eine offene Frage: erledigt, ohne KI oder Team-Alarm.
-      const jr = await Journeys.onInbound({ provider: 'twilio', phone: msg.from, text: msg.text, msgId: msg.id, name: msg.name, memberId: memberId, vorgangId: v.id });
+      const jr = await Journeys.onInbound({ provider: 'twilio', phone: msg.from, text: msg.text, msgId: msg.id, name: msg.name, memberId: memberId, vorgangId: v.id, abmeldungGeprueft: !!msg.abmeldungGeprueft });
       // A-0553 Freitext nach Ablauf des 24-h-Fensters (WA_FREITEXT_FENSTER=1): STOP verwirft den wartenden Text, jede andere
       // Nachricht (auch der Türöffner-Knopf „Nachricht anzeigen“) öffnet das Fenster → gespeicherter Team-Text geht raus.
       // Nur der Knopf allein ist damit erledigt (Lena schweigt); schreibt der Kunde selbst etwas, läuft der normale Weg weiter.
