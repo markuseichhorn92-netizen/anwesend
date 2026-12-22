@@ -18,7 +18,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store, max-age=0');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
-  if (req.method === 'GET') return res.end(JSON.stringify({ ok: true, einwilligung: RB.einwAn(), codeVorab: A.codeVorabAn() }));   // A-0562: Kästchen zeigen? (nur der Schalter)
+  if (req.method === 'GET') return res.end(JSON.stringify({ ok: true, einwilligung: RB.einwAn(), codeVorab: require('../lib/rueckblickCodeVorab').an() }));   // A-0562: Kästchen zeigen? (nur der Schalter)
   if (req.method !== 'POST') { res.statusCode = 405; return res.end(JSON.stringify({ ok: false, error: 'method_not_allowed' })); }
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || 'unbekannt';
   const b = await M.readBody(req);

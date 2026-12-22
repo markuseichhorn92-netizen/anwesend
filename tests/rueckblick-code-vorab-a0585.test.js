@@ -93,11 +93,14 @@ const leer = (s) => !RB.hatWerte(s.rueckblick) && !s.rueckblick.werteDa;
   ok('15c Mitglied gerade nicht prüfbar: keine Freigabe, Code bleibt gültig', r.error === 'fehler' && (await post(b.token, { erstellen: true })).error === 'code_noetig' && (await post(b.token, { code: letzterCode(), vorab: true })).ok);
   b = await rein('13'); kaputt = /consent/i; r = await post(b.token, { code: letzterCode(), vorab: true }); kaputt = null; ok('15d Einwilligung nicht speicherbar: keine Freigabe', !r.ok && (await post(b.token, { erstellen: true })).error === 'code_noetig');
   kaputt = /rbanf:sperre/; b = await rein('14'); kaputt = null; ok('15e Sperre nicht speicherbar: keine Sitzung', !b.ok && !b.token);
+  // Link aus Mail (A-0584): Sitzung gesperrt, kein Kreuz → Rückblick ohne Werte und ohne Code-Karte mittendrin
+  const lt = await M.createSession('1', 600, { scope: 'rueckblick' }); await roh([['SET', 'rbanf:sperre:' + A._intern.tokHash(lt), '1']]); s = await sicht(lt);
+  ok('15f Gesperrter Link trotz Zustimmung: läuft am Stück, ohne Werte, ohne Code-Karte', s.ok && leer(s) && s.codeNoetig === false && !s.rueckblick.gesperrt);
   // Schalter aus / alte Seite
   b = await rein('15', { vorab: false }); ok('16 Noch offene alte Seite: bisheriger Ablauf mit Code-Karte', b.ok && !b.schritt && b.codeNoetig === true && (await sicht(b.token)).codeNoetig === true);
   process.env.RUECKBLICK_CODE_VORAB = '0'; b = await rein('16'); g = await ruf(anfrageApi, 'GET');
   ok('16a Schalter aus: alles wie vorher', g.codeVorab === false && !b.schritt && b.codeNoetig === true && (await post(b.token, { erstellen: true, ohne: true })).error === 'aus');
-  process.env.RUECKBLICK_CODE_VORAB = '1'; process.env.RUECKBLICK_ANFRAGE_MODUS = 'sofort'; ok('16b Nur zusammen mit Modus code', A.codeVorabAn() === false); process.env.RUECKBLICK_ANFRAGE_MODUS = 'code';
+  process.env.RUECKBLICK_CODE_VORAB = '1'; process.env.RUECKBLICK_ANFRAGE_MODUS = 'sofort'; ok('16b Nur zusammen mit Modus code', require(lib('rueckblickCodeVorab.js')).an() === false); process.env.RUECKBLICK_ANFRAGE_MODUS = 'code';
   ok('17 Kein Code und keine Adresse im Klartext im Speicher', !mem.keys().some((k) => /@/.test(k)) && !/beispiel\.de/.test(JSON.stringify(mem.keys())));
 
   // Seite: Skript mit Attrappen
