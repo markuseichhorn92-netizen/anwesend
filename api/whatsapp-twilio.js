@@ -48,23 +48,8 @@ function initialsOf(name) {
   return ((p[0][0] || '') + (p.length > 1 ? (p[p.length - 1][0] || '') : '')).toUpperCase();
 }
 
-// Offenen WhatsApp-Vorgang des (Pseudo-)Mitglieds finden – memberId ist die echte
-// Magicline-ID ODER eine Pseudo-ID "wa<phone>" für Nicht-Mitglieder (Interessenten).
-async function findOpenWaVorgang(memberId) {
-  let list = [];
-  try { list = await Inbox.list(memberId); } catch (e) {}
-  return (list || []).find((v) => v.channel === 'whatsapp' && v.status !== 'abgeschlossen') || null;
-}
-function createWaVorgang(memberId, fromPhone, name, snapshot) {
-  return Inbox.addVorgang(memberId, {
-    type: 'whatsapp', channel: 'whatsapp', phone: fromPhone, member: snapshot || undefined,
-    subject: 'WhatsApp' + (name ? (' · ' + name) : ''),
-    systemText: 'WhatsApp-Konversation' + (name ? (' mit ' + name) : '') + ' gestartet.',
-    // Nur das Gerüst – die Nachricht selbst folgt über Inbox.reply und löst dort den
-    // Team-Push aus (wie beim Meta-Webhook). Sonst kam der Push doppelt.
-    notifyTeam: false,
-  });
-}
+// Offenen WhatsApp-Vorgang finden/anlegen: gemeinsam mit „Neue Nachricht“ (A-0556).
+const { findOpen: findOpenWaVorgang, create: createWaVorgang } = require('../lib/waVorgang');
 
 module.exports = async function handler(req, res) {
   // Health/GET: nur ok. Twilio nutzt immer POST.
