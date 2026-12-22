@@ -96,7 +96,9 @@ const O = (x) => Object.assign({ phone: NR, vorname: 'Anna', nachname: 'Muster',
   ok('5c. Text ohne Messwerte, mit Link, Ablehnen-Hinweis und Haftungshinweis', !/117|43,5/.test(w.text.replace(/\/e\/[a-f0-9]{48}/g, '')) && /https:\/\/wa\.fit-inn-trier\.de\/e\/[a-f0-9]{48}/.test(w.text) && /Nein danke/.test(w.text) && /keine ärztliche Beratung/.test(w.text) && /Schätzwerte/.test(w.text), w.text);
   const m = /\/e\/([a-f0-9]{48})/.exec(w.text);
   const rec = await R.store.redisPipeline([['GET', 'ptergebnis:' + m[1]]]);
-  ok('5d. Link-Eintrag vorhanden, Werte nur verschlüsselt', rec[0] && rec[0].indexOf('117') < 0 && rec[0].indexOf('"d":"v1.') > 0);
+  // A-0576: Zufallstext (Verschlüsselung) und Zeitstempel ausblenden – darin stand in rund 2 % der Läufe zufällig „117“
+  const klar = String(rec[0] || '').replace(/"v1\.[^"]*"/g, '""').replace(/\d{10,}/g, '');
+  ok('5d. Link-Eintrag vorhanden, Werte nur verschlüsselt', rec[0] && !/117|43[.,]5/.test(klar) && rec[0].indexOf('"d":"v1.') > 0, klar);
   const lk = await PE.linkLesen(m[1], GEB);
   ok('5e. Link zeigt Kraftwerte vom Termintag (2), alte Messung fehlt', lk.ok === true && lk.daten.kraft.length === 2 && JSON.stringify(lk.daten).indexOf('"wert":52') < 0, JSON.stringify(lk).slice(0, 200));
   ok('5f. Nachweis-Vermerk mit Quelle „Probetraining-Einwilligung laut Studio“', /Probetraining-Einwilligung laut Studio/.test(JSON.stringify(await Privacy.listConsents('wa' + NR))) && /wa_pt_ergebnisse/.test(JSON.stringify(await Privacy.currentConsents('wa' + NR))));
