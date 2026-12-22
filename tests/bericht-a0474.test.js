@@ -112,8 +112,9 @@ const VERBOTEN = /(diagnos(?!e\b)|krankheit|adipos|fettleib|übergewicht|ungesun
   ok(set[0] === 'SET' && set[3] === 'EX' && set[4] === String(7 * 86400) && SP.TTL_SEC === 7 * 86400, 'läuft nach 7 Tagen ab (A-0480: so lange wie der Link)');
   ok(JSON.stringify(await SP.lesen(MID)) === JSON.stringify(b), 'entschlüsselt identisch');
   process.env.BERICHT_KEY = 'ein-ganz-anderer-schluessel-0474';
+  const webhookAlt = process.env.MAGICLINE_WEBHOOK_KEY; process.env.MAGICLINE_WEBHOOK_KEY = 'auch-ein-ganz-anderer-schluessel';   // A-0560: Lesen probiert auch den abgeleiteten Schlüssel
   ok((await SP.lesen(MID)) === null, 'falscher Schlüssel → nichts lesbar');
-  delete process.env.BERICHT_KEY;
+  delete process.env.BERICHT_KEY; process.env.MAGICLINE_WEBHOOK_KEY = webhookAlt;
 
   // ── 6) Einzelseite: Aktion report nur für me + report ──
   ok(AL.actionMeta('report') && AL.actionMeta('report').screen === 'report', 'actionlink kennt report');
