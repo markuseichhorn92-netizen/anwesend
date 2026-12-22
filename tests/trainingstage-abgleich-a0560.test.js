@@ -87,6 +87,8 @@ const weg = () => MR.store.redisPipeline([['DEL', 'rueckblick:' + MID]]);
   // 4) Ausfall MyWellness: guter Rückblick bleibt
   mw = 'aus'; r = await RB.erzeugen(MID, { pop: null });
   ok(r.ok && r.behalten === true && r.tage === UNION && r.mwFehler === true && (await SP.lesen(MID)).tage === UNION, 'an: Ausfall ersetzt den vollständigen Rückblick nicht');
+  r = await RB.erzeugen(MID, { pop: null, mwSkip: true });
+  ok(r.behalten === true && r.tage === UNION && !r.mwFehler, 'an: lässt der Lauf MyWellness aus (mwSkip), bleibt der vollständige Rückblick ebenfalls');
   einw = false; r = await RB.erzeugen(MID, { pop: null });
   let s = await SP.lesen(MID);
   ok(r.behalten && !s.kraft && !s.koerper && !s.letzteMessung && s.tage === UNION, 'behalten ohne Einwilligung: Körper-/Kraftkarten werden entfernt');
