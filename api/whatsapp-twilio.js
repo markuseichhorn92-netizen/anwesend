@@ -194,6 +194,23 @@ module.exports = async function handler(req, res) {
       }
       // STOP/START/Opt-in-Code/Ja-Nein auf eine offene Frage: erledigt, ohne KI oder Team-Alarm.
       const jr = await Journeys.onInbound({ provider: 'twilio', phone: msg.from, text: msg.text, msgId: msg.id, name: msg.name, memberId: memberId, vorgangId: v.id });
+      // A-0553 Freitext nach Ablauf des 24-h-Fensters (WA_FREITEXT_FENSTER=1): STOP verwirft den wartenden Text, jede andere
+      // Nachricht (auch der Türöffner-Knopf „Nachricht anzeigen“) öffnet das Fenster → gespeicherter Team-Text geht raus.
+      // Nur der Knopf allein ist damit erledigt (Lena schweigt); schreibt der Kunde selbst etwas, läuft der normale Weg weiter.
+      if (process.env.WA_FREITEXT_FENSTER === '1') {
+        try {
+          const FT = require('../lib/waFreitext');
+          if (jr && jr.kind === 'stop') { await FT.verwerfen(msg.from, 'stop'); }
+          else {
+            const z = await FT.zustellen({ phone: msg.from });
+            if (FT.istTuerKnopf(msg)) {
+              WAAssistant.waLog('freitext_tuer', { zugestellt: z.delivered });
+              if (!(jr && jr.consumed)) { try { await Inbox.reply(memberId, v.id, msg.text || '', null, { notifyTeam: false }); } catch (e) {} }
+              handled++; continue;
+            }
+          }
+        } catch (e) { WAAssistant.waLog('freitext_fehler', { name: String(e && e.name) }); }
+      }
       if (jr && jr.consumed) {
         handled++; WAAssistant.waLog('journeys', { provider: 'twilio', kind: jr.kind });
         // A-0478: Werbe-Frage nach der Buchung beantwortet → jetzt erst das zurückgestellte Vorab-Angebot (nie zwei offene Fragen)
