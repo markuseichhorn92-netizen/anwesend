@@ -53,11 +53,11 @@ const P = '4915123450101';
   assert.strictEqual(await KV.getJSON('kz:l:' + id(99)), null);
   // Speicher kaputt = ehrlicher Fehler
   const set = KV.set; KV.set = async () => null; r = await call({ id: id(6), vorname: 'Finn', kanal: 'email', wert: 'f@example.com', ja: true }); assert.strictEqual(r.code, 500); KV.set = set;
-  // A-0601: Wortlaut ohne den Namen Lena, sonst gleich
-  for (const [k, w] of [['whatsapp', 'WhatsApp'], ['email', 'E-Mail']]) assert.ok(KZ.TEXTE[k].startsWith('Die KI von Fit-Inn Trier darf mir zu meinem Probetraining per ' + w + ' schreiben:') && !/Lena/.test(KZ.TEXTE[k]));
+  // A-0601/A-0602: Wortlaut ohne „Lena“ und ohne „die KI“, sonst gleich
+  for (const [k, w] of [['whatsapp', 'WhatsApp'], ['email', 'E-Mail']]) assert.ok(KZ.TEXTE[k].startsWith('Fit-Inn Trier darf mir zu meinem Probetraining per ' + w + ' schreiben:') && !/Lena|KI\b/.test(KZ.TEXTE[k]));
   // A-0601: Das Startwort von der Bestätigungsseite (Website src/lib/kontaktTest.ts, VORAB_WA) öffnet die Vorab-Fragen, auch ohne vorherige Meldung der Buchung
   process.env.WA_PT_VORAB = '1'; const PV = require(path.join(ROOT, 'lib/waPtVorab.js')); const pv = await PV.turn({ phone: '4915123450199', text: 'Vorab-Fragen', payload: '', memberId: null, vorgangId: null });
   assert.ok(pv.handled && /Ziel|erreichen/i.test(pv.reply.body) && pv.reply.options.length > 2, 'Vorab-Fragen beginnen mit den Zielen'); delete process.env.WA_PT_VORAB;
-  for (const t of Object.values(KZ.TEXTE)) assert.ok(/KI von Fit-Inn Trier/.test(t) && /höchstens eine Nachricht/.test(t) && /Abmelden geht jederzeit/.test(t));
+  for (const t of Object.values(KZ.TEXTE)) assert.ok(/^Fit-Inn Trier darf mir/.test(t) && /höchstens eine Nachricht/.test(t) && /Abmelden geht jederzeit/.test(t));
   console.log('kontakt-zuerst-a0598 ok');
 })().catch((e) => { console.error(e); process.exit(1); });
