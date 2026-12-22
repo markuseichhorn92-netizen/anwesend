@@ -58,7 +58,7 @@ module.exports = async function handler(req, res) {
   const st = await Store.load(cid);
   if (!st || !st.phone) return json(res, 400, { ok: false, error: 'not_connected' });
   if (action === 'marketing') {
-    if (body.on === true) await Consent.grant(st.phone, ['marketing'], { src: 'app', cid: cid });
+    if (body.on === true) await Consent.grant(st.phone, ['marketing'], { src: 'app', cid: cid, hebtSperre: true });
     else await Consent.withdraw(st.phone, ['marketing'], { src: 'app', cid: cid });
     return json(res, 200, await status(cid));
   }
