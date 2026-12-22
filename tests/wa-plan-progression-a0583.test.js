@@ -122,6 +122,18 @@ const TAG = 86400000; const WOCHE = 7 * TAG;
     }
   }
   n += 1;
+  // Kette: so lange steigern, bis nichts mehr geht – nie über die Grenzen, immer baubar
+  const erreicht = { saetze: {}, pause: {}, wdh: {} };
+  for (const id of ids.filter((x) => x[0] === 'g')) for (const art of ['saetze', 'pause', 'wdh']) for (const u of S.uebungen(S.basisPlan(id))) {
+    let kw = { basis: id }; const niv = S.basisPlan(id).niveau; let i = 0;
+    for (; i < 12; i++) { const v = S.vorschlag({ w: kw, key: u.key, art }); if (v.typ !== 'plan') break; kw = v.w; }
+    if (i >= 12) assert.fail('Kette endet nicht: ' + id + art);
+    const e = S.uebungen(S.plan(kw)).find((x) => x.key === u.key); const satzMax = { a: 3, f: 4, p: 4 }[niv];
+    if (e.saetze > Math.max(satzMax, u.saetze) || e.wdh > Math.max(15, u.wdh) || e.pause < Math.min(30, u.pause)) assert.fail('Grenze überschritten: ' + id + ' ' + u.key + ' ' + JSON.stringify(e));
+    if (!PI.erstellen(kw).ok) assert.fail('Ende der Kette baut nicht: ' + id);
+    erreicht[art][niv] = art === 'pause' ? Math.min(erreicht.pause[niv] || 999, e.pause) : Math.max(erreicht[art][niv] || 0, e[art]);
+  }
+  n += 1; console.log('Grenzen erreicht: ' + JSON.stringify(erreicht));
   const lp = (id, o) => S.vorschlag(Object.assign({ w: { basis: id }, key: 'b_legpress', art: 'offen' }, o));
   ok(lp('g:muskelaufbau-a-45').zeilen[0] === 'Beinpresse: 14 statt 12 Wiederholungen', 'Anfänger: +2');
   ok(lp('g:muskelaufbau-f-45').zeilen[0] === 'Beinpresse: 12 statt 10 Wiederholungen', 'Fortgeschritten: +2');
