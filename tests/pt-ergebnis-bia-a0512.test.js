@@ -101,7 +101,14 @@ const post = async (tok, geb) => { const r = res0(); await seite({ method: 'POST
   for (let i = 0; i < 5; i++) await post(t4, '2000-01-01');
   const gesperrt = await post(t4, GEB);
   ok('9. nach 5 Fehlversuchen gesperrt (auch mit richtigem Datum)', gesperrt.statusCode === 410 && !JSON.parse(gesperrt.body).ok);
-  ok('9a. Adresse enthält nie Werte; Speicher nie im Klartext', !/117|71,3/.test('/e/' + xb.tok) && !/71,3|"wert":71\.3/.test(JSON.stringify(R.dump ? R.dump() : {})));
+  // A-0589: Der Link-Code ist zufälliges Hex und enthält in rund 1 % der Fälle von selbst „117“. Deshalb nicht im Code nach Ziffern suchen,
+  // sondern mit festem Zufall beweisen, dass er NUR aus Zufall besteht, und dass die Adresse sonst nichts enthält.
+  const krypto = require('crypto'), echt = krypto.randomBytes; let fest;
+  krypto.randomBytes = (len) => Buffer.alloc(len, 0xab);
+  try { fest = await PE.linkErzeugen({ nr: '900', geburt: GEB, daten: { kraft: KRAFT(), koerper: k1 } }, '', { store: R.store }); } finally { krypto.randomBytes = echt; }
+  ok('9a. Adresse enthält nie Werte: nur fester Teil + Zufallscode', fest === 'https://wa.fit-inn-trier.de/e/' + 'ab'.repeat(24) && (xb.t.match(/https?:\/\/\S+/g) || []).every((u) => /^https:\/\/wa\.fit-inn-trier\.de\/e\/[a-f0-9]{48}$/.test(u)) && t4 !== xb.tok, 'Adresse hat ein unerwartetes Format');
+  const roh = [].concat(Array.from(R.S.values()), R.keys(), [R.SETS, R.LISTS, R.Z, R.H].map((m) => JSON.stringify(Array.from(m.entries(), ([k, v]) => [k, Array.from(v)])))).join('\n').replace(/"d":"v1\.[A-Za-z0-9+/=.]+"/g, '"d":"<verschlüsselt>"');   // Schlüsseltext kann zufällig „71.3“ enthalten
+  ok('9b. Speicher nie im Klartext (Eintrag ist da und verschlüsselt)', !!(R.json('ptergebnis:' + xb.tok) || {}).d && !/71[.,]3|26[.,]4|117 ?kg|Leg Press/.test(roh), 'Klartext im Speicher oder Eintrag fehlt');
 
   // Protokoll
   const logs = LOGS.join('\n');
