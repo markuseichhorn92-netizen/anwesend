@@ -8,6 +8,7 @@
  * Keine Werte in Logs, nicht zwischenspeichern, nicht indexieren.
  * A-0522: Sitzung von der Seite /jahr im Modus „code“: Körperanalyse/Kraftwerte fehlen, bis der E-Mail-Code stimmt
  * A-0562: Körperanalyse/Kraftwerte nur mit gespeicherter Einwilligung, geprüft bei JEDEM Lesen; POST { einwilligung:false } → Widerruf, Werte werden gelöscht.
+ * A-0585: Seite /jahr prüft den Code vor dem Start: POST { codeAnfordern:true, kanal } → POST { code, vorab:true } → POST { erstellen:true } (oder { erstellen:true, ohne:true } = ohne Werte).
  * (POST { codeAnfordern:true } → Code an die hinterlegte Adresse, POST { code } → prüfen); POST { mailAnfordern:true } → Link per E-Mail.
  */
 
@@ -40,8 +41,9 @@ module.exports = async function handler(req, res) {
       res.statusCode = ok ? 200 : 500;
       return res.end(JSON.stringify({ ok: ok }));
     }
-    if (b && b.codeAnfordern === true) { const r = await Anfrage.codeSenden(sess.id, M.bearer(req), req.headers['host']).catch(function () { return { ok: false, error: 'fehler' }; }); res.statusCode = r.ok ? 200 : 400; return res.end(JSON.stringify(r)); }
-    if (b && b.code != null) { const r = await Anfrage.codePruefen(sess.id, M.bearer(req), b.code).catch(function () { return { ok: false, error: 'fehler' }; }); res.statusCode = r.ok ? 200 : 400; return res.end(JSON.stringify(r)); }
+    if (b && b.codeAnfordern === true) { const r = await Anfrage.codeSenden(sess.id, M.bearer(req), req.headers['host'], b.kanal).catch(function () { return { ok: false, error: 'fehler' }; }); res.statusCode = r.ok ? 200 : 400; return res.end(JSON.stringify(r)); }
+    if (b && b.code != null) { const r = await Anfrage.codePruefen(sess.id, M.bearer(req), b.code, { nurPruefen: b.vorab === true }).catch(function () { return { ok: false, error: 'fehler' }; }); res.statusCode = r.ok ? 200 : 400; return res.end(JSON.stringify(r)); }
+    if (b && b.erstellen === true) { const r = await Anfrage.vorbereiten(sess.id, M.bearer(req), { ohne: b.ohne === true }).catch(function () { return { ok: false, error: 'fehler' }; }); res.statusCode = r.ok ? 200 : 400; return res.end(JSON.stringify(r)); }
     if (b && b.einwilligung === false) { const r = await Anfrage.widerrufen(sess.id).catch(function () { return { ok: false }; }); res.statusCode = r.ok ? 200 : 500; return res.end(JSON.stringify(r)); }
     if (b && b.mailAnfordern === true) { const r = await Anfrage.mailNachfordern(sess.id).catch(function () { return { ok: false, error: 'fehler' }; }); res.statusCode = r.ok ? 200 : 400; return res.end(JSON.stringify(r)); }
     res.statusCode = 400; return res.end(JSON.stringify({ error: 'bad_request' }));
