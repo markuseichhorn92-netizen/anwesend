@@ -31,6 +31,13 @@
   .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #a8372a}
   .btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
   .btn[disabled]{opacity:.6}
+  .einw{display:flex;gap:14px;align-items:flex-start;margin-top:22px;padding:16px;border-radius:16px;border:2px solid #ffffff33;background:#ffffff0d;font-weight:400;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .einw[hidden]{display:none}
+  .einw:has(input:checked){border-color:#F16C59;background:#F16C591f}
+  .einw input{flex:none;width:28px;height:28px;margin:0;accent-color:#F16C59;cursor:pointer}
+  .einw input:focus-visible{outline:3px solid #fff;outline-offset:3px}
+  .einw b{display:block;font-size:16px;line-height:1.35}
+  .einw small{display:block;margin-top:6px;font-size:13.5px;color:#c4d0d5}
   .err{margin-top:16px;padding:14px 16px;border-radius:14px;background:#a8372a33;border:1.5px solid #F16C59;font-size:15.5px}
   .err[hidden]{display:none}
   .dsh{margin-top:22px;font-size:13px;color:#9aa7ad}
@@ -62,7 +69,7 @@
   <section id="eingabe" aria-labelledby="titel">
     <svg class="mas" viewBox="0 0 160 160" aria-hidden="true"><ellipse cx="80" cy="150" rx="46" ry="6" fill="#0003"/><rect x="38" y="30" width="84" height="108" rx="40" fill="#F16C59"/><circle cx="62" cy="76" r="9" fill="#fff"/><circle cx="98" cy="76" r="9" fill="#fff"/><circle cx="64" cy="78" r="4.5" fill="#14252D"/><circle cx="100" cy="78" r="4.5" fill="#14252D"/><path d="M62 104q18 16 36 0" stroke="#14252D" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
     <h1 id="titel">Dein Jahr bei <span>Fit&#8209;Inn</span></h1>
-    <p class="lead">Dein persönlicher Jahresrückblick: Besuche, Trainingstyp – und, wenn vorhanden, Körperanalyse und Kraftwerte.</p>
+    <p class="lead">Dein persönlicher Jahresrückblick: Besuche, Trainingstyp – und, wenn du möchtest, Körperanalyse und Kraftwerte.</p>
     <form id="f" novalidate autocomplete="on">
       <label for="email">E-Mail-Adresse</label>
       <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="name@beispiel.de" required aria-describedby="hilfe">
@@ -70,6 +77,8 @@
       <input id="dob" name="bday" type="text" inputmode="numeric" autocomplete="bday" placeholder="TT.MM.JJJJ" maxlength="10" required aria-describedby="hilfe">
       <p class="hint" id="hilfe">So wie in deinem Mitgliedskonto bei Fit-Inn hinterlegt.</p>
       <div class="hp" aria-hidden="true"><label>Bitte leer lassen<input id="hp" name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+      <!-- A-0562: Wortlaut = Nachweistext (lib/privacy DEFINITIONS.rueckblick_health). Nie vorankreuzen. -->
+      <label class="einw" id="einwBox" for="einw"><input id="einw" name="einw" type="checkbox" autocomplete="off" aria-describedby="einwInfo"><span><b>Ja, zeig mir in meinem Rückblick auch meine Körperanalyse und meine Kraftwerte.</b> <small id="einwInfo">Das sind Gesundheitsdaten. Wir holen sie nur für deinen Rückblick aus MyWellness, nur du siehst sie. Freiwillig und ab 18: Ohne Häkchen bekommst du deinen Rückblick ohne diese Werte. Widerrufen kannst du jederzeit am Ende deines Rückblicks oder per E-Mail an info@fit-inn-trier.de.</small></span></label>
       <div id="err" class="err" role="alert" hidden></div>
       <button class="btn" id="go" type="submit">Mein Jahr ansehen</button>
     </form>
@@ -101,12 +110,17 @@
   mess('rueckblick_seite');
   var f=document.getElementById('f'), em=document.getElementById('email'), dob=document.getElementById('dob'), hp=document.getElementById('hp'),
       err=document.getElementById('err'), go=document.getElementById('go'), lade=document.getElementById('lade'), balken=document.getElementById('balken'), satz=document.getElementById('ladeSatz');
+  var einw=document.getElementById('einw'), einwBox=document.getElementById('einwBox'), EINW_V='rueckblick-health-2026-12';
+  einw.checked=false;   // auch nach „Zurück“ im Browser nie vorangekreuzt
+  window.onpageshow=function(){ einw.checked=false; };
+  // Schalter am Server aus → Kästchen ausblenden (es hätte keine Wirkung)
+  fetch('/api/rueckblick-anfrage',{cache:'no-store',credentials:'omit'}).then(function(r){ return r.json(); }).then(function(j){ if(j&&j.einwilligung===false){ einw.checked=false; einwBox.hidden=true; } }).catch(function(){});
   var t0=Date.now(), busy=false, timer=null, reduce=false;
   try{ reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
   // Geburtsdatum beim Tippen als TT.MM.JJJJ formatieren. Nichts aus der Adresszeile lesen, nichts in die Adresse schreiben.
   dob.addEventListener('input',function(){ var d=dob.value.replace(/\D/g,'').slice(0,8), o=d; if(d.length>4) o=d.slice(0,2)+'.'+d.slice(2,4)+'.'+d.slice(4); else if(d.length>2) o=d.slice(0,2)+'.'+d.slice(2); if(o!==dob.value) dob.value=o; });
   function zeigeFehler(t){ err.textContent=t; err.hidden=false; }
-  var SAETZE=['Wir suchen deine Besuche zusammen.','Wir finden deinen Trainingstyp.','Wir schauen nach deiner Körperanalyse und deinen Kraftwerten.','Gleich ist dein Jahr fertig …'];
+  var SAETZE=['Wir suchen deine Besuche zusammen.','Wir finden deinen Trainingstyp.','Wir zählen deine Trainingstage.','Gleich ist dein Jahr fertig …'];
   function ladeStart(){
     document.body.classList.add('laeuft'); lade.setAttribute('aria-busy','true');
     var p=6, i=0, t0m=Date.now(), bar=lade.querySelector('[role=progressbar]');
@@ -126,7 +140,7 @@
     busy=true; go.disabled=true; ladeStart(); mess('rueckblick_anfrage');
     var kontroll=new AbortController(), abbruch=setTimeout(function(){ kontroll.abort(); },70000);
     fetch('/api/rueckblick-anfrage',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:kontroll.signal,
-      body:JSON.stringify({email:e,dob:d,hp:hp.value,dauerMs:Date.now()-t0})})
+      body:JSON.stringify({email:e,dob:d,hp:hp.value,einw:einw.checked?EINW_V:'',dauerMs:Date.now()-t0})})
       .then(function(r){ return r.json().catch(function(){ return {}; }); })
       .then(function(j){
         clearTimeout(abbruch);
