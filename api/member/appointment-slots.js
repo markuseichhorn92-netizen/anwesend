@@ -30,6 +30,7 @@ module.exports = async function handler(req, res) {
   } catch (e) {}
   if (!(days > 0)) days = 21; if (days > 42) days = 42;
   const heute = ymd(new Date());
+  const genau = !!start;   // mit Startdatum genau der Zeitraum, sonst wie bisher alles Gelesene
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || isNaN(Date.parse(start)) || start < heute) start = heute;
 
   // A-0571: gemeinsame Abfrage (lib/bookable). Unbekannte Terminart / Kalender nicht lesbar = ok:false, nie eine leere Liste mit ok:true.
@@ -43,6 +44,7 @@ module.exports = async function handler(req, res) {
       types: unklar ? r.arten.slice(0, 10).map((t) => ({ id: t.id, title: t.title })) : [],
     }));
   }
+  const x = genau ? r : r.voll;
   res.statusCode = 200;
-  return res.end(JSON.stringify({ ok: true, slots: r.slots, type: { id: r.art.id, title: r.art.title }, tage: r.tage, lueckenhaft: r.lueckenhaft }));
+  return res.end(JSON.stringify({ ok: true, slots: x.slots, type: { id: r.art.id, title: r.art.title }, tage: x.tage, lueckenhaft: r.lueckenhaft }));
 };

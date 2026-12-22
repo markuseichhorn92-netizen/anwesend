@@ -306,7 +306,7 @@ module.exports = async function handler(req, res) {
       return P.json(res, 200, { ok: false, error: 'kalender_nicht_lesbar', terminart: m.type.title,
         text: 'Ich kann den Kalender gerade nicht einsehen. Ich notiere gern einen Rückruf, dann meldet sich das Team.' });
     }
-    const frei = abfrage.slots;
+    const frei = abfrage.voll.slots;
     if (!frei.length) {
       return P.json(res, 200, { ok: false, error: 'keine_zeiten', terminart: m.type.title,
         text: 'Für ' + m.type.title + ' sehe ich in den nächsten Wochen leider keinen freien Termin. '
