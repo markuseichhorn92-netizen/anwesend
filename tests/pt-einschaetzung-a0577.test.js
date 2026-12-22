@@ -14,6 +14,7 @@ const E = require(path.join(ROOT, 'lib/ptEinschaetzung.js'));
 const T = require(path.join(ROOT, 'lib/ptErklaerungen.js'));
 const PE = require(path.join(ROOT, 'lib/ptErgebnisse.js'));
 const { bauen } = require(path.join(ROOT, 'lib/ptErgebnisAnsicht.js'));
+const TEXTE = Object.assign(T.fuerSeite(), { empfehlung: require(path.join(ROOT, 'lib/ptEmpfehlung.js')).TEXTE.unklar });
 const { ergebnisMail } = require(path.join(ROOT, 'lib/ptErgebnisMail.js'));
 
 let fehler = 0;
@@ -94,7 +95,7 @@ ok('5d. ohne Vorname kein leeres Komma', /^Das bringst du/.test(lauf(K, [], 36, 
 r = lauf(K, [w('gewicht', 48, 'kg'), w('kfa', 18, '%'), w('muskel', 12, 'kg', { art: 'skelett' }), w('bmi', 17.2)], 28, 'w');
 const duenn = JSON.stringify([r.gesamt, r.koerper.map((n) => n.satz)]);
 ok('5e. Untergewicht: aufbauen, Arztpraxis, nie Abnehmen oder Fett senken empfehlen', /Aufbauen als um Abnehmen/.test(duenn) && /Arztpraxis/.test(r.gesamt.schritt) && !/Ausdauer|Ernährungs-Coaching|beim Körperfett|sehr gut/.test(duenn), duenn);
-const dSeite = bauen(T.fuerSeite())({ vorname: 'Lea', kraft: [], koerper: { datum: D, werte: [w('kfa', 18, '%')] }, einschaetzung: lauf([], [w('kfa', 18, '%')], 28, 'w') }, 28);
+const dSeite = bauen(TEXTE)({ vorname: 'Lea', kraft: [], koerper: { datum: D, werte: [w('kfa', 18, '%')] }, einschaetzung: lauf([], [w('kfa', 18, '%')], 28, 'w') }, 28);
 ok('5g. Körperfett unter dem Bereich: kein Tipp zum Senken auf der Karte', !/senken möchtest/.test(dSeite) && /Iss genug/.test(dSeite));
 ok('5f. unter 18: Gesamtbild nur aus der Kraft', !/Körperfett|BMI|Viszeral/.test(lauf(K, [w('kfa', 45, '%'), w('bmi', 35)], 16, 'w').gesamt.saetze.join(' ')));
 
@@ -110,7 +111,7 @@ ok('6c. „keine Diagnose“ und Schwangerschaft stehen dabei', /keine Diagnose/
 ok('6d. jede Note hat Wort und bekannte Farbe', Object.values(E.STUFEN).every((s) => s.wort && ['gut', 'neben', 'start', 'ohne'].includes(s.farbe)));
 
 // 7. Seite: Gesamtbild oben, je Wert Wort + Satz + Skala; ohne Einschätzung wie vorher
-const seite = bauen(T.fuerSeite());
+const seite = bauen(TEXTE);
 const daten = { vorname: 'Anna', kraft: K, koerper: { datum: D, werte: [w('gewicht', 62, 'kg'), w('kfa', 24, '%'), w('bmi', 21.9)] } };
 const mit = Object.assign({}, daten, { einschaetzung: E.einschaetzen(daten, { alter: 36, geschlecht: 'w' }) });
 let h = seite(mit, 36);
@@ -153,7 +154,7 @@ ok('8a. keine Note, kein Messwert, kein Wertname in der Mail', NOTEN.every((s) =
   const t0 = Date.now(); a = await still(() => ruf(tok, '1990-01-01'));
   ok('9e. Magicline hängt: Antwort nach höchstens 4 Sekunden', a.status === 200 && Date.now() - t0 < 4000, Date.now() - t0);
   const vorher = ABFRAGEN; a = await still(async () => ruf(await link({ vorname: 'Anna', kraft: K, koerper: null }), '1990-01-01'));
-  ok('9f. nur Kraftwerte: keine Abfrage nötig', a.j.daten.einschaetzung.gesamt.titel.length > 5 && ABFRAGEN === vorher);
+  ok('9f. nur Kraftwerte: Einschätzung kommt, eine Abfrage für die Empfehlung (A-0578)', a.j.daten.einschaetzung.gesamt.titel.length > 5 && ABFRAGEN === vorher + 1);
   const echt = E.einschaetzen; E.einschaetzen = () => { throw new Error('kaputt 24 %'); };
   a = await still(() => ruf(tok, '1990-01-01')); E.einschaetzen = echt;
   ok('9g. Fehler in der Einschätzung: Werte kommen trotzdem', a.status === 200 && !a.j.daten.einschaetzung && a.j.daten.kraft.length === 3);
