@@ -95,7 +95,8 @@ const leer = (s) => !RB.hatWerte(s.rueckblick) && !s.rueckblick.werteDa;
   kaputt = /rbanf:sperre/; b = await rein('14'); kaputt = null; ok('15e Sperre nicht speicherbar: keine Sitzung', !b.ok && !b.token);
   // Link aus Mail (A-0584): Sitzung gesperrt, kein Kreuz → Rückblick ohne Werte und ohne Code-Karte mittendrin
   const lt = await M.createSession('1', 600, { scope: 'rueckblick' }); await roh([['SET', 'rbanf:sperre:' + A._intern.tokHash(lt), '1']]); s = await sicht(lt);
-  ok('15f Gesperrter Link trotz Zustimmung: läuft am Stück, ohne Werte, ohne Code-Karte', s.ok && leer(s) && s.codeNoetig === false && !s.rueckblick.gesperrt);
+  ok('15f Gesperrter Link trotz Zustimmung: läuft am Stück, ohne Werte, ohne Code-Karte', s.ok && leer(s) && s.codeNoetig === false && !s.rueckblick.gesperrt && s.mehrAufJahr === true);
+  ok('15g Hinweis auf /jahr nur dort, nicht nach Anmeldung über die Seite', !('mehrAufJahr' in (await sicht((await rein('2', { einw: '' })).token))) && /S\.rbMehr\?'<a class="rbBtn" href="\/jahr">/.test(fs.readFileSync(path.join(ROOT, 'mitglieder.html'), 'utf8')));
   // Schalter aus / alte Seite
   b = await rein('15', { vorab: false }); ok('16 Noch offene alte Seite: bisheriger Ablauf mit Code-Karte', b.ok && !b.schritt && b.codeNoetig === true && (await sicht(b.token)).codeNoetig === true);
   process.env.RUECKBLICK_CODE_VORAB = '0'; b = await rein('16'); g = await ruf(anfrageApi, 'GET');
