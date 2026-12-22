@@ -155,12 +155,19 @@ module.exports = async function handler(req, res) {
         try { const WAC = require('../lib/waContext'); snFrei = !WAC.offeneFrage(await WAC.load(memberId)); } catch (e) { snFrei = false; }
       }
       const snKnopf = !istStop && msg.payload && !(v.takeover && v.takeover.by);
+      // A-0594: „Kein Interesse“ widerruft auch dann, wenn gerade ein Mensch das Gespräch führt (dann ohne automatische Antwort).
+      let snWiderruf = null;
+      if (msg.payload && !snKnopf) { try { const S = require('../lib/waStorno'); const w = S.which({ payload: msg.payload }); if (w && w.which === 'kein') snWiderruf = await S.keinInteresse(msg.from); } catch (e) { snWiderruf = false; } }
+      const snWarnen = async () => { if (snWiderruf !== false) return; snWiderruf = null; try { await require('../lib/inbox').alertTeam(memberId, v.id, { code: 'fehler', notiz: '„Kein Interesse“ konnte nicht gespeichert werden – bitte von Hand vermerken' }); } catch (e) {} };
+      await snWarnen();
       if (snKnopf || snFrei) {
         let SN = null;
         try { SN = await require('../lib/waStorno').turn({ phone: msg.from, payload: msg.payload, text: msg.payload ? '' : msg.text }); } catch (e) { SN = null; }
         if (SN && SN.handled) {
+          if (SN.widerruf === false) snWiderruf = false;
           WAAssistant.waLog('storno', { typ: SN.typ, knopf: SN.which });
           try { await require('../lib/opsStat').bump('wa_storno_' + SN.typ + '_' + SN.which); } catch (e) {}
+          await snWarnen();
           if (SN.reply) { await require('../lib/waStorno').answer(memberId, v.id, msg.from, msg.text, SN.reply); await wartendesZustellen(msg); handled++; continue; }
           if (SN.question) msg.text = SN.question;
         }

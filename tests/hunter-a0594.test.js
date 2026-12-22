@@ -43,6 +43,12 @@ async function call(headers, body) { const res = { setHeader() {}, end(x) { this
   let t = await SN.turn({ phone: Q, payload: 'fi_trial_noshow_1' }); assert.ok(t.handled && t.reply.includes('/konfigurator')); assert.ok((await Consent.get(Q)).nachfassen);
   t = await SN.turn({ phone: Q, payload: 'fi_trial_noshow_2' }); assert.strictEqual(t.reply, SN.TXT.kein);
   c = await Consent.get(Q); assert.ok(!c.nachfassen && !c.marketing && c.service && !c.suppressed, 'Kein Interesse: kein Nachfassen, keine Werbung, Termin-Hinweise bleiben');
+  assert.strictEqual(t.widerruf, true, 'Widerruf nachgelesen');
+  const getJSON = KV.getJSON; KV.getJSON = async () => null;
+  assert.strictEqual(await SN.keinInteresse(Q), false, 'nicht gespeichert wird erkannt'); KV.getJSON = getJSON;
+  const src = fs.readFileSync(path.join(ROOT, 'api/whatsapp-twilio.js'), 'utf8');
+  assert.ok(/msg\.payload && !snKnopf\)[^\n]*keinInteresse/.test(src), 'Widerruf auch bei Übernahme durch das Team');
+  assert.strictEqual((src.match(/await snWarnen\(\)/g) || []).length, 2, 'Team wird bei Speicherfehler gewarnt');
   delete process.env.WA_STORNO_NACHFASSEN;
   assert.ok(/nachfassen: !!con\.nachfassen/.test(fs.readFileSync(path.join(ROOT, 'api/team/journeys.js'), 'utf8')), 'Team-Abfrage liefert nachfassen');
   console.log('hunter-a0594 ok');
