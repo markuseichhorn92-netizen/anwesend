@@ -170,9 +170,10 @@ const TAG = 86400000; const WOCHE = 7 * TAG;
   ok(!PG.pauseText('kürzere Pausen bitte'), 'Satzpause ist keine Trainingspause');
   ok(PG.kgAus('so 42,5 kg') === 42.5 && PG.kgAus('80') === 80 && PG.kgAus('3 Sätze mit 12') === null && PG.kgAus('9999') === null, 'Gewicht lesen');
   // Befunde der unabhängigen Durchsicht (22.12.)
-  ['Mein Knie macht Probleme', 'ich hab Rücken', 'Hexenschuss', 'Knie ist geschwollen', 'Schulter ist blockiert', 'Herzprobleme', 'Arm gebrochen', 'bin noch nicht schmerzfrei', 'nicht ohne Schmerzen', 'noch nicht beschwerdefrei', 'habe es im Kreuz'].forEach((t) => ok(PG.beschwerdeText(t), 'Beschwerde: ' + t));
-  ['Herzlichen Dank', 'ich habe heute Rücken trainiert', 'Beinpresse', 'keine Probleme', 'Rückenstreckung', 'Plan steigern', 'ganz ohne Schmerzen', 'Ja, 1–2 gingen noch'].forEach((t) => ok(!PG.beschwerdeText(t), 'keine Beschwerde: ' + t));
+  ['Mein Knie macht Probleme', 'ich hab Rücken', 'Hexenschuss', 'Knie ist geschwollen', 'Schulter ist blockiert', 'Herzprobleme', 'Arm gebrochen', 'bin noch nicht schmerzfrei', 'nicht ohne Schmerzen', 'noch nicht beschwerdefrei', 'habe es im Kreuz', 'Ich habe Bluthochdruck', 'Fuß verstaucht', 'Ich habe einen Tennisarm', 'Probleme mit den Knien'].forEach((t) => ok(PG.beschwerdeText(t), 'Beschwerde: ' + t));
+  ['Die Beinpresse ist kaputt', 'Abbruch gestern, Handy leer', 'Probleme an der Beinpresse', 'Herzlichen Dank', 'ich habe heute Rücken trainiert', 'Beinpresse', 'keine Probleme', 'Rückenstreckung', 'Plan steigern', 'ganz ohne Schmerzen', 'Ja, 1–2 gingen noch'].forEach((t) => ok(!PG.beschwerdeText(t), 'keine Beschwerde: ' + t));
   ['Ich möchte meine Pause verkürzen', 'Ich will mehr Gewicht verlieren, hilft Training?', 'Kann ich die Pause im Vertrag verkürzen'].forEach((t) => ok(PG.detect(t) === null, 'nicht erkannt: ' + t));
+  ['Wie lange Pause soll ich zwischen den Sätzen machen?', 'Reicht eine längere Pause zwischen den Sätzen?'].forEach((t) => ok(!PG.pauseText(t), 'Satzpause: ' + t));
   const st = PG.stufe; process.env.WA_PLAN_PROGRESSION = '0'; ok(st() === 'aus' && !PG.on(MARKUS), '0 = aus'); delete process.env.WA_PLAN_PROGRESSION; ok(!PG.on(MARKUS), 'Standard = aus'); process.env.WA_PLAN_PROGRESSION = 'markus'; ok(PG.on(MARKUS) && !PG.on(ANDERE) && !PG.on(''), 'nur die eine Nummer');
   Object.keys(PG.OPT).forEach((k) => ok(PG.OPT[k].length <= 20, 'Knopf höchstens 20 Zeichen: ' + PG.OPT[k]));
 }
@@ -256,6 +257,8 @@ const bis = async (kg) => { await sag('Ich möchte bei der Beinpresse steigern i
 
   // Befunde der unabhängigen Durchsicht, ganzer Weg
   await reset(); V1.messages.push({ from: 'member', text: 'Mein Knie macht Probleme', at: Date.now() - TAG }); await sag('Plan steigern'); ok(letzte().text === PG.TXT.beschwerden, 'Knieprobleme im Verlauf');
+  for (const t of ['Könnt ihr mal schauen, das Knie tut total weh', 'Habt ihr was gegen Schulterschmerzen']) { await reset(); V1.messages.push({ from: 'member', text: t, at: Date.now() - TAG }); await sag('Plan steigern'); ok(letzte().text === PG.TXT.beschwerden, 'Beschwerde als Frage ans Studio: ' + t); }
+  for (const t of ['Die Beinpresse ist kaputt', 'Wie lange Pause soll ich zwischen den Sätzen machen?', 'Wie lange Pause habt ihr über Weihnachten?']) { await reset(); V1.messages.push({ from: 'member', text: t, at: Date.now() - TAG }); await sag('Plan steigern'); ok(/Bei welcher Übung/.test(letzte().text), 'sperrt nicht: ' + t + ' → ' + letzte().text); }
   await reset(); V1.messages.push({ from: 'member', text: 'Ich war 3 Wochen krank', at: Date.now() - TAG }); await sag('Plan steigern'); ok(letzte().text === PG.TXT.pause, 'Krankheit im Verlauf');
   await reset(); V1.messages.push({ from: 'member', text: 'Bietet ihr auch Physio an?', at: Date.now() - TAG }); await sag('Plan steigern'); ok(letzte().text !== PG.TXT.beschwerden, 'Frage ans Studio ist keine Beschwerde');
   await reset({ wochen: null }); await KV.set(PG.ZKEY(MEMBER.id), { letzte: Date.now() - 10 * WOCHE }, 9999); await sag('Beinpresse steigern im Plan'); ok(/mindestens vier Wochen/.test(letzte().text), 'Planbeginn unbekannt, alter Schritt bekannt → trotzdem fragen');
@@ -264,7 +267,7 @@ const bis = async (kg) => { await sag('Ich möchte bei der Beinpresse steigern i
   await reset(); await sag('Beinpresse steigern im Plan'); await sag('Ja, bis auf den letzten Satz'); ok(!/Mit welchem Gewicht/.test(letzte().text), '„bis auf den letzten Satz“ ist kein Ja');
   const offen = () => PG.eingang({ memberId: MEMBER.id, phone: MARKUS, vorgangId: 'V1', verified: true, messages: V1.messages, text: offen.t });
   for (const t of ['Ich hatte Grippe, bitte sag meinen Termin morgen ab', 'Wie lange Pause habt ihr über Weihnachten?', 'Bietet ihr auch Physio an?', 'Ich will meinen Vertrag kündigen']) for (const zw of [false, true]) { await reset(); await sag('Beinpresse steigern im Plan'); if (zw) dazwischen('Gern, bis dann!'); offen.t = t; ok((await offen()) === null, 'geht den normalen Weg: ' + t); }
-  { const St = require('../lib/store'); const alt = St.redisPipeline; await reset({ echt: true }); St.redisPipeline = async (c) => { if (c.some((x) => /^(tpb|bs:st):/.test(String(x[1])))) throw new Error('weg'); return alt(c); }; await sag('Plan steigern'); St.redisPipeline = alt; ok(letzte().text === PG.TXT.unklar, 'Speicher nicht lesbar → unklar: ' + letzte().text); }
+  for (const re of [/^(tpb|bs:st):/, /^member:profile:/]) { const St = require('../lib/store'); const alt = St.redisPipeline; await reset({ echt: true }); St.redisPipeline = async (c) => { if (c.some((x) => re.test(String(x[1])))) throw new Error('weg'); return alt(c); }; await sag('Plan steigern'); St.redisPipeline = alt; ok(letzte().text === PG.TXT.unklar, 'Speicher nicht lesbar → unklar: ' + letzte().text); }
 
   // Antworten, die den Plan stehen lassen
   await reset(); await sag('Beinpresse steigern im Plan'); await sag('Nicht ganz'); ok(letzte().text === PG.TXT.nicht1, 'nicht geschafft: Plan bleibt'); await sag('Beinpresse steigern im Plan'); await sag('Nicht ganz'); ok(/5–10 % weniger/.test(letzte().text), 'zweites Mal: leichter'); nichts('nicht geschafft');
