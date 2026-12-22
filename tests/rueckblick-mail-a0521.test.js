@@ -25,7 +25,13 @@ function neu() {
   });
 }
 let gesendet = []; let linkN = 0;
-RM.D.M = () => ({ getMember: async (id) => M[String(id)] || null });
+// A-0584: Besucher kommen aus den Magicline-Check-ins; alle Mitglieder haben am 21.12. um 10:00 eingecheckt
+RM.D.M = () => ({ getMember: async (id) => M[String(id)] || null, ml: async (m, p) => {
+  if (/^\/customers\?/.test(p)) return { status: 200, json: { result: Object.keys(M).map((id) => ({ id })), hasNext: false } };
+  return { status: 200, json: { result: [{ checkInDateTime: '2026-12-21T10:00:00+01:00' }], hasNext: false } };
+} });
+RM.D.CP = () => ({ getCommPrefs: async () => ({ available: true, prefs: { email: true } }) });
+const W0 = JSON.stringify({ at: Date.parse('2026-12-31T06:00:00+01:00'), ids: ['1'] });
 RM.D.RB = () => ({ erzeugen: async (id) => String(id) === '3' ? { ok: true, minderj: true, rb: { jahr: 2026 } } : String(id) === '6' ? { ok: false, grund: 'zu_wenig' } : { ok: true, minderj: false, rb: { jahr: 2026, tage: 99, name: 'X' } } });
 RM.D.SP = () => ({ lesen: async (id) => String(id) === '3' ? { jahr: 2026, minderj: true } : String(id) === '6' ? null : { jahr: 2026, tage: 99 } });
 RM.D.AL = () => ({ create: async () => ({ ok: true, url: 'https://mitglieder.test/mitglieder?alt=tok' + (++linkN) }) });
@@ -41,25 +47,25 @@ function zurueck() { mem.reset(); gesendet = []; neu(); }
   ok('1 Standard: aus, Start 21.12., Limit 150; markus/1 erkannt', RM.konfig({}).modus === 'aus' && RM.konfig({}).start === '20261221' && RM.konfig({}).max === 150 && RM.konfig({ RUECKBLICK_MAIL_BESUCH: '1' }).modus === 'alle' && RM.konfig({ RUECKBLICK_MAIL_BESUCH: 'markus' }).modus === 'markus');
   ok('2 Schalter aus → nichts', (await RM.besuchsLauf({ jetzt: T('2026-12-21T19:30:00'), konfig: RM.konfig({}) })).grund === 'schalter_aus' && !gesendet.length);
   ok('3 vor dem 21.12. → nichts', (await RM.besuchsLauf({ jetzt: T('2026-12-20T19:30:00'), konfig: ALLE })).grund === 'vor_start');
-  ok('4 nach 21:00 und vor 09:00 → nichts (Ruhe)', (await RM.besuchsLauf({ jetzt: T('2026-12-21T21:00:00'), konfig: ALLE })).grund === 'ruhezeit' && (await RM.besuchsLauf({ jetzt: T('2026-12-22T08:59:00'), konfig: ALLE })).grund === 'ruhezeit');
+  ok('4 ab 19:30 und vor 09:00 → nichts (Ruhe)', (await RM.besuchsLauf({ jetzt: T('2026-12-21T19:30:00'), konfig: ALLE })).grund === 'ruhezeit' && (await RM.besuchsLauf({ jetzt: T('2026-12-22T08:59:00'), konfig: ALLE })).grund === 'ruhezeit');
 
   for (const id of IDS.concat(['1'])) await RM.merkeBesuch(id, T('2026-12-21T10:00:00'));
   await RM.merkeBesuch('abc', T('2026-12-21T10:00:00')); await RM.merkeBesuch('', T('2026-12-21T10:00:00'));
   ok('5 Besucher des Tages: je Mitglied einmal, Unsinn verworfen', (await RM.besucherVon('20261221')).length === 8);
 
   const MK = RM.konfig({ RUECKBLICK_MAIL_BESUCH: 'markus', RUECKBLICK_MAIL_NUR: '1' });
-  let e = await RM.besuchsLauf({ jetzt: T('2026-12-21T19:30:00'), pause: 0, konfig: MK });
+  let e = await RM.besuchsLauf({ jetzt: T('2026-12-21T15:30:00'), pause: 0, konfig: MK });
   ok('6 Markus-Modus: genau 1 Mail, nur an die Adresse dieses Mitglieds', e.gesendet === 1 && gesendet.length === 1 && gesendet[0].to === 'anna@example.test');
   const m1 = gesendet[0];
   ok('6a Absender Lena, Betreff, Link, Abmelde-Link, List-Unsubscribe', /lena@mitglieder\.fit-inn-trier\.de/.test(m1.from) && m1.replyTo === 'lena@fit-inn-trier.de' && /Fit-Inn-Jahr 2026/.test(m1.subject) && m1.html.indexOf('alt=tok1') > 0 && m1.html.indexOf('https://chat.test/abmelden/abc') > 0 && /abmelden\/abc/.test(m1.headers['List-Unsubscribe']));
   ok('6b Button „Mein Jahr bei Fit-Inn“', m1.html.indexOf('Mein Jahr bei Fit-Inn') > 0);
   ok('6c KEINE Messwerte/Zahlen aus dem Rückblick in der Mail', !/\b99\b|\bkg\b|Körperfett|Muskel|Trainingstyp|Tage im Studio/i.test(m1.text + m1.html.replace(/<style[\s\S]*?<\/style>/g, '')));
   ok('6d Merker (gleicher Schlüssel wie WhatsApp/Anfrage-Seite)', mem.S.get('rueckblick:gesendet:1') === 'mail-besuch');
-  e = await RM.besuchsLauf({ jetzt: T('2026-12-21T19:40:00'), pause: 0, konfig: MK });
+  e = await RM.besuchsLauf({ jetzt: T('2026-12-21T15:40:00'), pause: 0, konfig: MK });
   ok('7 Doppelversand-Schutz: kein zweites Mal', e.gesendet === 0 && gesendet.length === 1 && e.uebersprungen.schon_gesendet === 1);
 
   await SP.abmelden('7');
-  e = await RM.besuchsLauf({ jetzt: T('2026-12-21T19:50:00'), pause: 0, konfig: ALLE });
+  e = await RM.besuchsLauf({ jetzt: T('2026-12-21T15:50:00'), pause: 0, konfig: ALLE });
   const u = e.uebersprungen;
   ok('8 Alle Besucher: Anna schon, Hana bekommt; Rest übersprungen', e.gesendet === 1 && gesendet.length === 2 && gesendet[1].to === 'hana@example.test');
   ok('8a Gründe: ohne Mail, unter 18, Mail-Abmeldung, gesperrt, zu wenig, Rückblick-Abmeldung, schon gesendet', u.ohne_mail === 1 && u.minderj === 1 && u.mail_abgemeldet === 1 && u.gesperrt === 1 && u.zu_wenig === 1 && u.abgemeldet === 1 && u.schon_gesendet === 1);
@@ -67,9 +73,9 @@ function zurueck() { mem.reset(); gesendet = []; neu(); }
   zurueck();
   for (const id of IDS) await RM.merkeBesuch(id, T('2026-12-21T10:00:00'));
   M[2].email = 'ben@example.test'; M[5].locked = false; M[4].email = 'dora2@example.test';
-  e = await RM.besuchsLauf({ jetzt: T('2026-12-21T19:55:00'), pause: 0, konfig: Object.assign({}, ALLE, { max: 2 }) });
+  e = await RM.besuchsLauf({ jetzt: T('2026-12-21T15:55:00'), pause: 0, konfig: Object.assign({}, ALLE, { max: 2 }) });
   ok('9 Tageslimit (hier 2) eingehalten', gesendet.length === 2 && e.grund === 'tageslimit');
-  e = await RM.besuchsLauf({ jetzt: T('2026-12-21T20:10:00'), pause: 0, konfig: Object.assign({}, ALLE, { max: 2 }) });
+  e = await RM.besuchsLauf({ jetzt: T('2026-12-21T16:10:00'), pause: 0, konfig: Object.assign({}, ALLE, { max: 2 }) });
   ok('9a Limit gilt je Tag über mehrere Läufe', gesendet.length === 2 && e.gesendet === 0);
 
   zurueck(); M[99] = { id: 99, status: 'MEMBER', firstName: 'Zoe', email: 'zoe@example.test' };
@@ -85,13 +91,13 @@ function zurueck() { mem.reset(); gesendet = []; neu(); }
   ok('11 ohne Knopf nichts', (await RM.silvesterWelle({ jetzt: T('2026-12-31T10:05:00'), ids: ['1'] })).grund === 'nicht_scharf');
   ok('11a ungültiger Termin abgelehnt', (await RM.scharfStellen('morgen')).ok === false);
   ok('11b Knopf stellt nur scharf – sendet nichts', (await RM.scharfStellen('2026-12-31T10:00')).ok === true && !gesendet.length);
-  ok('12 vor 10:00 nichts; nach 21:00 nichts', (await RM.silvesterWelle({ jetzt: T('2026-12-31T09:59:00'), ids: ['1'] })).grund === 'vor_termin' && (await RM.silvesterWelle({ jetzt: T('2026-12-31T21:01:00'), ids: ['1'] })).grund === 'ruhezeit');
+  ok('12 vor 10:00 nichts; ab 19:30 nichts', (await RM.silvesterWelle({ jetzt: T('2026-12-31T09:59:00'), ids: ['1'] })).grund === 'vor_termin' && (await RM.silvesterWelle({ jetzt: T('2026-12-31T19:31:00'), ids: ['1'] })).grund === 'ruhezeit');
   mem.S.set('rueckblick:gesendet:8', 'mail-besuch');   // Hana hat ihn schon
-  await SP.abmelden('7');
-  const W = (min, pro) => RM.silvesterWelle({ jetzt: T('2026-12-31T10:0' + min + ':00'), ids: IDS, pro: pro, pause: 0 });
+  await SP.abmelden('7'); mem.S.set('rueckblick:ids', W0);
+  const W = (min, pro) => RM.silvesterWelle({ minRueckblicke: 1, jetzt: T('2026-12-31T10:0' + min + ':00'), ids: IDS, pro: pro, pause: 0 });
   e = await W(0, 1);
   ok('13 Welle: höchstens „pro“, Rest bleibt offen', e.gesendet === 1 && e.offen > 0 && gesendet.length === 1);
-  e = await W(1, 50); const e3 = await W(2, 50);
+  e = await W(1, 50); await W(2, 50); const e3 = await W(3, 50);
   const an = gesendet.map((x) => x.to);
   ok('14 weitere Wellen: Anna + Cem(unter 18 nein) … nur berechtigte, nie doppelt', new Set(an).size === an.length && an.indexOf('hana@example.test') < 0 && an.indexOf('anna@example.test') >= 0 && an.indexOf('ben@example.test') < 0);
   ok('14a Silvester-Merker; nach „fertig“ tun weitere Aufrufe nichts', mem.S.get('rueckblick:gesendet:1') === 'mail-silvester' && e3.grund === 'fertig');
