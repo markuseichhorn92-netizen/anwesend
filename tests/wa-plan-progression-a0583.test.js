@@ -201,6 +201,12 @@ const bis = async (kg) => { await sag('Ich möchte bei der Beinpresse steigern i
   // böse: nie ohne eindeutiges Ja
   for (const t of ['ok', 'passt', '👍', 'ja, aber lieber später', 'hmm', 'bitte nicht', 'nein danke', 'Ja, alle sauber']) { await reset(); await bis(); ok(/14 statt 12/.test(letzte().text), 'Vorschlag steht'); await sag(t); nichts('„' + t + '“'); }
   await reset(); await bis(); await sag('ok'); await sag('Ja, übernehmen'); ok(calls.zuweisen.length === 1, 'nach Rückfrage zählt das klare Ja');
+  // eine andere Frage von Lena dazwischen: „Ja“ gehört zu der, nicht zum Plan
+  const dazwischen = (t) => V1.messages.push({ from: 'team', text: t, at: Date.now() });
+  for (const t of ['Ja', 'ja bitte', '1', 'Ja gerne', 'ja mach das']) { await reset(); await bis(); dazwischen('Möchtest du einen Termin zur Körperanalyse?'); await sag(t); nichts('„' + t + '“ auf eine andere Frage'); }
+  await reset(); await bis(); dazwischen('Unsere Öffnungszeiten findest du auf der Website.'); await sag('Ja, übernehmen'); ok(calls.zuweisen.length === 1, 'der eindeutige Knopf gilt weiter');
+  await reset(); await bis(); await sag('Ja'); ok(calls.zuweisen.length === 1, 'direkt auf den Vorschlag reicht ein klares Ja');
+  await reset(); await bis(); V1.messages = []; await sag('Ja'); nichts('Verlauf nicht lesbar → getipptes Ja zählt nicht');
   await reset(); await bis(); await Promise.all([sag('Ja, übernehmen'), sag('Ja, übernehmen')]); ok(calls.zuweisen.length === 1 && calls.anlegen.length === 1, 'doppelt getippt → nur einmal');
   await reset(); await bis(); aktuell = 'Fit-Inn · Abnehmen · Anfänger · 45 Min'; await sag('Ja, übernehmen'); nichts('Plan inzwischen gewechselt'); ok(letzte().text === PG.TXT.geaendert, 'Plan gewechselt');
 
