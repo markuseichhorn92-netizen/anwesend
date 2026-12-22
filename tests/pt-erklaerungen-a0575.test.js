@@ -47,7 +47,7 @@ ok('4a. Tabelle selbst unverändert', Array.isArray(E.KOERPER.kfa.quellen));
 ok('4b. Seite enthält die Texte', require(path.join(ROOT, 'lib/ptErgebnisSeite.js')).includes(E.KOERPER.kfa.bedeutung));
 
 // 5. Aufbau der Seite
-const seite = bauen(E.fuerSeite());
+const seite = bauen(Object.assign(E.fuerSeite(), { empfehlung: require(path.join(ROOT, 'lib/ptEmpfehlung.js')).TEXTE.unklar }));
 const D = '19.12.2026';
 const kraft = [{ name: 'Beinpresse', wert: 120, einheit: 'kg', datum: D }, { name: 'Brustpresse', wert: 45.5, einheit: 'kg', datum: D }];
 const kw = (key, name, wert, einheit, datum) => ({ key, name, wert, einheit, datum: datum || D });
@@ -72,7 +72,7 @@ ok('6a. nur Körper: kein Kraft-Abschnitt', !h.includes('Deine Kraft') && h.incl
 h = seite(daten({ kraft: [kraft[0]], koerper: null }), 36);
 ok('6b. ein Gerät: kein Balken, weil der Vergleich fehlt', balken(h).length === 0);
 h = seite(daten({ kraft: [], koerper: null }), 36);
-ok('6c. ohne Werte: keine leere Übersicht', !h.includes('Auf einen Blick') && h.includes('Und jetzt?'));
+ok('6c. ohne Werte: keine leere Übersicht', !h.includes('Auf einen Blick') && h.includes('Wie geht es weiter?'));
 
 h = seite(daten({ kraft: kraft.concat({ name: 'Hip Thrust', wert: 80, einheit: 'kg', datum: D }) }), 36);
 ok('7. unbekanntes Gerät: sicherer Text', h.includes('Hip Thrust') && h.includes(E.UNBEKANNT.kraft.bedeutung));
