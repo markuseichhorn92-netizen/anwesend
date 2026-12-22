@@ -12,7 +12,7 @@
  * (siehe lib/studioReply.applyOwnerReply). Ohne Zuordnung -> E-Mail ans Studio.
  *
  * Signaturprüfung über X-Hub-Signature-256 (lib/whatsapp.verifySignature),
- * sofern WA_APP_SECRET gesetzt ist. Antwortet immer 200 (kein Retry-Sturm).
+ * ohne WA_APP_SECRET wird abgelehnt (A-0576). Antwortet immer 200 (kein Retry-Sturm).
  */
 
 const WAIdentity = require('../lib/waIdentity');
