@@ -57,7 +57,7 @@ function zurueck() { mem.reset(); gesendet = []; neu(); }
   let e = await RM.besuchsLauf({ jetzt: T('2026-12-21T15:30:00'), pause: 0, konfig: MK });
   ok('6 Markus-Modus: genau 1 Mail, nur an die Adresse dieses Mitglieds', e.gesendet === 1 && gesendet.length === 1 && gesendet[0].to === 'anna@example.test');
   const m1 = gesendet[0];
-  ok('6a Absender Lena, Betreff, Link, Abmelde-Link, List-Unsubscribe', /lena@mitglieder\.fit-inn-trier\.de/.test(m1.from) && m1.replyTo === 'lena@fit-inn-trier.de' && /Fit-Inn-Jahr 2026/.test(m1.subject) && m1.html.indexOf('alt=tok1') > 0 && m1.html.indexOf('https://chat.test/abmelden/abc') > 0 && /abmelden\/abc/.test(m1.headers['List-Unsubscribe']));
+  ok('6a Absender Lena, Betreff, Link, Abmelde-Link, List-Unsubscribe', /lena@mitglieder\.fit-inn-trier\.de/.test(m1.from) && m1.replyTo === 'lena@fit-inn-trier.de' && /Fit-Inn-Jahr 2026/.test(m1.subject) && /fit-inn-trier\.de\/jahr\?utm_source=rueckblick/.test(m1.html) && m1.html.indexOf('https://chat.test/abmelden/abc') > 0 && /abmelden\/abc/.test(m1.headers['List-Unsubscribe']));
   ok('6b Button „Mein Jahr bei Fit-Inn“', m1.html.indexOf('Mein Jahr bei Fit-Inn') > 0);
   ok('6c KEINE Messwerte/Zahlen aus dem Rückblick in der Mail', !/\b99\b|\bkg\b|Körperfett|Muskel|Trainingstyp|Tage im Studio/i.test(m1.text + m1.html.replace(/<style[\s\S]*?<\/style>/g, '')));
   ok('6d Merker (gleicher Schlüssel wie WhatsApp/Anfrage-Seite)', mem.S.get('rueckblick:gesendet:1') === 'mail-besuch');

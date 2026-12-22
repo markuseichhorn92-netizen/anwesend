@@ -60,7 +60,7 @@ const an = () => gesendet.map((x) => x.to.split('@')[0]).join(',');
   ok('7 Werbe-E-Mails in Magicline aus → keine Mail; nicht lesbar → keine Mail', an() === 'm3' && e.uebersprungen.werbung_aus === 1 && e.uebersprungen.werbung_unklar === 1);
   ok('7a Übersprungene behalten keinen Merker', !mem.S.has('rueckblick:gesendet:1') && !mem.S.has('rueckblick:gesendet:2'));
   const sa = await RM.sendeEine('1', { anlass: 'silvester', angefordert: true });
-  ok('7b selbst auf der Seite angefordert → geht trotzdem', sa.status === 'gesendet');
+  ok('7b selbst auf der Seite angefordert → geht trotzdem, persönlicher Link verlangt den Code', sa.status === 'gesendet' && links.length === 1 && links[0].code === true && /alt=t1/.test(gesendet[1].text));
 
   neu(2); M[1].dateOfBirth = '2010-05-05'; CI = { 1: ['2026-12-22T09:00:00'], 2: ['2026-12-22T09:00:00'] };
   e = await besuch('2026-12-22T13:00:00', { trocken: true });
@@ -73,7 +73,7 @@ const an = () => gesendet.map((x) => x.to.split('@')[0]).join(',');
   const [a, b] = await Promise.all([RM.sendeEine('1', { anlass: 'besuch' }), RM.sendeEine('1', { anlass: 'silvester' })]);
   ok('10 zwei Läufe gleichzeitig → genau eine Mail', gesendet.length === 1 && [a, b].filter((x) => x.status === 'gesendet').length === 1);
   ok('10a Merker steht schon vor dem Senden, Mail trägt Schlüssel gegen Wiederholung', merkerBeimSenden === 'mail-laeuft' && gesendet[0].idempotenz === 'rueckblick-2026-1');
-  ok('10b Link verlangt den Code für Körper-/Kraftwerte', links[0].code === true);
+  ok('10b Knopf führt auf /jahr, kein persönlicher Link, Text passt dazu', links.length === 0 && gesendet[0].text.indexOf('https://mitglieder.fit-inn-trier.de/jahr?utm_source=rueckblick') > 0 && !/alt=t/.test(gesendet[0].text + gesendet[0].html) && /E-Mail-Adresse und deinem Geburtsdatum/.test(gesendet[0].text) && !/7 Tage/.test(gesendet[0].text));
   neu(1); sende = async () => ({ ok: false, error: 'timeout' });
   ok('11 Zeitüberschreitung: Merker bleibt (lieber keine als zwei)', (await RM.sendeEine('1', { anlass: 'besuch' })).grund === 'sende_unklar' && mem.S.get('rueckblick:gesendet:1') === 'mail-unklar');
   neu(1); sende = async () => ({ ok: false, status: 422 });
