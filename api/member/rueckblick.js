@@ -7,6 +7,7 @@
  * Über den Link (Aktion rueckblick) ist die Sitzung nur für me + rueckblick freigegeben (lib/linkScope).
  * Keine Werte in Logs, nicht zwischenspeichern, nicht indexieren.
  * A-0522: Sitzung von der Seite /jahr im Modus „code“: Körperanalyse/Kraftwerte fehlen, bis der E-Mail-Code stimmt
+ * A-0562: Körperanalyse/Kraftwerte nur mit gespeicherter Einwilligung, geprüft bei JEDEM Lesen; POST { einwilligung:false } → Widerruf, Werte werden gelöscht.
  * (POST { codeAnfordern:true } → Code an die hinterlegte Adresse, POST { code } → prüfen); POST { mailAnfordern:true } → Link per E-Mail.
  */
 
@@ -41,12 +42,12 @@ module.exports = async function handler(req, res) {
     }
     if (b && b.codeAnfordern === true) { const r = await Anfrage.codeSenden(sess.id, M.bearer(req), req.headers['host']).catch(function () { return { ok: false, error: 'fehler' }; }); res.statusCode = r.ok ? 200 : 400; return res.end(JSON.stringify(r)); }
     if (b && b.code != null) { const r = await Anfrage.codePruefen(sess.id, M.bearer(req), b.code).catch(function () { return { ok: false, error: 'fehler' }; }); res.statusCode = r.ok ? 200 : 400; return res.end(JSON.stringify(r)); }
+    if (b && b.einwilligung === false) { const r = await Anfrage.widerrufen(sess.id).catch(function () { return { ok: false }; }); res.statusCode = r.ok ? 200 : 500; return res.end(JSON.stringify(r)); }
     if (b && b.mailAnfordern === true) { const r = await Anfrage.mailNachfordern(sess.id).catch(function () { return { ok: false, error: 'fehler' }; }); res.statusCode = r.ok ? 200 : 400; return res.end(JSON.stringify(r)); }
     res.statusCode = 400; return res.end(JSON.stringify({ error: 'bad_request' }));
   }
   const rb = await Speicher.lesen(sess.id);
   res.statusCode = 200;
   if (!rb) return res.end(JSON.stringify({ ok: false, error: (await Speicher.istAbgemeldet(sess.id)) ? 'abgemeldet' : 'kein_rueckblick' }));
-  const zu = await Anfrage.gesperrt(M.bearer(req));
-  return res.end(JSON.stringify({ ok: true, rueckblick: zu ? Anfrage.ohneGesundheit(rb) : rb, codeNoetig: zu }));
+  return res.end(JSON.stringify(Object.assign({ ok: true }, await Anfrage.ansicht(sess.id, M.bearer(req), rb))));
 };
