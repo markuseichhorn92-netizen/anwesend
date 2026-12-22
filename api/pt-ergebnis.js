@@ -7,6 +7,27 @@
 const PE = require('../lib/ptErgebnisse');
 
 const SEITE = require('../lib/ptErgebnisSeite');
+const EIN = require('../lib/ptEinschaetzung');
+const { alterAus } = require('../lib/ptErgebnisAnsicht');
+
+/**
+ * A-0577 Einschätzung für diese Antwort: erst NACH dem richtigen Geburtsdatum, nichts davon wird gespeichert oder protokolliert.
+ * Das Geschlecht kommt frisch aus Magicline (nur lesen), an den Browser geht es nur als Teil des Satzes („Bereich für Frauen von …“).
+ * Antwortet Magicline nicht rechtzeitig, fehlen nur die Noten, die es brauchen. Bei einem Fehler zeigt die Seite Werte und Erklärungen ohne Einschätzung.
+ */
+const FRIST_MS = 2500;
+async function geschlechtFuer(nr) {
+  if (!process.env.ML_API_KEY || !/^\d{1,15}$/.test(String(nr == null ? '' : nr))) return null;   // ohne Schlüssel keine Anfrage (Tests)
+  let uhr = null;
+  const frist = new Promise((r) => { uhr = setTimeout(() => r(null), FRIST_MS); });
+  try { const k = await Promise.race([require('../lib/members').getMember(String(nr)), frist]); return EIN.geschlechtAus(k && k.gender); } catch (e) { return null; } finally { clearTimeout(uhr); }
+}
+async function mitEinschaetzung(daten, nr, geburt) {
+  try {
+    const e = EIN.einschaetzen(daten, { alter: alterAus(geburt), geschlecht: daten.koerper ? await geschlechtFuer(nr) : null });
+    return e ? Object.assign({}, daten, { einschaetzung: e }) : daten;
+  } catch (e) { console.log('[pt-ergebnis] {"ev":"einschaetzung_fehler"}'); return daten; }
+}
 
 function rawBody(req) {
   return new Promise((resolve) => {
@@ -36,8 +57,9 @@ module.exports = async function handler(req, res, rawIn) {
   kopf(res, 'application/json');
   let b = {}; try { b = JSON.parse(typeof rawIn === 'string' ? rawIn : await rawBody(req)); } catch (e) { b = {}; }
   try {
-    const r = await PE.linkLesen(m[1], isoGeburt(b.geburt));
+    const geburt = isoGeburt(b.geburt);
+    const r = await PE.linkLesen(m[1], geburt);
     res.statusCode = r.ok ? 200 : (r.grund === 'geburtsdatum' ? 401 : 410);
-    return res.end(JSON.stringify(r.ok ? { ok: true, daten: r.daten } : { ok: false, grund: r.grund }));
+    return res.end(JSON.stringify(r.ok ? { ok: true, daten: await mitEinschaetzung(r.daten, r.nr, geburt) } : { ok: false, grund: r.grund }));
   } catch (e) { res.statusCode = 500; return res.end('{"ok":false,"grund":"fehler"}'); }
 };
