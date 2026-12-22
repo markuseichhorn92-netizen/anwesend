@@ -5,6 +5,7 @@
  * Nur der Website-Server (Konfigurator, /api/wa-optin) ruft das auf, geschützt mit gemeinsamem Geheimnis
  * (Header x-optin-secret = WA_OPTIN_SECRET). Ohne gesetztes Geheimnis ist der Endpunkt aus (503).
  * Body: { email, phone, checked:true, src? }. Antwort ohne Rufnummer.
+ * A-0594: { phone, nachfassen:'A'|'B' } speichert nur die Einwilligung für die Nachfrage nach einem verpassten Probetraining.
  */
 
 const crypto = require('node:crypto');
@@ -30,6 +31,10 @@ module.exports = async function handler(req, res) {
   const M = require('../lib/members');
   if (!(await M.rateLimit('wa-optin', 120, 3600))) return J({ ok: false, error: 'rate' }, 429);
   const b = await readBody(req);
+  if (b.nachfassen !== undefined) {
+    const n = await require('../lib/journeys/optin').recordNachfassen({ phone: b.phone, variante: b.nachfassen });
+    return J(n, n.ok ? 200 : (n.error === 'store_failed' ? 500 : 400));
+  }
   const r = await require('../lib/journeys/optin').record({ email: b.email, phone: b.phone, checked: b.checked === true, src: b.src });
   return J(r, r.ok ? 200 : (r.error === 'store_failed' || r.error === 'consent_failed' ? 500 : 400));
 };
