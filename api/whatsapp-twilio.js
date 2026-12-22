@@ -51,6 +51,23 @@ function initialsOf(name) {
 // Offenen WhatsApp-Vorgang finden/anlegen: gemeinsam mit „Neue Nachricht“ (A-0556).
 const { findOpen: findOpenWaVorgang, create: createWaVorgang } = require('../lib/waVorgang');
 
+// A-0570: Antwort in einem festen Ablauf öffnet das 24-h-Fenster genauso → wartenden Team-Text (A-0553) gleich mit ausliefern,
+// sonst bliebe er liegen und verfiele nach 72 h mit „Kunde hat nicht reagiert“. Wirft nie.
+async function wartendesZustellen(msg) {
+  if (process.env.WA_FREITEXT_FENSTER !== '1') return;
+  try { await require('../lib/waFreitext').zustellen({ phone: msg.from }); } catch (e) { WAAssistant.waLog('freitext_fehler', { name: String(e && e.name) }); }
+}
+
+// A-0570: STOP beendet offene feste Abläufe still (keine eigene Antwort – die Bestätigung schickt Journeys.onInbound). Wirft nie.
+async function festeAblaeufeBeenden(msg, memberId, v) {
+  if (process.env.WA_PT_VORAB === '1') {
+    try { await require('../lib/waPtVorab').beenden({ phone: msg.from, memberId: memberId, vorgangId: v.id }); } catch (e) {}
+  }
+  if (process.env.WA_PT_ERGEBNISSE === '1') {
+    try { await require('../lib/ptDirekt').turn({ phone: msg.from, text: 'stop' }, { senden: async () => null }); } catch (e) {}
+  }
+}
+
 module.exports = async function handler(req, res) {
   // Health/GET: nur ok. Twilio nutzt immer POST.
   if (req.method !== 'POST') { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); return res.end('ok'); }
@@ -88,6 +105,8 @@ module.exports = async function handler(req, res) {
       if (!(await Journeys.firstDelivery(msg.id))) continue;
       // A-0505: Person schreibt selbst per WhatsApp → Vermerk „kein WhatsApp" löschen.
       try { await require('../lib/keinWhatsapp').loesche(msg.from); } catch (e) {}
+      // A-0570: 24-h-Fenster sofort merken – die festen Abläufe unten beenden die Bearbeitung teils vor onInbound.
+      try { await require('../lib/journeys/window').touch(msg.from); } catch (e) {}
       // A-0357: Code aus dem Website-Chat (LENA-XXXX) → Gespräch übernehmen, Text ersetzen. Nur mit WEBCHAT_HANDOVER=1.
       try {
         const wh = await WebchatHandover.process(msg, { rateLimit: M.rateLimit });
@@ -123,65 +142,69 @@ module.exports = async function handler(req, res) {
       if (msg.payload && process.env.WA_RUECKBLICK && process.env.WA_RUECKBLICK !== '0') {
         try { const rbt = require('../lib/waRueckblick').knopfText(msg.payload); if (rbt) { msg.text = rbt; msg.payload = ''; } } catch (e) {}
       }
+      // A-0570: STOP geht IMMER zu onInbound (Abmeldung + Sperrliste). Die festen Abläufe davor (Vorab-Fragen, Kraftwerte …)
+      // verstehen „Stopp“ auch als Abbruch – sie werden hier still beendet und antworten nicht selbst.
+      const istStop = require('../lib/journeys/inbound').STOP_RE.test(String(msg.text || ''));
+      if (istStop) await festeAblaeufeBeenden(msg, memberId, v);
       // A-0455 Nachfassen nach Terminabsage (Schalter WA_STORNO_NACHFASSEN=1): Knöpfe der Vorlagen fi_storno_*_v1.
       // VOR onInbound, damit „Ja, Termin finden" nicht als Ja auf eine offene Journey-Frage zählt.
       // Probetraining/„Später" → feste Antwort; anderer Termin → als normale Termin-Nachricht weiter an Lena.
       // A-0463: auch eine freie Kurzantwort („ja gerne“ / „später“) kurz nach der Vorlage zählt – nur ohne andere offene Frage.
       let snFrei = false;
-      if (!msg.payload && msg.text && process.env.WA_ECHTE_KI === '1' && !(v.takeover && v.takeover.by)) {
+      if (!istStop && !msg.payload && msg.text && process.env.WA_ECHTE_KI === '1' && !(v.takeover && v.takeover.by)) {
         try { const WAC = require('../lib/waContext'); snFrei = !WAC.offeneFrage(await WAC.load(memberId)); } catch (e) { snFrei = false; }
       }
-      const snKnopf = msg.payload && !(v.takeover && v.takeover.by);
+      const snKnopf = !istStop && msg.payload && !(v.takeover && v.takeover.by);
       if (snKnopf || snFrei) {
         let SN = null;
         try { SN = await require('../lib/waStorno').turn({ phone: msg.from, payload: msg.payload, text: msg.payload ? '' : msg.text }); } catch (e) { SN = null; }
         if (SN && SN.handled) {
           WAAssistant.waLog('storno', { typ: SN.typ, knopf: SN.which });
           try { await require('../lib/opsStat').bump('wa_storno_' + SN.typ + '_' + SN.which); } catch (e) {}
-          if (SN.reply) { await require('../lib/waStorno').answer(memberId, v.id, msg.from, msg.text, SN.reply); handled++; continue; }
+          if (SN.reply) { await require('../lib/waStorno').answer(memberId, v.id, msg.from, msg.text, SN.reply); await wartendesZustellen(msg); handled++; continue; }
           if (SN.question) msg.text = SN.question;
         }
       }
       // A-0478 Probetraining vorab (WA_PT_VORAB=1): Ziele + Gesundheit vor dem Probetraining, fester Ablauf je Nummer
       // (Interessenten aus Magicline würden sonst erst nach dem Geburtsdatum gefragt). VOR onInbound: das Ja/Nein einer
       // Gesundheitsfrage darf nie als Ja auf eine offene Werbe-Frage zählen. Bei Übernahme durch das Team: nichts.
-      if (process.env.WA_PT_VORAB === '1' && !(v.takeover && v.takeover.by)) {
+      if (!istStop && process.env.WA_PT_VORAB === '1' && !(v.takeover && v.takeover.by)) {
         let PV = null;
         try { PV = await require('../lib/waPtVorab').turn({ phone: msg.from, text: msg.text, payload: msg.payload, memberId: memberId, vorgangId: v.id }); } catch (e) { PV = null; }
         if (PV && PV.handled) {
           WAAssistant.waLog('pt_vorab', { fertig: !!PV.fertig, warn: !!(PV.warn && PV.warn.length) });
           try { await require('../lib/opsStat').bump('wa_pt_vorab' + (PV.fertig ? '_fertig' : '')); } catch (e) {}
-          await require('../lib/waPtVorab').answer(memberId, v.id, msg.from, msg.text, PV.reply); handled++; continue;
+          await require('../lib/waPtVorab').answer(memberId, v.id, msg.from, msg.text, PV.reply); await wartendesZustellen(msg); handled++; continue;
         }
       }
       // A-0509 Kraftwerte nach dem Probetraining (WA_PT_ERGEBNISSE=1): „Ja, schick sie mir“ / „Nein danke“ auf die Frage-Vorlage.
       // Die Antwort ist die Einwilligung (Art. 9); VOR onInbound, damit das Ja nicht als Ja auf eine offene Werbe-Frage zählt. Nur mit offener Frage dieser Nummer.
-      if (process.env.WA_PT_ERGEBNISSE === '1' && !(v.takeover && v.takeover.by)) {
+      if (!istStop && process.env.WA_PT_ERGEBNISSE === '1' && !(v.takeover && v.takeover.by)) {
         let PEr = null;
         // A-0517 Ablehnen nach dem Direktversand („Nein danke“ → Link löschen, nichts mehr)
         try { PEr = await require('../lib/ptDirekt').turn({ phone: msg.from, text: msg.text, payload: msg.payload, memberId: memberId, vorgangId: v.id }); } catch (e) { PEr = null; }
         if (!(PEr && PEr.handled))
         try { PEr = await require('../lib/ptErgebnisDienst').turn({ phone: msg.from, text: msg.text, payload: msg.payload, memberId: memberId, vorgangId: v.id }); } catch (e) { PEr = null; }
-        if (PEr && PEr.handled) { WAAssistant.waLog('pt_ergebnis', {}); try { await require('../lib/opsStat').bump('wa_pt_ergebnis'); } catch (e) {} handled++; continue; }
+        if (PEr && PEr.handled) { WAAssistant.waLog('pt_ergebnis', {}); try { await require('../lib/opsStat').bump('wa_pt_ergebnis'); } catch (e) {} await wartendesZustellen(msg); handled++; continue; }
       }
       // A-0518 Report auf Anfrage (WA_PT_ERGEBNIS_ANFRAGE=1|markus): Interessent/Probetraining-Kunde fragt nach seinen Werten
       // (Menü „📊 Meine Ergebnisse“ oder Freitext). Fester Weg, Nummer muss zur Magicline-Person passen; Mitglieder gehen weiter
       // zum bisherigen Bericht-Weg (handled:false). VOR onInbound, damit „Nein danke“ nicht als Antwort auf eine Werbe-Frage zählt.
-      if (process.env.WA_PT_ERGEBNIS_ANFRAGE && process.env.WA_PT_ERGEBNIS_ANFRAGE !== '0' && !(v.takeover && v.takeover.by)) {
+      if (!istStop && process.env.WA_PT_ERGEBNIS_ANFRAGE && process.env.WA_PT_ERGEBNIS_ANFRAGE !== '0' && !(v.takeover && v.takeover.by)) {
         let PA = null;
         try { PA = await require('../lib/ptAnfrage').turn({ phone: msg.from, text: msg.text, payload: msg.payload, memberId: memberId, vorgangId: v.id }); } catch (e) { PA = null; }
-        if (PA && PA.handled) { WAAssistant.waLog('pt_anfrage', { status: PA.status }); try { await require('../lib/opsStat').bump('wa_pt_anfrage'); } catch (e) {} handled++; continue; }
+        if (PA && PA.handled) { WAAssistant.waLog('pt_anfrage', { status: PA.status }); try { await require('../lib/opsStat').bump('wa_pt_anfrage'); } catch (e) {} await wartendesZustellen(msg); handled++; continue; }
       }
       // A-0481 Stoffwechselanalyse (WA_STOFFWECHSEL=markus|1): Vorbereitung + uVida-App-Link nach einer Buchung, feste Texte.
       // Erste Antwort nach der Bestätigungs-/Erinnerungs-Vorlage → Paket bzw. Checkliste; „Termin verschieben" → normaler Termin-Weg.
-      if (process.env.WA_STOFFWECHSEL && process.env.WA_STOFFWECHSEL !== '0' && !(v.takeover && v.takeover.by)) {
+      if (!istStop && process.env.WA_STOFFWECHSEL && process.env.WA_STOFFWECHSEL !== '0' && !(v.takeover && v.takeover.by)) {
         let SW = null;
         try { SW = await require('../lib/waStoffwechsel').turn({ phone: msg.from, text: msg.text, payload: msg.payload }); } catch (e) { SW = null; }
         if (SW && (SW.handled || SW.vorab)) {
           WAAssistant.waLog('stoffwechsel', { art: SW.handled ? 'antwort' : 'vorab' });
           try { await require('../lib/opsStat').bump('wa_stoffwechsel_' + (SW.handled ? 'antwort' : 'vorab')); } catch (e) {}
           await require('../lib/waStoffwechsel').answer(memberId, v.id, msg.from, SW.handled ? msg.text : null, SW.reply || SW.vorab);
-          if (SW.handled) { handled++; continue; }
+          if (SW.handled) { await wartendesZustellen(msg); handled++; continue; }
         }
         if (SW && SW.question) msg.text = SW.question;
       }
@@ -217,8 +240,15 @@ module.exports = async function handler(req, res) {
         handled++; WAAssistant.waLog('takeover', { provider: 'twilio' });
         continue;
       }
-      // Nur Medien ohne Text/Bild (z. B. Sprachnachricht): ohne Übernahme wie bisher ignorieren.
-      if (!msg.text && !msg.image) continue;
+      // Nur Medien ohne Text/Bild: Datei oder Video (z. B. eine Kündigung als PDF) kann Lena nicht lesen → ablegen + Team
+      // benachrichtigen (A-0570, vorher spurlos weg). Sprachnachrichten beantwortet die Weiche selbst.
+      if (!msg.text && !msg.image) {
+        if ((msg.media || []).some((x) => x && (x.type === 'document' || x.type === 'video'))) {
+          await Inbox.reply(memberId, v.id, '', null, { media: msg.media });
+          handled++; WAAssistant.waLog('datei_ohne_text', { provider: 'twilio' });
+        }
+        continue;
+      }
       // Nummer mehreren Konten (bzw. keinem laufenden Vertrag) zugeordnet: erst per Geburtsdatum
       // die richtige Person finden – ohne KI, ohne Lead-Weg. Danach die ursprüngliche Frage
       // im Vorgang des gewählten Mitglieds beantworten.
