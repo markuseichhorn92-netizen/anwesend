@@ -76,6 +76,11 @@ async function link(o) { const p = (o && o.phone) || neuP(); const r = await L.a
   r = await link({ trialAt: Date.now() - H }); ok('Termin vorbei → kein Link', r.grund === 'ohne_termin');
   linkFail = true; r = await link(); ok('Chat-Dienst weg → nichts gesendet', r.grund === 'link_fehlt'); linkFail = false;
   r = await link({ phone: '', cid: '5001' }); ok('nur Kunden-Id + Mail', r.ok && r.weg === 'email');
+  // Website-Chat: Telefon ist freiwillig → nur die E-Mail bekannt (der Link kam hier zuerst nicht an)
+  m0 = MAILS.length; r = await link({ phone: '', email: 'Nur.Mail@example.org' }); ok('nur E-Mail → Link per E-Mail', r.ok && r.weg === 'email' && MAILS.length === m0 + 1, r); const idMail = r.id;
+  r = await link({ phone: '', email: 'nur.mail@example.org' }); ok('gleiche E-Mail, gleicher Termin → kein zweiter Link', r.ok && r.status === 'schon_gesendet' && MAILS.length === m0 + 1);
+  r = await link({ phone: '', email: '' }); ok('weder Nummer noch E-Mail → kein Link', r.grund === 'ohne_person');
+  ok('E-Mail nie im Klartext als Schlüssel', !/@/.test(L.schluessel({ email: 'nur.mail@example.org', trialAt: T0 })) && L.schluessel({ email: 'nur.mail@example.org', trialAt: T0 }).length > 20);
 
   // Seite: Zuordnung + Prüfung
   ok('status offen', (await ruf({ aktion: 'status', id: id1 })).j.ok === true);
@@ -110,6 +115,7 @@ async function link(o) { const p = (o && o.phone) || neuP(); const r = await L.a
   // Slot ganz voll / Magicline-Fehler → Team-Notiz, nie falsches Versprechen
   mit = [iso(T0 + H)]; ohne = [iso(T0 + H)]; l2 = await link(); r = await sp(l2.id, { vorname: 'Gero', handy: '0171 4444444' });
   ok('voll → Team-Notiz, keine andere Uhrzeit', r.ok && r.status === 'team' && bookings.length === 3 && NOTES.some((t) => /NICHT automatisch/.test(t) && /Gero/.test(t)));
+  r = await sp(idMail, { vorname: 'Ida', nachname: 'Beispiel', handy: '0171 7654321' }); ok('Gast nur mit E-Mail: Vorgang läuft unter der Begleitung', r.ok && r.status === 'team' && VG.some((v) => v.m === 'wa491717654321' && /eingeladen von Anna/.test(v.subject)) && NOTES.some((t) => /NICHT automatisch/.test(t) && /Ida/.test(t)) && !VG.some((v) => v.m === 'ptc'), [r, VG.map((v) => v.m)]);
   noteFail = true; l2 = await link(); r = await sp(l2.id, { vorname: 'Hugo', handy: '0171 5555555' }); ok('Notiz nicht speicherbar → Fehler, Link bleibt offen', !r.ok && r.grund === 'fehler' && (await L.status(l2.id)).ok); noteFail = false;
   mit = [iso(T0)]; ohne = [iso(T0)];
 
