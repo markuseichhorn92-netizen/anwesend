@@ -27,7 +27,7 @@ let erzeugt = 0, bau = 'ok';
 A.D.RB = () => ({ gesundheitErlaubt: RB.gesundheitErlaubt, erzeugen: async (id) => {
   erzeugt++; if (bau !== 'ok' && bau !== 'ohneWerte') return { ok: false, grund: bau };
   const minderj = RB.minderjaehrig(person(id).dateOfBirth); let rb = { jahr: 2026, tage: 40, erzeugt: new Date().toISOString(), minderj, kraft: null, koerper: null, letzteMessung: null };
-  if (!minderj && bau === 'ok' && await RB.gesundheitErlaubt(id)) Object.assign(rb, { kraft: { geraete: [{ name: 'Beinpresse' }] }, koerper: { reihen: [{ name: 'X' }] }, werteDa: true });
+  if (!minderj && bau === 'ok' && await RB.gesundheitErlaubt(id)) Object.assign(rb, { kraft: { geraete: [{ name: 'Beinpresse' }] }, koerper: { reihen: [{ name: 'X' }] }, werteDa: true, werteStand: RB.WERTE_STAND });
   rb = await RB.vorSpeichern(id, rb); await SP.speichern(id, rb); return { ok: true, rb };
 } });
 const handler = require(path.join(ROOT, 'api/member/rueckblick.js')), anfrageApi = require(path.join(ROOT, 'api/rueckblick-anfrage.js'));
