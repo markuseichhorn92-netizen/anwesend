@@ -223,7 +223,7 @@ async function run() {
   const lt = fs.readFileSync(path.join(ROOT, 'lib/journeys/leadtools.js'), 'utf8');
   ok('52 Buchung merkt Termin + Magicline-Id (Rufnummer vom Webhook, nie vom Modell)', /PV\.merkeBuchung\(phone, \{ offen: true, ml: r\.customerId/.test(lt));
   const lc = fs.readFileSync(path.join(ROOT, 'lib/journeys/leadchat.js'), 'utf8');
-  ok('53 Lead-Agent: Angebot erst, wenn keine andere Frage offen ist', (lc.match(/waPtVorab'\)\.nachFrage/g) || []).length === 2);
+  ok('53 Lead-Agent: Angebot erst, wenn keine andere Frage offen ist', (lc.match(/waPtVorab'\)\.nachFrage/g) || []).length === 3);   // A-0596: dritte Stelle = nach dem Begleit-Link, nur ohne offene Werbe-Frage
 
   delete process.env.WA_PT_VORAB; delete process.env.WA_PT_VORAB_MW; delete process.env.MW_BESCHWERDE_URL; delete process.env.MW_BESCHWERDE_TOKEN;
   console.log(pass ? '\nwa-pt-vorab-a0478: alle Prüfungen bestanden' : '\nwa-pt-vorab-a0478: FEHLER');
