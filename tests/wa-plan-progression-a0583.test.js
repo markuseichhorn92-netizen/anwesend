@@ -122,6 +122,11 @@ const TAG = 86400000; const WOCHE = 7 * TAG;
     }
   }
   n += 1;
+  // „mehr Sätze“ senkt nie irgendwo Sätze – auch nicht nach mehreren Schritten an verschiedenen Übungen (Befund Durchsicht)
+  for (const id of ids) { let kw = { basis: id }; const ue = S.uebungen(S.basisPlan(id)); for (let i = 0; i < 2 * ue.length; i++) {
+    const v = S.vorschlag({ w: kw, key: ue[(i * 2 + 1) % ue.length].key, art: 'saetze' }); if (v.typ !== 'plan') continue;
+    const d = S.unterschied(S.plan(kw), S.plan(v.w)); if (d.some((x) => x.feld !== 'pause' && x.neu < x.alt)) assert.fail('leichter statt schwerer: ' + id + ' ' + v.zeilen); kw = v.w; } }
+  n += 1;
   // Kette: so lange steigern, bis nichts mehr geht – nie über die Grenzen, immer baubar
   const erreicht = { saetze: {}, pause: {}, wdh: {} };
   for (const id of ids.filter((x) => x[0] === 'g')) for (const art of ['saetze', 'pause', 'wdh']) for (const u of S.uebungen(S.basisPlan(id))) {
@@ -164,6 +169,10 @@ const TAG = 86400000; const WOCHE = 7 * TAG;
   ['war zwei Wochen krank', 'nach der Pause wieder angefangen', 'hatte eine längere Pause'].forEach((t) => ok(PG.pauseText(t), 'Pause: ' + t));
   ok(!PG.pauseText('kürzere Pausen bitte'), 'Satzpause ist keine Trainingspause');
   ok(PG.kgAus('so 42,5 kg') === 42.5 && PG.kgAus('80') === 80 && PG.kgAus('3 Sätze mit 12') === null && PG.kgAus('9999') === null, 'Gewicht lesen');
+  // Befunde der unabhängigen Durchsicht (22.12.)
+  ['Mein Knie macht Probleme', 'ich hab Rücken', 'Hexenschuss', 'Knie ist geschwollen', 'Schulter ist blockiert', 'Herzprobleme', 'Arm gebrochen', 'bin noch nicht schmerzfrei', 'nicht ohne Schmerzen', 'noch nicht beschwerdefrei', 'habe es im Kreuz'].forEach((t) => ok(PG.beschwerdeText(t), 'Beschwerde: ' + t));
+  ['Herzlichen Dank', 'ich habe heute Rücken trainiert', 'Beinpresse', 'keine Probleme', 'Rückenstreckung', 'Plan steigern', 'ganz ohne Schmerzen', 'Ja, 1–2 gingen noch'].forEach((t) => ok(!PG.beschwerdeText(t), 'keine Beschwerde: ' + t));
+  ['Ich möchte meine Pause verkürzen', 'Ich will mehr Gewicht verlieren, hilft Training?', 'Kann ich die Pause im Vertrag verkürzen'].forEach((t) => ok(PG.detect(t) === null, 'nicht erkannt: ' + t));
   const st = PG.stufe; process.env.WA_PLAN_PROGRESSION = '0'; ok(st() === 'aus' && !PG.on(MARKUS), '0 = aus'); delete process.env.WA_PLAN_PROGRESSION; ok(!PG.on(MARKUS), 'Standard = aus'); process.env.WA_PLAN_PROGRESSION = 'markus'; ok(PG.on(MARKUS) && !PG.on(ANDERE) && !PG.on(''), 'nur die eine Nummer');
   Object.keys(PG.OPT).forEach((k) => ok(PG.OPT[k].length <= 20, 'Knopf höchstens 20 Zeichen: ' + PG.OPT[k]));
 }
@@ -244,6 +253,18 @@ const bis = async (kg) => { await sag('Ich möchte bei der Beinpresse steigern i
     await reset({ plan, prog, wochen: frist + 0.1 }); await sag('Plan steigern'); ok(/Bei welcher Übung/.test(letzte().text), frist + ' Wochen: jetzt möglich');
   }
   await reset({ wochen: null }); await sag('Beinpresse steigern im Plan'); ok(/mindestens vier Wochen/.test(letzte().text), 'Start unbekannt → fragen'); await sag('Noch nicht so lange'); ok(/noch etwas bei deinem jetzigen Plan/.test(letzte().text), 'zu früh laut Mitglied');
+
+  // Befunde der unabhängigen Durchsicht, ganzer Weg
+  await reset(); V1.messages.push({ from: 'member', text: 'Mein Knie macht Probleme', at: Date.now() - TAG }); await sag('Plan steigern'); ok(letzte().text === PG.TXT.beschwerden, 'Knieprobleme im Verlauf');
+  await reset(); V1.messages.push({ from: 'member', text: 'Ich war 3 Wochen krank', at: Date.now() - TAG }); await sag('Plan steigern'); ok(letzte().text === PG.TXT.pause, 'Krankheit im Verlauf');
+  await reset(); V1.messages.push({ from: 'member', text: 'Bietet ihr auch Physio an?', at: Date.now() - TAG }); await sag('Plan steigern'); ok(letzte().text !== PG.TXT.beschwerden, 'Frage ans Studio ist keine Beschwerde');
+  await reset({ wochen: null }); await KV.set(PG.ZKEY(MEMBER.id), { letzte: Date.now() - 10 * WOCHE }, 9999); await sag('Beinpresse steigern im Plan'); ok(/mindestens vier Wochen/.test(letzte().text), 'Planbeginn unbekannt, alter Schritt bekannt → trotzdem fragen');
+  await sag('Ja, seit einer Woche'); ok(!/sauber geschafft/.test(letzte().text), '„Ja, seit einer Woche“ ist kein Ja');
+  await reset({ tage: null }); await sag('Beinpresse steigern im Plan'); await sag('Ja, einmal'); ok(!/sauber geschafft/.test(letzte().text), '„Ja, einmal“ ist kein Ja');
+  await reset(); await sag('Beinpresse steigern im Plan'); await sag('Ja, bis auf den letzten Satz'); ok(!/Mit welchem Gewicht/.test(letzte().text), '„bis auf den letzten Satz“ ist kein Ja');
+  const offen = () => PG.eingang({ memberId: MEMBER.id, phone: MARKUS, vorgangId: 'V1', verified: true, messages: V1.messages, text: offen.t });
+  for (const t of ['Ich hatte Grippe, bitte sag meinen Termin morgen ab', 'Wie lange Pause habt ihr über Weihnachten?', 'Bietet ihr auch Physio an?', 'Ich will meinen Vertrag kündigen']) for (const zw of [false, true]) { await reset(); await sag('Beinpresse steigern im Plan'); if (zw) dazwischen('Gern, bis dann!'); offen.t = t; ok((await offen()) === null, 'geht den normalen Weg: ' + t); }
+  { const St = require('../lib/store'); const alt = St.redisPipeline; await reset({ echt: true }); St.redisPipeline = async (c) => { if (c.some((x) => /^(tpb|bs:st):/.test(String(x[1])))) throw new Error('weg'); return alt(c); }; await sag('Plan steigern'); St.redisPipeline = alt; ok(letzte().text === PG.TXT.unklar, 'Speicher nicht lesbar → unklar: ' + letzte().text); }
 
   // Antworten, die den Plan stehen lassen
   await reset(); await sag('Beinpresse steigern im Plan'); await sag('Nicht ganz'); ok(letzte().text === PG.TXT.nicht1, 'nicht geschafft: Plan bleibt'); await sag('Beinpresse steigern im Plan'); await sag('Nicht ganz'); ok(/5–10 % weniger/.test(letzte().text), 'zweites Mal: leichter'); nichts('nicht geschafft');
