@@ -101,7 +101,7 @@ const senden = (phone, text, x) => call(Object.assign({ action: 'senden', phone,
   r = await senden('0176 04000001', T, { name: 'Tina Test' });
   let v = (await vorgaenge(P('001')))[0]; v = v && await Inbox.get('wa' + P('001'), v.id);
   ok('4. offen: Text samt Emojis/Zeilen unverändert direkt gesendet', r.json.ok && r.json.mode === 'direkt' && sent.length === 1 && sent[0].t === T && sent[0].to === P('001'), JSON.stringify([r.json.error, sent]));
-  ok('4a. ein Gespräch, übernommen, Name gesetzt', v && v.takeover && v.takeover.by && v.member.name === 'Tina Test' && v.messages.some((m) => m.text === T));
+  ok('4a. ein Gespräch, übernommen, Name gesetzt, als Mensch gekennzeichnet', v && v.takeover && v.takeover.by && v.member.name === 'Tina Test' && r.json.conversation.messages.some((m) => m.text === T && m.mensch));
   await Receipts.applyStatus('SMt1', 'delivered');
   const st = async (p, text) => { const x = (await vorgaenge(p))[0]; return (await Inbox.get('wa' + p, x.id)).messages.find((m) => m.text === text); };
   ok('4b. Zustellstatus kommt an', (await st(P('001'), T)).st === 'delivered');
