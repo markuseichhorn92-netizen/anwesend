@@ -1864,7 +1864,7 @@
   // Buchbare Termin-Arten laden (echte Buchung). [] = keine konfiguriert -> E-Mail-Fallback.
   function loadBookable(){ api('/api/member/bookable').then(function(d){ DATA.bookable=(d&&d.types)||[]; render(); }).catch(function(){ DATA.bookable=[]; render(); }); }
   // Freie Slots der gewählten Termin-Art laden.
-  function loadSlots(id){ DATA.slots=null; render(); var rid=++__slotReq; api('/api/member/appointment-slots?id='+encodeURIComponent(id)+'&days=21').then(function(d){ if(rid!==__slotReq) return; DATA.slots=(d&&d.slots)||[]; render(); }).catch(function(){ if(rid!==__slotReq) return; DATA.slots=[]; render(); }); }
+  function loadSlots(id){ DATA.slots=null; render(); var rid=++__slotReq; api('/api/member/appointment-slots?id='+encodeURIComponent(id)+'&days=21').then(function(d){ if(rid!==__slotReq) return; DATA.slots=(d&&d.slots)||[]; DATA.slotsErr=!d||d.ok===false; render(); }).catch(function(){ if(rid!==__slotReq) return; DATA.slots=[]; DATA.slotsErr=true; render(); }); }
   function loadPlan(){ api('/api/member/plan').then(function(d){ DATA.plan=(d&&d.plan)||null; if(DATA.plan&&typeof DATA.plan.remind==='boolean')S.planRemind=DATA.plan.remind; render(); }).catch(function(){ DATA.plan=null; }); }
   function loadPlanAgg(){
     fetch('/api/plan',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){ DATA.planAgg=d||null; render(); }).catch(function(){});
@@ -4080,6 +4080,8 @@
       var slots=S.fallbackBook?synthSlots():DATA.slots;
       if(slots===null){
         out+='<div style="'+CARD+';margin-bottom:16px;text-align:center;color:var(--text-soft);font-size:14px;font-weight:600">Lade freie Zeiten …</div>';
+      } else if(!slots.length&&DATA.slotsErr&&!S.fallbackBook){
+        out+='<div style="'+CARD+';margin-bottom:16px;text-align:center"><div style="font-size:16px;font-weight:900;color:var(--text)">Kalender gerade nicht erreichbar</div><div style="font-size:13px;color:var(--text-muted);margin-top:4px;line-height:1.45">Die freien Zeiten konnten nicht geladen werden. Bitte versuch es gleich noch einmal.</div></div>';
       } else if(!slots.length){
         out+='<div style="'+CARD+';margin-bottom:16px;text-align:center"><div style="font-size:16px;font-weight:900;color:var(--text)">Keine freien Termine</div><div style="font-size:13px;color:var(--text-muted);margin-top:4px;line-height:1.45">In den nächsten Wochen ist hier nichts frei. Bitte später erneut versuchen.</div></div>';
       } else {
