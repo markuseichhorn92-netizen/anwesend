@@ -101,13 +101,13 @@ const arten = (r) => (r.fehler || []).map((f) => f.art);
   ok(r.blocked && arten(r).every((a) => a === 'kein_slot'), 'D1 erfundene Abend-Slots (17–21 Uhr) → gestoppt');
   ok(/Um 18 Uhr ist am Di 22\.12\. leider kein Termin frei\./.test(r.text) && /17:00 Uhr/.test(r.text), 'D2 ehrlich + echter 17-Uhr-Slot als Alternative');
   r = await g('Dienstag 19:00–20:00 Uhr passt!', { slots: [] });
-  ok(r.blocked && arten(r)[0] === 'kein_kalender' && /noch nicht im Kalender nachgeschaut/.test(r.text) && /„freie Termine“/.test(r.text), 'D3 ohne Kalenderblick → ehrlich, ohne Alternativen');
+  ok(r.blocked && arten(r)[0] === 'kein_kalender' && !/noch nicht im Kalender|„freie Termine“/.test(r.text) && /schaue ich gern direkt in den Kalender/.test(r.text), 'D3 ohne Kalenderblick → ehrlich, ohne Alternativen');
   r = await g('Dein Termin ist gebucht: Di 22.12. 16:00 Uhr.', { slots: [], gebucht: [slot('2026-12-22', '16:00')] });
   ok(!r.blocked, 'D4 Bestätigung eines gebuchten Termins geht raus');
   r = await g('Diese Termine sind frei. Welcher passt dir?\n1. Di 22.12. 15:00 Uhr\n2. Di 22.12. 16:00 Uhr');
   ok(!r.blocked, 'D5 Angebot nur aus echten Slots → geht raus');
   r = await g('Dienstag 19:00 Uhr ist leider nicht frei. 😕 Lass mich nach freien Terminen schauen – einen Moment!');
-  ok(r.blocked && arten(r)[0] === 'warte' && /Diese Termine sind wirklich frei/.test(r.text), 'D6 „einen Moment“-Versprechen → echte Zeiten sofort');
+  ok(r.blocked && arten(r)[0] === 'absage_ungeprueft' && /Diese Termine sind wirklich frei/.test(r.text), 'D6 „einen Moment“-Versprechen → echte Zeiten sofort');
   r = await g('Lass mich nach freien Terminen schauen – einen Moment!', { slots: [] });
   ok(!r.blocked, 'D7 „einen Moment“ ohne bekannte Slots bleibt (nichts Besseres zu sagen)');
 
@@ -131,8 +131,9 @@ const arten = (r) => (r.fehler || []).map((f) => f.art);
   ML2.appointments.slots = async () => ({ ok: true, data: viele.slice() });
   const fas = Tools.get('find_appointment_slots');
   const out = await fas.run({ actor: { kind: 'member', id: 777 }, channel: 'whatsapp' }, { typeId: '1', startDate: '2026-12-21', days: 14 });
-  ok(out.ok && out.data.length === 32 && out.data[0].tag === 'Mo 21.12. 09:30' && !out.data[0].instructor, 'F1 Slots kompakt mit Tag-Text, ohne Trainernamen');
-  ok(JSON.stringify({ ok: true, data: out.data }).length < 3500, 'F2 passt jetzt in das Werkzeug-Ergebnis (nichts abgeschnitten)');
+  // A-0571: 55 Slots passen nicht → gleichmäßig verteilte Auswahl + vollständige Übersicht (vorher fehlten die letzten Tage)
+  ok(out.ok && out.data.length === 16 && out.data[0].tag === 'Mo 21.12. 09:30' && !out.data[0].instructor, 'F1 Slots kompakt mit Tag-Text, ohne Trainernamen');
+  ok(JSON.stringify({ ok: true, data: out.data, info: out.info }).length < 3500 && out.info.alleZeiten.length === 11 && out.info.alleZeiten[10] === 'Do 31.12. 09:30 15:00 16:00 17:00 18:00', 'F2 passt jetzt in das Werkzeug-Ergebnis (nichts abgeschnitten)');
   const gem = await require('../lib/finn/kv').getJSON(TP.SLOT_KEY(777));
   ok(Array.isArray(gem) && gem.length === viele.length, 'F3 alle echten Slots für die Prüfung gemerkt');
   ML2.appointments.slots = origSlots;
