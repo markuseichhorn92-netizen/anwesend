@@ -131,7 +131,7 @@ module.exports = async function handler(req, res) {
     const p = require('../../lib/phone').canon(String(q.phone || ''));
     if (!p) return J({ ok: false, error: 'bad_phone' }, 400);
     const con = await require('../../lib/journeys/consent').get(p);
-    return J({ ok: true, service: !!con.service, marketing: !!con.marketing, nachfassen: !!con.nachfassen, suppressed: !!con.suppressed, src: con.src || null });
+    return J({ ok: true, service: !!con.service, marketing: !!con.marketing, nachfassen: !!con.nachfassen, angebote: !!con.angebote, suppressed: !!con.suppressed, src: con.src || null });
   }
   // Begleitperson zum Probetraining (A-0382): der Bestätigungs-Dienst fragt je Magicline-Kunden-Id, ob es eine Begleitung ist
   // und wer sie angemeldet hat (Vorname) – für die Vorlage, die den Namen nennt. Nur lesen, keine Nummer in der Antwort.
