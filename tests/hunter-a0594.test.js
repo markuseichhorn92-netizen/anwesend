@@ -19,7 +19,7 @@ async function call(headers, body) { const res = { setHeader() {}, end(x) { this
   // Haken → nur „nachfassen“, sonst nichts
   let r = await call({}, { phone: P, nachfassen: 'A' }); assert.strictEqual(r.code, 401);
   r = await call(G, { phone: '0651 308524', nachfassen: 'A' }); assert.strictEqual(r.json.error, 'bad_phone');
-  for (const v of ['C', true, '', null, '__proto__', 'toString']) { r = await call(G, { phone: P, nachfassen: v }); assert.strictEqual(r.json.error, 'bad_text', String(v)); }
+  for (const v of ['D', true, '', null, '__proto__', 'toString']) { r = await call(G, { phone: P, nachfassen: v }); assert.strictEqual(r.json.error, 'bad_text', String(v)); }
   assert.strictEqual((await Consent.get(P)).nachfassen, false, 'Fehlversuche speichern nichts');
   r = await call(G, { phone: '0151 23450001', nachfassen: 'A', email: 'x@y.de', checked: true });
   assert.ok(r.code === 200 && r.json.ok && r.json.nachfassen); assert.ok(!JSON.stringify(r.json).includes('4915'), 'Antwort ohne Nummer');
