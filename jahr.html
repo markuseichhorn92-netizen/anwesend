@@ -153,7 +153,7 @@
   // A-0585: Kreuz gesetzt → Code sofort anfordern und hier prüfen, erst danach startet der Rückblick. C = Stand dieses Schritts (nur im Speicher der Seite).
   var teil=document.getElementById('codeTeil'), codeSt=document.getElementById('codeSt'), codeFeld=document.getElementById('codeFeld'), codeIn=document.getElementById('code'),
       codeNeu=document.getElementById('codeNeu'), codeWa=document.getElementById('codeWa'), ohneBtn=document.getElementById('ohne');
-  var C={}, vorabAn=false, warteT=null;
+  var C={}, vorabAn=false, warteT=null, zl=0;   // zl: Wiederholungen nach Zeitlimit (A-0607)
   function gleich(){ return !!C.token&&C.exp>Date.now()&&C.email===em.value.trim()&&C.dob===dob.value.trim(); }
   function gueltig(){ var e=em.value.trim(); return e.indexOf('@')>0&&/^\d{2}\.\d{2}\.\d{4}$/.test(dob.value.trim()); }
   // Anzeige aus dem Stand ableiten: ohne Kreuz normaler Start, mit Kreuz erst Code
@@ -164,7 +164,7 @@
     go.hidden=!!(da&&C.gesperrt&&!C.bestaetigt);
     go.textContent=!k?'Mein Jahr ansehen':!da?(vorabAn?'Code anfordern':'Mein Jahr ansehen'):C.tot&&!C.bestaetigt?'Neuen Code schicken':'Rückblick starten';
   }
-  function vergiss(){ C={}; if(warteT) clearInterval(warteT); warteT=null; codeIn.value=''; codeSt.textContent=''; zeig(); }
+  function vergiss(){ zl=0; C={}; if(warteT) clearInterval(warteT); warteT=null; codeIn.value=''; codeSt.textContent=''; zeig(); }
   function sperr(an){ busy=an; go.disabled=an; einw.disabled=an; ohneBtn.disabled=an; codeWa.disabled=an||C.rest>0; codeNeu.disabled=an||C.rest>0; em.readOnly=dob.readOnly=an; }
   function post(o,ms){
     var k=new AbortController(), t=setTimeout(function(){ k.abort(); },ms);
@@ -212,6 +212,8 @@
     post(ohne?{erstellen:true,ohne:true}:{erstellen:true},130000).then(function(j){
       if(j.ok){ start({token:C.token,exp:C.exp},j.werteFehlen?'Deine Körper- und Kraftwerte sind gerade nicht erreichbar. Dein Rückblick startet ohne sie.':''); return; }
       ladeEnde(); sperr(false); if(abgelaufen(j)) return;
+      // A-0607: Antwort kam nur wegen des Zeitlimits (Berechnung läuft/lief auf dem Server weiter) → still bis zu zweimal neu anfragen, das fertige Ergebnis liegt dann bereit
+      if((j.error==='zeitlimit'||!j.error)&&zl<2){ zl++; ladeStart(); busy=true; setTimeout(function(){ busy=false; ladeEnde(); erstellen(ohne); },4000); return; }
       mess('rueckblick_antwort','fehler');
       if(j.error==='kein_rueckblick'){ vergiss(); einw.checked=false; zeig(); zeigeFehler('Für einen Rückblick haben wir dieses Jahr zu wenige Besuche von dir gefunden. Frag gern an der Theke.'); return; }
       zeigeFehler(j.error==='zu_viele'?'Das waren zu viele Versuche. Bitte probier es in einer Stunde noch einmal – oder frag an der Theke.':'Dein Rückblick ließ sich gerade nicht erstellen. Bitte versuch es gleich noch einmal.');
