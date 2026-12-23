@@ -44,7 +44,7 @@ const P = '4915123450101';
   const sc = await Consent.get(S); assert.ok(sc.suppressed && !sc.service, 'Haken hebt STOPP nicht auf');
   // E-Mail: ohne Haken wird nichts gespeichert, mit Haken kein WhatsApp-Ja und kein Nachfassen
   r = await call({ id: id(4), vorname: 'Dana', kanal: 'email', wert: 'Dana@Example.com', ja: false }); assert.strictEqual(r.code, 400); assert.strictEqual(await KV.getJSON('kz:l:' + id(4)), null, 'ohne Haken nichts gespeichert');
-  await call({ id: id(4), vorname: 'Dana', kanal: 'email', wert: 'Dana@Example.com', ja: true }); l = await KV.getJSON('kz:l:' + id(4)); assert.ok(l.email === 'dana@example.com' && !l.phone && l.ja === true && l.text === KZ.TEXTE.email && l.nf === false && !l.nftext);
+  await call({ id: id(4), vorname: 'Dana', kanal: 'email', wert: 'Dana@Example.com', ja: true }); l = await KV.getJSON('kz:l:' + id(4)); assert.ok(l.email === 'dana@example.com' && !l.phone && l.ja === true && l.text === KZ.TEXTE.email && l.nf === true && l.nftext === KZ.TEXTE.email);
   // gebucht / u18
   await call({ id: id(4), stand: 'gebucht' }); await call({ id: id(4), stand: 'gebucht' }); assert.strictEqual((await KV.getJSON('kz:l:' + id(4))).stand, 'gebucht'); assert.strictEqual(await z('gebucht'), 1, 'nur einmal gezählt');
   await call({ id: id(4), vorname: 'Dana', kanal: 'email', wert: 'neu@example.com', ja: true }); assert.strictEqual((await KV.getJSON('kz:l:' + id(4))).email, 'dana@example.com', 'nach der Buchung unveränderlich');
@@ -59,12 +59,13 @@ const P = '4915123450101';
   const set = KV.set; KV.set = async () => null; r = await call({ id: id(6), vorname: 'Finn', kanal: 'email', wert: 'f@example.com', ja: true }); assert.strictEqual(r.code, 500); KV.set = set;
   // A-0601/A-0602: Wortlaut ohne „Lena“ und ohne „die KI“; A-0613: EIN Haken deckt WhatsApp UND E-Mail ab (beide Kanäle gleicher Text)
   for (const k of ['whatsapp', 'email']) assert.ok(KZ.TEXTE[k].startsWith('Fit-Inn Trier darf mir zu meinem Probetraining per WhatsApp und E-Mail schreiben:') && !/Lena|KI\b/.test(KZ.TEXTE[k]));
-  assert.strictEqual(KZ.TEXTE.whatsapp, KZ.TEXTE.email); assert.strictEqual(KZ.NACHFASS.whatsapp, KZ.NACHFASS.email); assert.strictEqual(KZ.VERSION, '2026-12-23.2');
+  assert.strictEqual(KZ.TEXTE.whatsapp, KZ.TEXTE.email); assert.strictEqual(KZ.NACHFASS.whatsapp, KZ.NACHFASS.email); assert.strictEqual(KZ.VERSION, '2026-12-23.3');
   // A-0601: Das Startwort von der Bestätigungsseite (Website src/lib/kontaktTest.ts, VORAB_WA) öffnet die Vorab-Fragen, auch ohne vorherige Meldung der Buchung
   process.env.WA_PT_VORAB = '1'; const PV = require(path.join(ROOT, 'lib/waPtVorab.js')); const pv = await PV.turn({ phone: '4915123450199', text: 'Vorab-Fragen', payload: '', memberId: null, vorgangId: null });
   assert.ok(pv.handled && /Ziel|erreichen/i.test(pv.reply.body) && pv.reply.options.length > 2, 'Vorab-Fragen beginnen mit den Zielen'); delete process.env.WA_PT_VORAB;
   // A-0604: Pflicht-Haken nennt nur Bestätigung und Terminerinnerung (kommt ohne Nachfassen aus), das Nachfassen steht allein im freiwilligen Haken
-  for (const t of Object.values(KZ.TEXTE)) assert.ok(/^Fit-Inn Trier darf mir/.test(t) && /WhatsApp und E-Mail/.test(t) && /Bestätigung und Terminerinnerung/.test(t) && /Widerrufen geht jederzeit/.test(t) && /STOPP/.test(t) && /Abmeldelink/.test(t) && !/Nachricht, falls|nicht abschließe|freiwillig|ohne/.test(t) && !/Lena|KI\b/.test(t));
-  for (const t of Object.values(KZ.NACHFASS)) assert.ok(/nicht abschließe/.test(t) && /höchstens eine Nachricht per WhatsApp oder E-Mail/.test(t) && /Abmelden geht jederzeit/.test(t) && /STOPP/.test(t) && /Abmeldelink/.test(t) && !/Lena|KI\b/.test(t));
+  for (const t of Object.values(KZ.TEXTE)) assert.ok(/^Fit-Inn Trier darf mir/.test(t) && /WhatsApp und E-Mail/.test(t) && /Bestätigung, Terminerinnerung und, falls ich nicht abschließe, höchstens eine Nachfrage/.test(t) && /Widerrufen geht jederzeit/.test(t) && /STOPP/.test(t) && /Abmeldelink/.test(t) && !/freiwillig|Antwort/.test(t) && !/Lena|KI\b/.test(t));
+  assert.strictEqual(KZ.NACHFASS.whatsapp, KZ.TEXTE.whatsapp, 'A-0613 v2: der Nachweis zum Nachfassen ist derselbe Wortlaut wie der eine Haken');
+  { const E = '4915123450177'; await call({ id: id(8), vorname: 'Ela', kanal: 'whatsapp', wert: E, ja: true }); const q = await KV.getJSON('kz:l:' + id(8)); assert.ok(q.ja === true && q.nf === true && q.nftext === KZ.TEXTE.whatsapp && q.nfh === Consent.textHash(KZ.TEXTE.whatsapp) && q.v === '2026-12-23.3', 'ein Haken setzt auch das Nachfass-Merkmal'); }
   console.log('kontakt-zuerst-a0598 ok');
 })().catch((e) => { console.error(e); process.exit(1); });
