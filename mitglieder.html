@@ -633,7 +633,9 @@
   .rbKz .rbMn{flex-direction:row;justify-content:space-between;align-items:baseline;gap:8px}
   .rbBalk{position:relative;height:9px;margin:6px 0 4px;border-radius:5px;background:#ffffff1c;overflow:hidden}.rbBalk em,.rbBalk i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}.rbBalk em{background:#F16C59;z-index:1}.rbBalk i{background:#fff;z-index:3;width:3px!important;border-radius:2px;transform:translateX(-1.5px)}
   .rbMd2{font-size:10.5px;opacity:.8}
+  .rbAlt{background:none;border:1px solid #ffffff38;padding:7px 12px}.rbAlt .rbMd2{font-size:12px;margin-top:2px}
   .k-kraft,.k-koerper{gap:9px}
+  @media (max-height:700px){.k-kraft .rbMess{gap:5px;grid-template-columns:repeat(2,minmax(0,1fr))}.k-kraft .rbKz{grid-column:1/-1;padding:6px 10px}.k-kraft .rbKz.rbAlt{grid-column:auto;padding:5px 8px}.k-kraft .rbAlt .rbMn{flex-direction:column;gap:0}.k-kraft .rbAlt .rbMn b{font-size:12.5px;overflow-wrap:anywhere}.k-kraft .rbAlt .rbMd2{font-size:11px;margin-top:0}.k-kraft .rbBalk{margin:3px 0 2px}.k-kraft .rbHint{margin-top:0}}
   .rbTon{position:absolute;top:calc(14px + env(safe-area-inset-top));right:10px;z-index:20;min-width:44px;height:44px;border-radius:22px;border:0;background:#ffffff26;color:#fff;font:inherit;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .rbTon svg{width:20px;height:20px}.rbTon[aria-pressed=true]{background:#F16C59}.rbTon:focus-visible{outline:3px solid #fff;outline-offset:2px}
   .rbKopf{right:128px}
@@ -978,7 +980,7 @@
   var RB_LENA='https://wa.me/17756184723';
   function loadRueckblick(){
     if(S.rbBusy) return; S.rbBusy=true; S.rbErr='';
-    api('/api/member/rueckblick').then(function(j){ S.rbBusy=false; if(j&&j.ok&&j.rueckblick){ DATA.rueckblick=j.rueckblick; S.rbCodeNoetig=!!j.codeNoetig; } else { DATA.rueckblick=null; S.rbErr=(j&&j.error)||'fehler'; } render(); })
+    api('/api/member/rueckblick').then(function(j){ S.rbBusy=false; if(j&&j.ok&&j.rueckblick){ DATA.rueckblick=j.rueckblick; S.rbCodeNoetig=!!j.codeNoetig; S.rbEinw=j.einwilligung===true; S.rbMehr=j.mehrAufJahr===true; } else { DATA.rueckblick=null; S.rbErr=(j&&j.error)||'fehler'; } render(); })
       .catch(function(){ S.rbBusy=false; S.rbErr='fehler'; render(); });
   }
   function rbMas(c){ return '<svg class="rbMas" viewBox="0 0 160 160" aria-hidden="true"><ellipse cx="80" cy="150" rx="46" ry="6" fill="#0003"/><rect x="38" y="30" width="84" height="108" rx="40" fill="'+esc(c)+'"/><circle cx="62" cy="76" r="9" fill="#fff"/><circle cx="98" cy="76" r="9" fill="#fff"/><circle cx="64" cy="78" r="4.5" fill="#14252D"/><circle cx="100" cy="78" r="4.5" fill="#14252D"/><path d="M62 104q18 16 36 0" stroke="#14252D" stroke-width="5" fill="none" stroke-linecap="round"/><rect x="14" y="84" width="30" height="12" rx="6" fill="'+esc(c)+'" transform="rotate(-24 29 90)"/><rect x="116" y="84" width="30" height="12" rx="6" fill="'+esc(c)+'" transform="rotate(24 131 90)"/><rect x="2" y="86" width="14" height="8" rx="3" fill="#14252D" transform="rotate(-24 9 90)"/><rect x="144" y="86" width="14" height="8" rx="3" fill="#14252D" transform="rotate(24 151 90)"/></svg>'; }
@@ -998,11 +1000,15 @@
       '<p class="rbHint">Momentaufnahmen deiner Messungen bei uns – keine Bewertung und kein ärztlicher Rat. Nur mit deinem Okay, nur für dich.</p>';
   }
   function rbKraftKarte(K){
-    var mx=Math.max.apply(null,K.geraete.map(function(g){ return Math.max(g.bis.kg,g.von?g.von.kg:0); }).concat([1])), mehr=K.geraete.some(function(g){return g.von;});
-    return '<p class="rbKl">Deine Kraftwerte</p><h2 class="rbH2">'+(mehr?'Erster und letzter Test in '+esc(String(K.zeit||'').replace(/^in /,'')):'Dein letzter Test')+'</h2><div class="rbMess">'+
-      K.geraete.map(function(g){ var b1='<em style="width:'+(g.bis.kg/mx*100).toFixed(1)+'%"></em>', b2=g.von?'<i style="left:'+(g.von.kg/mx*100).toFixed(1)+'%"></i>':'';
+    // A-0593: g.alt = im Jahr kein Test an diesem Gerät → letzter Wert davor mit Monat, ohne Balken und ohne Vergleich
+    var neu=K.geraete.filter(function(g){return !g.alt;}), jahr=esc(String(K.zeit||'').replace(/^in /,''));
+    var mx=Math.max.apply(null,neu.map(function(g){ return Math.max(g.bis.kg,g.von?g.von.kg:0); }).concat([1])), mehr=neu.some(function(g){return g.von;});
+    return '<p class="rbKl">Deine Kraftwerte</p><h2 class="rbH2">'+(mehr?'Erster und letzter Test in '+jahr:(neu.length?'Dein letzter Test':'Deine letzten Tests vor '+jahr))+'</h2>'+
+      (neu.length?'':'<p class="rbS zweit">Für '+jahr+' liegt kein Krafttest vor. Deshalb siehst du hier deine letzten Werte davor.</p>')+'<div class="rbMess">'+
+      K.geraete.map(function(g){ if(g.alt) return '<div class="rbKz rbAlt"><div class="rbMn"><b>'+esc(g.name)+'</b><span>'+esc(rbZ1(g.bis.kg))+' kg</span></div><div class="rbMd2">Letzter Test: '+esc(g.monat||g.bis.datum)+'</div></div>';
+        var b1='<em style="width:'+(g.bis.kg/mx*100).toFixed(1)+'%"></em>', b2=g.von?'<i style="left:'+(g.von.kg/mx*100).toFixed(1)+'%"></i>':'';
         return '<div class="rbKz"><div class="rbMn"><b>'+esc(g.name)+'</b><span>'+(g.von?esc(rbZ1(g.von.kg))+' → ':'')+esc(rbZ1(g.bis.kg))+' kg</span></div><div class="rbBalk" aria-hidden="true">'+(b1+b2)+'</div><div class="rbMd2">'+(g.diff?esc(g.diff)+(g.prozent!=null?' ('+(g.prozent>0?'+':'')+esc(g.prozent)+' %)':'')+' · ':'')+esc(g.von?rbKurzD(g.von.datum)+' → ':'')+esc(g.bis.datum)+'</div></div>'; }).join('')+'</div>'+
-      '<p class="rbHint">Maximalkraft-Tests an den Geräten, in kg (weißer Strich = erster Test). Keine Bewertung, keine Trainingsgewichte – nur dein Verlauf. Kein ärztlicher Rat.</p>';
+      '<p class="rbHint">Maximalkraft-Tests an den Geräten, in kg'+(neu.length?' (weißer Strich = erster Test)':'')+'. Keine Bewertung, keine Trainingsgewichte'+(neu.length?' – nur dein Verlauf':'')+'. Kein ärztlicher Rat.</p>';
   }
   function rbSeite(){ try{ return sessionStorage.getItem('fi_rb_seite')==='1'; }catch(e){ return false; } }   // A-0522: Sitzung kommt von der Seite /jahr
   function rbKarten(B){
@@ -1018,13 +1024,14 @@
     K.push({id:'typ',h:'<p class="rbKl">Dein Trainingstyp</p>'+rbMas(B.typFarbe||'#F16C59')+'<h2 class="rbTyp">'+esc(B.typName)+'</h2><p class="rbS">'+esc(B.typSatz)+'</p>'});
     // A-0522: Seite „Mein Jahresrückblick“ im Sicherheitsmodus – Körperanalyse/Kraftwerte erst nach E-Mail-Code
     if(B.gesperrt && S.rbCodeNoetig) K.push({id:'code',h:'<p class="rbKl">Körperanalyse und Kraftwerte</p><div class="rbZ mittel">Noch ein Schritt</div><p class="rbS">Diese Werte zeigen wir erst, wenn du kurz bestätigst, dass du es bist. Wir schicken einen Code an die E-Mail-Adresse, die bei Fit-Inn hinterlegt ist.</p><div id="rbCodeBox" class="rbReihe"><button class="rbBtn pri" data-act="rbCodeAnfordern">Code per E-Mail schicken</button></div><p class="rbHint" id="rbCodeMsg" role="status" aria-live="polite"></p>'});
-    if(!B.minderj && B.kraft && B.kraft.geraete && B.kraft.geraete.length) K.push({id:'kraft',h:rbKraftKarte(B.kraft)});
-    else if(!B.minderj && B.kraft && B.kraft.rekorde) K.push({id:'kraft',h:'<p class="rbKl">Dein Kraft-Highlight</p><div class="rbZ riesig">'+esc(B.kraft.rekorde)+'</div><p class="rbS">persönliche Rekorde '+esc(B.kraft.zeit||'in diesem Jahr')+'.</p>'+(B.kraft.top?'<p class="rbS zweit">Zuletzt: '+esc(B.kraft.top)+'</p>':'')});
+    var kg=(!B.minderj && B.kraft && B.kraft.geraete)||[], kgJahr=kg.some(function(g){return !g.alt;});   // A-0593: nur ältere Gerätewerte → die Rekorde aus dem Jahr bleiben zusätzlich
+    if(!B.minderj && B.kraft && B.kraft.rekorde && !kgJahr) K.push({id:'rekorde',h:'<p class="rbKl">Dein Kraft-Highlight</p><div class="rbZ riesig">'+esc(B.kraft.rekorde)+'</div><p class="rbS">persönliche Rekorde '+esc(B.kraft.zeit||'in diesem Jahr')+'.</p>'+(B.kraft.top?'<p class="rbS zweit">Zuletzt: '+esc(B.kraft.top)+'</p>':'')});
+    if(kg.length) K.push({id:'kraft',h:rbKraftKarte(B.kraft)});
     if(!B.minderj && B.koerper && B.koerper.reihen && B.koerper.reihen.length) K.push({id:'koerper',h:rbKoerperKarte(B.koerper)});
     else if(!B.minderj && B.koerper && B.koerper.zeilen) K.push({id:'koerper',h:'<p class="rbKl">Dein Körper-Verlauf · nur mit deinem Okay</p><div class="rbPaar">'+B.koerper.zeilen.map(function(z){ return '<div><div class="rbZ mittel">'+esc(z.wert)+'</div><p class="rbS">'+esc(z.label)+'</p></div>'; }).join('')+'</div><p class="rbHint">Messungen '+esc(B.koerper.von)+' bis '+esc(B.koerper.bis)+'. Eine Orientierung, keine ärztliche Aussage.</p>'});
     else if(!B.minderj && B.letzteMessung) K.push({id:'messung',h:'<p class="rbKl">Dein nächster Schritt</p><div class="rbZ mittel">Neue Messung?</div><p class="rbS">Deine letzte Körpermessung ist von '+esc(B.letzteMessung)+'. Eine neue zeigt dir, was dein Training bewirkt hat.</p><div class="rbReihe"><a class="rbBtn pri" target="_blank" rel="noopener" href="'+RB_LENA+'?text='+encodeURIComponent('Ich möchte eine neue Körpermessung planen')+'">Termin mit Lena machen</a></div>'});
     if(!B.minderj && B.ziel) K.push({id:'ziel',h:'<p class="rbKl">Dein Ziel für '+esc(B.jahr+1)+'</p><div class="rbZ riesig">'+esc(B.ziel)+'</div><p class="rbS">Trainingstage – ein Ziel, das zu deinem Jahr passt und dich ein Stück weiterbringt.</p><div class="rbReihe"><a class="rbBtn pri" target="_blank" rel="noopener" href="'+RB_LENA+'?text='+encodeURIComponent('Ich möchte mein Trainingsziel für '+(B.jahr+1)+' mit dir planen')+'">Mit Lena planen</a></div>'});
-    K.push({id:'teilen',h:'<p class="rbKl">Teilen – wenn du willst</p><div class="rbTeil"><span class="rbKl" style="background:none;color:#fff;padding:0;text-transform:none">Fit-Inn Trier · '+esc(B.jahr)+'</span><div><div class="rbZ">'+esc(B.tage)+'</div><p class="rbS">Trainingstage</p></div><span class="rbKl">'+esc(B.typName)+'</span></div><div class="rbPriv">🔒 <span>Standard: nur für dich. Das Bild zeigt nur Tage und Typ – nie Name oder Körperwerte.</span></div><div class="rbReihe"><button class="rbBtn pri" data-act="rbTeilen">Bild teilen / speichern</button><a class="rbBtn" target="_blank" rel="noopener" href="'+RB_LENA+'?text='+encodeURIComponent('Ich möchte mit Lena über meinen Jahresrückblick sprechen')+'">Mit Lena sprechen</a><button class="rbBtn" data-act="taskDone">Schließen</button>'+(rbSeite()?'<button class="rbLink" data-act="rbMail" id="rbMailBtn">Noch per E-Mail erhalten?</button>':'')+'<button class="rbLink" data-act="rbAus" id="rbAusBtn">Keinen Rückblick mehr</button></div>'});
+    K.push({id:'teilen',h:'<p class="rbKl">Teilen – wenn du willst</p><div class="rbTeil"><span class="rbKl" style="background:none;color:#fff;padding:0;text-transform:none">Fit-Inn Trier · '+esc(B.jahr)+'</span><div><div class="rbZ">'+esc(B.tage)+'</div><p class="rbS">Trainingstage</p></div><span class="rbKl">'+esc(B.typName)+'</span></div><div class="rbPriv">🔒 <span>Standard: nur für dich. Das Bild zeigt nur Tage und Typ – nie Name oder Körperwerte.</span></div><div class="rbReihe"><button class="rbBtn pri" data-act="rbTeilen">Bild teilen / speichern</button><a class="rbBtn" target="_blank" rel="noopener" href="'+RB_LENA+'?text='+encodeURIComponent('Ich möchte mit Lena über meinen Jahresrückblick sprechen')+'">Mit Lena sprechen</a><button class="rbBtn" data-act="taskDone">Schließen</button>'+(S.rbMehr?'<a class="rbBtn" href="/jahr">Mit Körper- und Kraftwerten</a>':'')+(rbSeite()?'<button class="rbLink" data-act="rbMail" id="rbMailBtn">Noch per E-Mail erhalten?</button>':'')+(S.rbEinw?'<button class="rbLink" data-act="rbWiderruf" id="rbWidBtn">Körper- und Kraftwerte nicht mehr zeigen</button>':'')+'<button class="rbLink" data-act="rbAus" id="rbAusBtn">Keinen Rückblick mehr</button></div>'});
     return K;
   }
   function rueckblickPage(){
@@ -1088,6 +1095,7 @@
     try{ document.body.classList.add('rbMode'); }catch(e){}
     var K=rbKarten(B); rbTonStop();
     host.innerHTML='<div class="rbR"><div class="rbBal">'+K.map(function(){ return '<i><b></b></i>'; }).join('')+'</div><div class="rbKopf"><span>Fit-Inn Trier</span><span>'+esc(B.jahr)+'</span></div><div class="rbKarten">'+K.map(function(k,i){ return '<section class="rbK k-'+k.id+'" data-i="'+i+'">'+k.h+'</section>'; }).join('')+'</div><div class="rbTipp"><div></div><div></div></div>'+rbTonKnopf()+'</div>';
+    if(!S.rbGemessen){ S.rbGemessen=true; try{ if(typeof fiM==='function') fiM('rueckblick_gesehen',{art:rbSeite()?'seite':'link'}); }catch(e){} }   // Messung A-0549: einmal je Ansicht, ohne Daten
     var kt=host.querySelectorAll('.rbK'), bl=host.querySelectorAll('.rbBal i'), reduce=false;
     try{ reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
     if(window.__rbTimer) clearTimeout(window.__rbTimer);
@@ -1133,23 +1141,35 @@
       var post=function(o){ return api('/api/member/rueckblick',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)}); };
       if(m) m.textContent='Einen Moment …';
       post({codeAnfordern:true}).then(function(j){
+        try{ if(typeof fiM==='function') fiM('rueckblick_code',{art:(j&&j.ok)?'angefordert':'fehler'}); }catch(e){}   // Messung A-0549
         if(!(j&&j.ok)){ if(m) m.textContent=(j&&j.error==='zu_viele')?'Das waren zu viele Codes. Bitte versuch es später noch einmal oder frag an der Theke.':'Der Code konnte nicht gesendet werden. Bitte frag an der Theke.'; return; }
         box.innerHTML='<label for="rbCodeIn" style="display:block;width:100%;font-size:14px;margin-bottom:6px">Code aus der E-Mail an '+esc(j.hint||'deine Adresse')+'</label><input id="rbCodeIn" inputmode="numeric" autocomplete="one-time-code" maxlength="8" style="width:100%;height:52px;border-radius:14px;border:2px solid #ffffff55;background:#ffffff14;color:#fff;font-size:22px;letter-spacing:.3em;text-align:center"><button class="rbBtn pri" id="rbCodeOk" style="margin-top:12px">Bestätigen</button>';
         if(m) m.textContent='Der Code kommt meist innerhalb einer Minute und gilt 10 Minuten.';
         document.getElementById('rbCodeOk').onclick=function(){
           var c=(document.getElementById('rbCodeIn').value||'').trim(); if(!c) return;
+          var okB=this; okB.disabled=true; if(m) m.textContent='Einen Moment – wir holen deine Werte. Das kann bis zu einer Minute dauern.';
           post({code:c}).then(function(r){
-            if(r&&r.ok){ S.rbCodeNoetig=false; S.rbCur=0; loadRueckblick(); }
-            else if(m) m.textContent=r&&r.error==='falsch'?'Der Code stimmt nicht. Noch '+(r.versucheUebrig!=null?r.versucheUebrig:'einige')+' Versuche.':'Der Code ist abgelaufen oder ungültig. Bitte fordere einen neuen an.';
-          }).catch(function(){ if(m) m.textContent='Das hat nicht geklappt. Bitte versuch es noch einmal.'; });
+            if(r&&r.ok){ try{ if(typeof fiM==='function') fiM('rueckblick_code',{art:'bestaetigt'}); }catch(e){} S.rbCodeNoetig=false; if(r.werteFehlen){ box.innerHTML=''; if(m) m.textContent='Bestätigt – aber deine Werte sind gerade nicht erreichbar. Dein Rückblick bleibt da: Melde dich später einfach noch einmal an.'; return; } S.rbCur=0; loadRueckblick(); }
+            else { okB.disabled=false; if(m) m.textContent=r&&r.error==='fehler'?'Das hat gerade nicht geklappt. Bitte tippe noch einmal auf „Bestätigen“.':r&&r.error==='falsch'?'Der Code stimmt nicht. Noch '+(r.versucheUebrig!=null?r.versucheUebrig:'einige')+' Versuche.':'Der Code ist abgelaufen oder ungültig. Bitte fordere einen neuen an.'; }
+          }).catch(function(){ okB.disabled=false; if(m) m.textContent='Das hat nicht geklappt. Bitte versuch es noch einmal.'; });
         };
       }).catch(function(){ if(m) m.textContent='Der Code konnte nicht gesendet werden. Bitte frag an der Theke.'; });
     },
     rbMail:function(){
       var b=document.getElementById('rbMailBtn'); if(!b) return;
       api('/api/member/rueckblick',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mailAnfordern:true})}).then(function(j){
+        try{ if(typeof fiM==='function') fiM('rueckblick_mail',{art:(j&&j.ok)?'ok':'fehler'}); }catch(e){}   // Messung A-0549
         b.textContent=(j&&j.ok)?'Per E-Mail unterwegs ✓':(j&&j.error==='schon_heute'?'Heute schon geschickt':'Das hat nicht geklappt – frag an der Theke');
       }).catch(function(){ b.textContent='Das hat nicht geklappt – frag an der Theke'; });
+    },
+    // A-0562: Einwilligung widerrufen – die Werte verschwinden sofort und werden aus dem gespeicherten Rückblick gelöscht
+    rbWiderruf:function(){
+      var b=document.getElementById('rbWidBtn'), nein='Das hat nicht geklappt – bitte versuch es noch einmal'; if(!b) return;
+      if(!S.rbWidAsk){ S.rbWidAsk=true; b.textContent='Wirklich entfernen? Tippe noch einmal'; return; }
+      S.rbWidAsk=false;
+      api('/api/member/rueckblick',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({einwilligung:false})}).then(function(j){
+        if(j&&j.ok){ S.rbCur=0; loadRueckblick(); } else b.textContent=nein;
+      }).catch(function(){ b.textContent=nein; });
     },
     rbAus:function(){
       var b=document.getElementById('rbAusBtn');
@@ -1851,7 +1871,7 @@
   // Buchbare Termin-Arten laden (echte Buchung). [] = keine konfiguriert -> E-Mail-Fallback.
   function loadBookable(){ api('/api/member/bookable').then(function(d){ DATA.bookable=(d&&d.types)||[]; render(); }).catch(function(){ DATA.bookable=[]; render(); }); }
   // Freie Slots der gewählten Termin-Art laden.
-  function loadSlots(id){ DATA.slots=null; render(); var rid=++__slotReq; api('/api/member/appointment-slots?id='+encodeURIComponent(id)+'&days=21').then(function(d){ if(rid!==__slotReq) return; DATA.slots=(d&&d.slots)||[]; render(); }).catch(function(){ if(rid!==__slotReq) return; DATA.slots=[]; render(); }); }
+  function loadSlots(id){ DATA.slots=null; render(); var rid=++__slotReq; api('/api/member/appointment-slots?id='+encodeURIComponent(id)+'&days=21').then(function(d){ if(rid!==__slotReq) return; DATA.slots=(d&&d.slots)||[]; DATA.slotsErr=!d||d.ok===false; render(); }).catch(function(){ if(rid!==__slotReq) return; DATA.slots=[]; DATA.slotsErr=true; render(); }); }
   function loadPlan(){ api('/api/member/plan').then(function(d){ DATA.plan=(d&&d.plan)||null; if(DATA.plan&&typeof DATA.plan.remind==='boolean')S.planRemind=DATA.plan.remind; render(); }).catch(function(){ DATA.plan=null; }); }
   function loadPlanAgg(){
     fetch('/api/plan',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){ DATA.planAgg=d||null; render(); }).catch(function(){});
@@ -4067,6 +4087,8 @@
       var slots=S.fallbackBook?synthSlots():DATA.slots;
       if(slots===null){
         out+='<div style="'+CARD+';margin-bottom:16px;text-align:center;color:var(--text-soft);font-size:14px;font-weight:600">Lade freie Zeiten …</div>';
+      } else if(!slots.length&&DATA.slotsErr&&!S.fallbackBook){
+        out+='<div style="'+CARD+';margin-bottom:16px;text-align:center"><div style="font-size:16px;font-weight:900;color:var(--text)">Kalender gerade nicht erreichbar</div><div style="font-size:13px;color:var(--text-muted);margin-top:4px;line-height:1.45">Die freien Zeiten konnten nicht geladen werden. Bitte versuch es gleich noch einmal.</div></div>';
       } else if(!slots.length){
         out+='<div style="'+CARD+';margin-bottom:16px;text-align:center"><div style="font-size:16px;font-weight:900;color:var(--text)">Keine freien Termine</div><div style="font-size:13px;color:var(--text-muted);margin-top:4px;line-height:1.45">In den nächsten Wochen ist hier nichts frei. Bitte später erneut versuchen.</div></div>';
       } else {
@@ -13211,6 +13233,7 @@
     trainBook:function(){ nav('appt'); },
     // A-0474 Bericht: Sprungmarken, Drucken/PDF, neu laden
     rbNeu:function(){ RB_ACT.rbNeu(); }, rbTeilen:function(){ RB_ACT.rbTeilen(); }, rbAus:function(){ RB_ACT.rbAus(); },   // A-0482
+    rbCodeAnfordern:function(){ RB_ACT.rbCodeAnfordern(); }, rbMail:function(){ RB_ACT.rbMail(); }, rbWiderruf:function(){ RB_ACT.rbWiderruf(); },   // A-0562: Code + E-Mail waren hier nie verdrahtet
     rpJump:function(a){ var el=document.getElementById('rp-'+String(a||'')); if(el){ try{ el.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){ el.scrollIntoView(); } } },
     rpPrint:function(){ try{ window.print(); }catch(e){} },
     rpNeu:function(){ S.rpErr=''; loadReport(); render(); },

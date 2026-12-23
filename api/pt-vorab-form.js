@@ -50,7 +50,7 @@ module.exports = async function handler(req, res, rawIn) {
     let r;
     if (b.aktion === 'status') r = await P.formularStatus(z.d);
     else if (b.aktion === 'zeigen') r = await P.formularZeigen(z.d);
-    else if (b.aktion === 'loeschen') r = await P.formularLoeschen(z.d);
+    else if (b.aktion === 'loeschen') r = await P.formularLoeschen(z.d, { hint: z.hint });
     else if (b.aktion === 'speichern') r = await P.formularSpeichern(z.d, b.daten, z.hint);
     else return json(res, 400, { ok: false, grund: 'eingabe' });
     console.log('[pt-vorab-form] ' + JSON.stringify({ aktion: b.aktion, ok: !!(r && r.ok), grund: (r && r.grund) || null }));
