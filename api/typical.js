@@ -16,9 +16,10 @@
  */
 
 const { getTypicalSlot, getTypicalDay, getTypicalWeek, localParts, hasStore } = require('../lib/store');
-const { scaleVal } = require('../lib/utilization');
+const { scaleVal, config } = require('../lib/utilization');
 
-const MAX_CAPACITY = parseInt(process.env.MAX_CAPACITY || '40', 10);
+// Eine Quelle für die Obergrenze (A-0619): gleiche Zahl wie beim Live-Wert.
+const MAX_CAPACITY = config.MAX_CAPACITY;
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGIN || '*');
