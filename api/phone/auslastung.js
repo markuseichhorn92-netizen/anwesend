@@ -31,7 +31,7 @@ const U = require('../../lib/utilization');
 const { fetchHours } = require('../../lib/studioHours');
 const { getTypicalSlot, getTypicalDay, localParts, hasStore } = require('../../lib/store');
 
-const MAX_CAPACITY = parseInt(process.env.MAX_CAPACITY || '40', 10);
+const MAX_CAPACITY = (U.config && U.config.MAX_CAPACITY) || parseInt(process.env.MAX_CAPACITY || '80', 10);   // A-0619: eine Quelle, Standard 80
 const SLOTS = 48;                       // halbstündlich
 
 // Dieselben Schwellen wie in lib/phoneApi.loadText – eine Auskunft darf sich

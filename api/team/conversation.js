@@ -128,7 +128,7 @@ module.exports = async function handler(req, res) {
     const r = await SR.applyOwnerReply(m, id, text, { channel: strict ? 'whatsapp' : wantCh, author: author, strict: strict });
     if (strict && (!r || !r.ok)) {
       res.statusCode = (r && r.error === 'window_closed') ? 409 : 200;
-      return res.end(JSON.stringify({ ok: false, error: (r && r.error) || 'send_failed' }));
+      return res.end(JSON.stringify({ ok: false, error: (r && r.error) || 'send_failed', grund: (r && r.grund) || undefined }));
     }
     if (!r || !r.ok) { res.statusCode = 200; return res.end(JSON.stringify({ ok: false, message: 'Antwort konnte nicht zugestellt werden.' })); }
     v = await Inbox.get(m, id);
@@ -218,3 +218,5 @@ module.exports = async function handler(req, res) {
   res.statusCode = 200;
   return res.end(JSON.stringify({ ok: true, templates: Tpl.publicList(), conversation: await full(v, m) }));
 };
+
+module.exports.logToMagicline = logToMagicline;   // A-0556: auch für api/team/wa-neu

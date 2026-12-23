@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Gesundheits-Update · Fit-Inn Team</title>
+<style>
+  :root { --bg:#0f1412; --card:#18201c; --text:#eef3f0; --muted:#9db0a6; --green:#2fb36b; --warn:#f0b34a; --line:#26332c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:640px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font-size:24px; line-height:1.2; margin:4px 0; overflow-wrap:anywhere; }
+  h2 { font-size:15px; margin:0 0 10px; color:var(--muted); font-weight:600; }
+  p { margin:0; } .muted { color:var(--muted); font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin:14px 0; overflow-wrap:anywhere; }
+  .warn { border-color:var(--warn); } .warn h2 { color:var(--warn); }
+  ul { list-style:none; padding:0; margin:0; } li + li { border-top:1px solid var(--line); margin-top:12px; padding-top:12px; }
+  .stelle { font-weight:700; font-size:17px; } .notiz { margin-top:4px; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:8px 16px; margin:0; } dt { color:var(--muted); } dd { margin:0; }
+  a { color:var(--green); }
+</style>
+</head>
+<body>
+<main>
+  <p class="muted">Fit-Inn Team · Trainingsplanung</p>
+  <div id="app"><p class="card" role="status">Lädt …</p></div>
+</main>
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var id = new URLSearchParams(location.search).get('id') || '';
+  var token = null; try { token = localStorage.getItem('fi_team_token'); } catch (e) {}
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function hinweis(titel, html) { app.innerHTML = '<h1>' + titel + '</h1><p class="card" role="status">' + html + '</p>'; }
+  function login() { hinweis('Bitte anmelden', 'Melde dich zuerst im <a href="/team">Team-Backend</a> an und öffne diesen Link danach noch einmal.'); }
+  function karte(titel, inhalt, klasse) { return '<section class="card' + (klasse ? ' ' + klasse : '') + '"><h2>' + titel + '</h2>' + inhalt + '</section>'; }
+  var JN = { ja: 'Ja', nein: 'Nein' };
+  var MW = { ok: 'In MyWellness eingetragen.', offen: 'Wird gerade in MyWellness eingetragen. Fehlt es dort beim Termin noch, bitte ergänzen.', fehler: 'Konnte nicht in MyWellness eingetragen werden. Bitte beim Termin ergänzen.', limit: 'Steht nicht in MyWellness. Bitte beim Termin ergänzen.',
+    trainer: 'Dazu gibt es in MyWellness einen Eintrag vom Team. Lena hat ihn nicht verändert, bitte selbst anpassen.', nein: 'Steht nur hier, nicht in MyWellness.', nie: '' };
+  var WEG = { ok: 'In MyWellness entfernt.', offen: 'Wird gerade in MyWellness entfernt.', fehler: 'Konnte in MyWellness nicht entfernt werden. Bitte beim Termin anpassen.', limit: 'Steht noch in MyWellness. Bitte beim Termin anpassen.' };
+  function punkt(weg) {
+    return function (p) {
+      var d = [p.staerke ? 'Stärke: ' + p.staerke : '', p.frisch ? 'frisch verletzt oder operiert' : '', p.neu ? (p.alt ? JN[p.alt] + ' → ' + JN[p.neu] : JN[p.neu]) : ''].filter(Boolean).join(' · ');
+      var m = (weg && WEG[p.mw]) || MW[p.mw] || (p.name === 'Herz-Kreislauf' || p.name === 'Medikamente' ? 'Trägt Lena nicht in MyWellness ein. Bitte beim Termin prüfen und anpassen.' : '');
+      return '<li><p class="stelle">' + esc(p.name) + '</p>' + (d ? '<p>' + esc(d) + '</p>' : '') + (p.notiz ? '<p class="notiz">„' + esc(p.notiz) + '“</p>' : '') + (m ? '<p class="notiz muted">' + m + '</p>' : '') + '</li>';
+    };
+  }
+  function liste(titel, l, weg) { return l.length ? karte(titel, '<ul>' + l.map(punkt(weg)).join('') + '</ul>') : ''; }
+  function render(v) {
+    var h = '<h1>' + esc(v.name || 'Gesundheits-Update') + '</h1><p class="muted">Trainingsplanung: ' + esc(v.termin) + '<br>Angaben vom ' + esc(v.am) + '</p>';
+    if (!v.bestaetigt) h += karte('Nicht bestätigt', '<p>Diese Angaben kamen ohne E-Mail-Code. Bitte vor Ort kurz nachfragen, ob sie stimmen.</p>', 'warn');
+    if (v.warn.length) h += karte('Vor dem Training ansprechen', '<ul>' + v.warn.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul><p class="notiz muted">Das Mitglied wurde gebeten, das vorher kurz ärztlich abzuklären. Keine Diagnose.</p>', 'warn');
+    if (!v.standDa) h += '<p class="card">Der bisherige Stand aus MyWellness war nicht abrufbar. Alles hier ist als „neu“ aufgeführt, auch wenn es schon hinterlegt sein kann.</p>';
+    h += liste('Neu', v.neu) + liste('Geändert', v.geaendert) + liste('Nicht mehr', v.weg, true);
+    if (!v.neu.length && !v.geaendert.length && !v.weg.length) h += karte('Änderungen', '<p>Keine Änderung zu dem, was hinterlegt ist.</p>');
+    if (v.frei) h += karte('In eigenen Worten', '<p>„' + esc(v.frei) + '“</p>');
+    var a = []; if (v.antworten.herz) a.push(['Herz-Kreislauf', JN[v.antworten.herz]]); if (v.antworten.medis) a.push(['Medikamente', JN[v.antworten.medis] + (v.medisText ? ': ' + v.medisText : '')]);
+    if (a.length) h += karte('Aktueller Stand laut Mitglied', '<dl>' + a.map(function (z) { return '<dt>' + z[0] + '</dt><dd>' + esc(z[1]) + '</dd>'; }).join('') + '</dl>');
+    app.innerHTML = h + '<p class="muted">Eigene Angaben, keine ärztliche Einschätzung. Nur für die Trainingsplanung nutzen und nicht weitergeben. Wird am ' + esc(v.bis) + ' automatisch gelöscht.</p>';
+  }
+  if (!token) return login();
+  fetch('/api/team/gesundheits-update?id=' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' }).then(function (r) {
+    if (r.status === 401) return login();
+    if (r.status === 403) return hinweis('Kein Zugriff', 'Dein Zugang hat dafür keine Berechtigung. Bitte wende dich an die Studioleitung.');
+    if (r.status === 404) return hinweis('Nicht mehr vorhanden', 'Zu diesem Link gibt es keine Angaben. Sie wurden gelöscht oder sind abgelaufen (14 Tage nach dem Termin). Bitte frag vor Ort nach.');
+    if (r.status === 429) return hinweis('Zu viele Aufrufe', 'Bitte versuche es in einer Stunde noch einmal.');
+    return r.json().then(function (j) { if (!j.ok) throw new Error('fehler'); render(j.update); });
+  }).catch(function () { hinweis('Gerade nicht erreichbar', 'Die Angaben konnten nicht geladen werden. Bitte lade die Seite neu.'); });
+})();
+</script>
+</body>
+</html>

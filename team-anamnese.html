@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anamnese · Termine heute · Fit-Inn Team</title>
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<!-- A-0540 Trainer-Sicht Anamnesebogen: Tagesliste mit Ampel + Bogen + Ausdruck. Nur mit Team-Anmeldung (gleiche Sitzung wie /team).
+     Keine Daten im Browser-Speicher außer der vorhandenen Team-Sitzung. Jede Bogen-Öffnung wird serverseitig protokolliert. -->
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Outfit,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#15222a;background:#eef2f3;font-size:16px}
+header{background:#0B3341;color:#fff;padding:12px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}header h1{font-size:19px;margin:0;flex:1}
+header a{color:#cfe3e8}main{max-width:900px;margin:0 auto;padding:16px}
+.leiste{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+input[type=date],button{font:inherit;padding:9px 14px;border-radius:10px;border:2px solid #b7c9ce;background:#fff}button{cursor:pointer;background:#0B3341;color:#fff;border-color:#0B3341}
+button.zweit{background:#fff;color:#0B3341}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 1px 4px rgba(11,51,65,.1)}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e3ecee;vertical-align:top}th{background:#f2f8fa;font-size:14px;color:#33474f}
+.punkt{display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:-2px;margin-right:6px;border:1px solid rgba(0,0,0,.15)}
+.rot{background:#D94F3B}.gelb{background:#F2B233}.gruen{background:#2E9E5B}.grau{background:#c4cdd0}
+.karte{background:#fff;border-radius:14px;padding:18px;box-shadow:0 1px 4px rgba(11,51,65,.1)}
+.kopf{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.kopf h2{margin:0;font-size:22px}
+.kurz{font-size:18px;margin:10px 0 14px;padding:10px 12px;border-radius:10px;background:#f2f8fa}
+dl{display:grid;grid-template-columns:minmax(180px,34%) 1fr;gap:6px 14px;margin:0}dt{color:#4a5f67}dd{margin:0;font-weight:600}
+.leise{color:#4a5f67;font-size:14px}.hinweis{font-size:13px;color:#4a5f67;margin-top:14px}
+.leer{padding:18px;text-align:center;color:#4a5f67}
+@media print{header,.leiste,.nicht-drucken{display:none!important}body{background:#fff;font-size:12pt}main{padding:0;max-width:none}
+  table,.karte{box-shadow:none}th,td{padding:6px}.druckkopf{display:block!important}}
+.druckkopf{display:none;margin:0 0 8px;font-size:11pt}
+</style></head>
+<body>
+<header><h1>Anamnese – Termine mit Trainer</h1><a href="/team">← Teambereich</a></header>
+<main>
+  <div id="anmelden" class="karte" hidden><p><b>Bitte zuerst im Teambereich anmelden.</b></p><p><a href="/team">Zum Teambereich</a> – danach diese Seite neu laden.</p></div>
+  <section id="liste" hidden>
+    <div class="leiste"><label>Tag <input type="date" id="tag"></label><button type="button" id="drucken">Liste drucken</button></div>
+    <p class="druckkopf" id="druckkopf"></p>
+    <table><thead><tr><th>Uhrzeit</th><th>Ampel</th><th>Person</th><th>Termin</th><th>Kurz</th><th class="nicht-drucken"></th></tr></thead><tbody id="zeilen"></tbody></table>
+    <p class="hinweis">Nur Termine, für die ein Fragebogen ausgefüllt wurde. Ampel: 🔴 vor dem Training ansprechen · 🟡 vorher lesen · 🟢 keine Hinweise · ⚪ Gesundheit nicht angegeben. Keine Diagnose. Vertraulich – Ausdruck nach dem Training vernichten.</p>
+  </section>
+  <section id="bogen" hidden>
+    <div class="leiste nicht-drucken"><button type="button" class="zweit" id="zurueck">← Tagesliste</button><button type="button" id="druckenBogen">Bogen drucken</button></div>
+    <div class="karte"><div class="kopf"><span id="bPunkt" class="punkt"></span><h2 id="bName"></h2><span id="bTermin" class="leise"></span></div>
+      <p class="kurz" id="bKurz"></p><dl id="bZeilen"></dl>
+      <p class="hinweis" id="bFuss"></p></div>
+  </section>
+  <div id="meldung" class="karte" hidden></div>
+</main>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var TOKEN = null; try { TOKEN = localStorage.getItem('fi_team_token'); } catch (e) {}
+  function zeige(id) { ['anmelden', 'liste', 'bogen', 'meldung'].forEach(function (x) { $(x).hidden = x !== id; }); }
+  function api(q) { return fetch('/api/team/anamnese' + q, { headers: { Authorization: 'Bearer ' + TOKEN }, cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { j._code = r.status; return j; }); }); }
+  function zeit(ms) { return new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(ms)); }
+  function datum(ms) { return new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' }).format(new Date(ms)); }
+  function td(t, c) { var e = document.createElement('td'); if (c) e.className = c; e.textContent = t; return e; }
+  function fehler(j) { if (j._code === 401) return zeige('anmelden'); $('meldung').textContent = j.grund === 'aus' ? 'Der Anamnesebogen ist noch nicht eingeschaltet.' : j.grund === 'nur_trainer' ? 'Nur für Trainer-Anmeldungen.' : 'Bogen nicht gefunden oder schon gelöscht.'; zeige('meldung'); }
+  function liste(tag) {
+    api('?tag=' + tag).then(function (j) {
+      if (!j.ok) return fehler(j);
+      var tb = $('zeilen'); tb.innerHTML = '';
+      $('druckkopf').textContent = 'Fit-Inn Trier · Termine mit Fragebogen · ' + tag.split('-').reverse().join('.') + ' · vertraulich';
+      if (!j.liste.length) { var tr = document.createElement('tr'); var c = td('Für diesen Tag liegen keine Fragebögen vor.', 'leer'); c.colSpan = 6; tr.appendChild(c); tb.appendChild(tr); }
+      j.liste.forEach(function (x) {
+        var tr = document.createElement('tr'); tr.appendChild(td(zeit(x.termin)));
+        var a = td(''); var p = document.createElement('span'); p.className = 'punkt ' + x.ampel; p.setAttribute('aria-label', x.ampel); a.appendChild(p); tr.appendChild(a);
+        tr.appendChild(td(x.name + (x.mitglied ? '' : ' (Interessent)'))); tr.appendChild(td(x.art || 'Termin')); tr.appendChild(td(String(x.kurz || '').replace(/^\S+\s/, '')));
+        var o = td('', 'nicht-drucken'); var b = document.createElement('button'); b.type = 'button'; b.className = 'zweit'; b.textContent = 'Bogen öffnen'; b.onclick = function () { history.pushState(null, '', '?b=' + x.t); bogen(x.t); }; o.appendChild(b); tr.appendChild(o);
+        tb.appendChild(tr);
+      });
+      zeige('liste');
+    });
+  }
+  function bogen(t) {
+    api('?b=' + encodeURIComponent(t)).then(function (j) {
+      if (!j.ok) return fehler(j);
+      $('bPunkt').className = 'punkt ' + j.ampel; $('bName').textContent = j.name; $('bTermin').textContent = (j.art || 'Termin') + (j.termin ? ' · ' + datum(j.termin) + ', ' + zeit(j.termin) + ' Uhr' : '');
+      $('bKurz').textContent = j.kurz; var dl = $('bZeilen'); dl.innerHTML = '';
+      j.zeilen.forEach(function (z) { var dt = document.createElement('dt'); dt.textContent = z[0]; var dd = document.createElement('dd'); dd.textContent = z[1]; dl.appendChild(dt); dl.appendChild(dd); });
+      $('bFuss').textContent = 'Ausgefüllt am ' + datum(j.at) + '. Angaben des Kunden – keine ärztliche Angabe, keine Diagnose. Wird automatisch gelöscht am ' + datum(j.loeschAm) + '.' + (j.mw ? ' MyWellness: ' + j.mw.ok + '/' + j.mw.n + ' Beschwerden eingetragen.' : '');
+      zeige('bogen');
+    });
+  }
+  if (!TOKEN) return zeige('anmelden');
+  var heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
+  $('tag').value = heute; $('tag').onchange = function () { liste($('tag').value); };
+  $('drucken').onclick = function () { window.print(); }; $('druckenBogen').onclick = function () { window.print(); };
+  $('zurueck').onclick = function () { history.pushState(null, '', location.pathname); liste($('tag').value); };
+  var b = new URLSearchParams(location.search).get('b');
+  if (b) bogen(b); else liste(heute);
+})();
+</script>
+</body></html>

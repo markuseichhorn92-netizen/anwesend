@@ -153,7 +153,7 @@ async function run() {
   ok('10g. Schalter 0: activeTools ohne neue Werkzeuge', names({ planOk: true, health: true }).filter((n) => MD.TOOL_NAMES.indexOf(n) >= 0).length === 0);
   const fs = require('fs'); const path = require('path');
   const src = fs.readFileSync(path.resolve(__dirname, '../lib/waAssistant.js'), 'utf8');
-  ok('10h. WhatsApp-Weg: Daten-Frage geht am Concierge vorbei (nur erkannt + Schalter)', /dataWish = MD\.on\(\) && \(planOk \|\| verified\) && MD\.detect\(text\)/.test(src) && /!dataWish && !shopWish\) \{/.test(src));
+  ok('10h. WhatsApp-Weg: Daten-Frage geht am Concierge vorbei (nur erkannt + Schalter)', /if \(MD\.on\(\) && \(planOk \|\| verified\)\) \{ if \(MD\.detect\(text\)\) dataWish = true;/.test(src) && /!dataWish && !shopWish\) \{/.test(src));
   const modSrc = fs.readFileSync(path.resolve(__dirname, '../lib/waMitgliedsdaten.js'), 'utf8');
   ok('10i. Nur lesen: keine Schreib-Aufrufe im Modul', !/\.(cancel|create|book|update\w*|withdraw|block|unblock|checkin|checkout|add|remove|clear)\(/.test(modSrc.replace(/mwCache\.clear\(\)/g, '')));
 
@@ -170,7 +170,19 @@ async function run() {
   r = await MD.run(1001, 'trainingsverlauf', {}, WAO);
   ok('11. Ohne Bestätigung: Code-Mail statt Daten, fester Text ohne Modell', r.ok === false && r.codeNoetig && /6-stelligen Code an te…@e….invalid/.test(r.fest.text) && calls.length === 0 && !r.besuche, JSON.stringify(r));
   ok('11a. Mail geht an die Magicline-Adresse und enthält den Code', sent.length === 1 && sent[0].to === EMAIL && /123456/.test(sent[0].text));
+  // A-0558: Knopf „In WhatsApp einfügen“
+  const link = (/https:\/\/wa\.me\/\d+\?text=[^\s"<]+/.exec(sent[0].html) || [''])[0];
+  const vorbefuellt = decodeURIComponent(link.split('?text=')[1] || '');
+  ok('11a1. Mail hat Knopf, Klartext-Link und sichtbaren Code', />In WhatsApp einfügen<\/a>/.test(sent[0].html) && sent[0].html.split('href="' + link + '"').length === 3 && />123456<\/div>/.test(sent[0].html) && sent[0].text.includes(link), link);
+  ok('11a2. Link führt zu Lena und enthält nur den Code', link === 'https://wa.me/17756184723?text=123456' && vorbefuellt === '123456', link);
   const KVm = require('../lib/finn/kv');
+  const merk = await KVm.getJSON('md:pend:491510000001');
+  for (const v of [vorbefuellt, ' ' + vorbefuellt + ' ', vorbefuellt + '\n', '123 456']) {
+    await KVm.set('md:pend:491510000001', merk, C.PEND_TTL);
+    const e = await C.turn({ phone: TEL, memberId: 1001, text: v });
+    ok('11a3. Vorbefüllter Text wird erkannt: ' + JSON.stringify(v), e.bestaetigt === true);
+  }
+  await KVm.del('md:ok:491510000001'); await KVm.set('md:pend:491510000001', merk, C.PEND_TTL);
   const pend = await KVm.getJSON('md:pend:491510000001');
   ok('11b. Gespeichert nur Hash, nicht der Code', pend && pend.h && pend.h !== '123456' && !/123456/.test(JSON.stringify(pend)) && pend.q === 'Wie sind meine Erfolge?');
   let t = await C.turn({ phone: TEL, memberId: 1001, text: 'Wann habt ihr offen?' });
