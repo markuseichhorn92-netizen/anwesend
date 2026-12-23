@@ -40,7 +40,7 @@ function sign(body) { const z = String(Date.now()); const sig = crypto.createHma
 
 (async function () {
   let pass = true; const ok = (l, c, x) => { if (!c) pass = false; console.log((c ? 'OK  ' : 'FAIL') + ' ' + l + (c ? '' : ' -- ' + (x || ''))); };
-  process.env.PT_NACHFASS = '1';
+  process.env.PT_NACHFASS = '1'; process.env.PT_MAGICLINE = '1';
   const FUT = NOW + 2 * D;
   const rep = (nr, bid, extra) => Object.assign({ phone: nr, vorname: 'Test', trialAt: FUT, bid: bid, customerId: '9' + bid, jetzt: NOW }, extra || {});
 
@@ -95,6 +95,11 @@ function sign(body) { const z = String(Date.now()); const sig = crypto.createHma
   const raw = JSON.stringify({ art: 'verpasst', bid: '7001', trocken: true }); const res = res0();
   await handler({ method: 'POST', headers: sign(raw) }, res, raw);
   ok('9. /intern/pt-report art=verpasst 200', res.statusCode === 200 && res.body.indexOf('4915') < 0, res.body);
+
+  // 9b. Schalter PT_MAGICLINE=0 → alles wie vorher
+  process.env.PT_MAGICLINE = '0';
+  r = await PT.verbuche(rep('4915122220009', '7009'));
+  ok('9b. PT_MAGICLINE=0 → keine_einwilligung, nichts eingetragen', r.grund === 'keine_einwilligung' && !(await Consent.get('4915122220009', { lead: true })).magicline, JSON.stringify(r));
 
   // 10. Keine Nummern in den Logs
   ok('10. nichts gesendet im Test (kein Versand beim Anlegen)', WASENT.length === 0, String(WASENT.length));
