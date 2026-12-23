@@ -16,7 +16,7 @@ const heute = new Date().toISOString().slice(0, 10); const z = async (n) => Numb
 const P = '4915123450101';
 
 (async () => {
-  const wa = { id: id(1), vorname: ' Anna ', kanal: 'whatsapp', wert: '0151 23450101', ja: true, src: 'konfigurator' };
+  const wa = { id: id(1), vorname: ' Anna ', kanal: 'whatsapp', wert: '0151 23450101', ja: true, nf: true, src: 'konfigurator' };
   assert.strictEqual((await call(wa, {})).code, 401, 'ohne Geheimnis nichts');
   for (const [b, e] of [[{ id: 'x' }, 'bad_id'], [{ vorname: 'A' }, 'bad_name'], [{ vorname: 'http://x.de' }, 'bad_name'], [{ kanal: 'sms' }, 'bad_kanal'], [{ wert: '0651 308524' }, 'bad_phone'], [{ kanal: 'email', wert: 'a@b' }, 'bad_email']]) {
     const r = await call(Object.assign({}, wa, b)); assert.ok(r.code === 400 && r.json.error === e, e);
@@ -25,22 +25,26 @@ const P = '4915123450101';
 
   let r = await call(wa); assert.deepStrictEqual(r, { code: 200, json: { ok: true } }, 'Antwort ohne Daten');
   let l = await KV.getJSON('kz:l:' + id(1));
-  assert.ok(l.vorname === 'Anna' && l.phone === P && !l.email && l.ja && l.stand === 'offen' && l.text === KZ.TEXTE.whatsapp && l.h === Consent.textHash(l.text) && l.gruppe === 'b' && l.at > 0 && l.src === 'konfigurator');
+  assert.ok(l.vorname === 'Anna' && l.phone === P && !l.email && l.ja === true && l.nf === true && l.nftext === KZ.NACHFASS.whatsapp && l.v === KZ.VERSION && l.stand === 'offen' && l.text === KZ.TEXTE.whatsapp && l.h === Consent.textHash(l.text) && l.gruppe === 'b' && l.at > 0 && l.src === 'konfigurator');
   assert.ok(!l.ph.includes('4915'));
   const con = await KV.getJSON('jr:con:' + P); assert.ok(con.service.g && con.service.text === KZ.TEXTE.whatsapp && con.service.src === 'kontakt_zuerst', 'Nachweis im Wortlaut'); assert.ok(!con.marketing && !con.nachfassen, 'keine Werbung');
   // nochmal Weiter: kein zweiter Kontakt, kein zweiter Listeneintrag
   await call(wa); assert.strictEqual(await z('kontakt'), 1); assert.strictEqual((await R.store.redisPipeline([['LRANGE', 'kz:tag:' + heute, '0', '-1']]))[0].length, 1);
-  // Haken wieder raus → Einwilligung zurückgenommen
-  await call(Object.assign({}, wa, { ja: false })); l = await KV.getJSON('kz:l:' + id(1)); assert.ok(!l.ja && !l.text); assert.strictEqual((await Consent.get(P)).service, false);
+  // A-0604: ohne Pflicht-Haken wird nichts angenommen, der gespeicherte Stand bleibt wie er war (Widerruf geht nur per STOPP bzw. Abmeldelink)
+  for (const bad of [false, undefined, 'true', 1, null]) { r = await call(Object.assign({}, wa, { ja: bad })); assert.strictEqual(r.code, 400, 'ja=' + String(bad)); }
+  l = await KV.getJSON('kz:l:' + id(1)); assert.ok(l.ja === true && l.text === KZ.TEXTE.whatsapp); assert.strictEqual((await Consent.get(P)).service, true);
+  // Nachfass-Haken ist unabhängig: aus = Pflicht-Haken gespeichert, aber keine Erinnerung nach Abbruch erlaubt
+  const NF = '4915123450104'; await call({ id: id(7), vorname: 'Gero', kanal: 'whatsapp', wert: NF, ja: true, nf: false }); l = await KV.getJSON('kz:l:' + id(7)); assert.ok(l.ja === true && l.nf === false && !l.nftext && !l.nfh); assert.strictEqual((await Consent.get(NF)).service, true); assert.strictEqual(await z('kontakt_nf'), 1, 'nur der erste Kontakt hatte den Nachfass-Haken');
   // gab es das Ja schon vorher, bleibt es unangetastet
   const Q = '4915123450102'; await Consent.grant(Q, ['service'], { src: 'frueher' });
-  await call({ id: id(2), vorname: 'Ben', kanal: 'whatsapp', wert: Q, ja: true }); await call({ id: id(2), vorname: 'Ben', kanal: 'whatsapp', wert: Q, ja: false });
+  await call({ id: id(2), vorname: 'Ben', kanal: 'whatsapp', wert: Q, ja: true }); await call({ id: id(2), vorname: 'Ben', kanal: 'whatsapp', wert: Q, ja: true });
   assert.ok((await Consent.get(Q)).service && (await KV.getJSON('jr:con:' + Q)).service.src === 'frueher');
   // STOPP bleibt trotz Haken
   const S = '4915123450103'; await Consent.suppress(S); r = await call({ id: id(3), vorname: 'Cem', kanal: 'whatsapp', wert: S, ja: true }); assert.strictEqual(r.code, 200);
   const sc = await Consent.get(S); assert.ok(sc.suppressed && !sc.service, 'Haken hebt STOPP nicht auf');
-  // E-Mail: kein WhatsApp-Ja, ohne Haken trotzdem gespeichert
-  await call({ id: id(4), vorname: 'Dana', kanal: 'email', wert: 'Dana@Example.com', ja: false }); l = await KV.getJSON('kz:l:' + id(4)); assert.ok(l.email === 'dana@example.com' && !l.phone && !l.ja && !l.text);
+  // E-Mail: ohne Haken wird nichts gespeichert, mit Haken kein WhatsApp-Ja und kein Nachfassen
+  r = await call({ id: id(4), vorname: 'Dana', kanal: 'email', wert: 'Dana@Example.com', ja: false }); assert.strictEqual(r.code, 400); assert.strictEqual(await KV.getJSON('kz:l:' + id(4)), null, 'ohne Haken nichts gespeichert');
+  await call({ id: id(4), vorname: 'Dana', kanal: 'email', wert: 'Dana@Example.com', ja: true }); l = await KV.getJSON('kz:l:' + id(4)); assert.ok(l.email === 'dana@example.com' && !l.phone && l.ja === true && l.text === KZ.TEXTE.email && l.nf === false && !l.nftext);
   // gebucht / u18
   await call({ id: id(4), stand: 'gebucht' }); await call({ id: id(4), stand: 'gebucht' }); assert.strictEqual((await KV.getJSON('kz:l:' + id(4))).stand, 'gebucht'); assert.strictEqual(await z('gebucht'), 1, 'nur einmal gezählt');
   await call({ id: id(4), vorname: 'Dana', kanal: 'email', wert: 'neu@example.com', ja: true }); assert.strictEqual((await KV.getJSON('kz:l:' + id(4))).email, 'dana@example.com', 'nach der Buchung unveränderlich');
@@ -58,6 +62,8 @@ const P = '4915123450101';
   // A-0601: Das Startwort von der Bestätigungsseite (Website src/lib/kontaktTest.ts, VORAB_WA) öffnet die Vorab-Fragen, auch ohne vorherige Meldung der Buchung
   process.env.WA_PT_VORAB = '1'; const PV = require(path.join(ROOT, 'lib/waPtVorab.js')); const pv = await PV.turn({ phone: '4915123450199', text: 'Vorab-Fragen', payload: '', memberId: null, vorgangId: null });
   assert.ok(pv.handled && /Ziel|erreichen/i.test(pv.reply.body) && pv.reply.options.length > 2, 'Vorab-Fragen beginnen mit den Zielen'); delete process.env.WA_PT_VORAB;
-  for (const t of Object.values(KZ.TEXTE)) assert.ok(/^Fit-Inn Trier darf mir/.test(t) && /höchstens eine Nachricht/.test(t) && /Abmelden geht jederzeit/.test(t));
+  // A-0604: Pflicht-Haken nennt nur Bestätigung und Terminerinnerung (kommt ohne Nachfassen aus), das Nachfassen steht allein im freiwilligen Haken
+  for (const t of Object.values(KZ.TEXTE)) assert.ok(/^Fit-Inn Trier darf mir/.test(t) && /Bestätigung und Terminerinnerung/.test(t) && /Widerrufen geht jederzeit/.test(t) && !/Nachricht, falls|nicht abschließe|freiwillig|ohne/.test(t) && !/Lena|KI\b/.test(t));
+  for (const t of Object.values(KZ.NACHFASS)) assert.ok(/nicht abschließe/.test(t) && /höchstens eine Nachricht/.test(t) && /Abmelden geht jederzeit/.test(t) && !/Lena|KI\b/.test(t));
   console.log('kontakt-zuerst-a0598 ok');
 })().catch((e) => { console.error(e); process.exit(1); });
