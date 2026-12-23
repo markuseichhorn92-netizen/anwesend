@@ -49,9 +49,9 @@ function sign(body) { const z = String(Date.now()); const sig = crypto.createHma
   const pa = PT.planen(Object.assign({}, p0, { erschienen: true })), pn = PT.planen(p0);
   ok('2. planen erschienen: Danke entfällt, Angebot + Letzte Erinnerung bleiben', !pa.schritte[0].gesendet && pa.schritte[0].grund === 'erschienen' && pa.schritte[1].gesendet && pa.schritte[2].gesendet, JSON.stringify(pa));
   ok('2a. planen No-Show: Danke bleibt', pn.schritte[0].gesendet === true);
-  ok('2b. istErschienen: nur abgeschlossen + (Werte oder Check-in)',
-    PT.istErschienen({ abgeschlossen: true, werte: true }) && PT.istErschienen({ abgeschlossen: true, checkin: true }) &&
-    !PT.istErschienen({ abgeschlossen: true }) && !PT.istErschienen({ werte: true }) && !PT.istErschienen({ checkin: true }) && !PT.istErschienen({}));
+  ok('2b. istErschienen (A-0647 Teil 3): EINE Quelle genügt (Check-in, MyWellness, Werte, abgeschlossen); ohne Beleg nein',
+    PT.istErschienen({ abgeschlossen: true }) && PT.istErschienen({ werte: true }) && PT.istErschienen({ checkin: true }) && PT.istErschienen({ mywellness: true }) &&
+    !PT.istErschienen({ checkin: false, mywellness: false, abgeschlossen: false, werte: false }) && !PT.istErschienen({}) && !PT.istErschienen(null));
 
   // 3. Erschienen: Termin später „abgeschlossen mit Werten“ gemeldet → Danke geht NICHT raus, Angebot schon
   const nr1 = '4915122220101', nr2 = '4915122220102', nr3 = '4915122220103', nr4 = '4915122220104';
@@ -63,10 +63,10 @@ function sign(body) { const z = String(Date.now()); const sig = crypto.createHma
   ok('3b. zweite Meldung: schon_erschienen', r.status === 'schon_erschienen', JSON.stringify(r));
   r = await PT.erschienen({ bid: '8102', abgeschlossen: true, checkin: true, jetzt: T0 + 2 * H });
   ok('3c. erschienen (abgeschlossen+Check-in) vermerkt', r.status === 'erschienen_vermerkt', JSON.stringify(r));
-  r = await PT.erschienen({ bid: '8103', abgeschlossen: true, jetzt: T0 + 2 * H });
-  ok('3d. abgeschlossen ohne Werte/Check-in → nicht erschienen, nichts geändert', r.status === 'nicht_erschienen', JSON.stringify(r));
-  r = await PT.erschienen({ bid: '8104', abgeschlossen: false, werte: true });
-  ok('3e. nicht abgeschlossen (No-Show) → nicht erschienen', r.status === 'nicht_erschienen', JSON.stringify(r));
+  r = await PT.erschienen({ bid: '8103', abgeschlossen: false, werte: false, checkin: false, mywellness: false, jetzt: T0 + 2 * H });
+  ok('3d. keine Quelle belegt → nicht erschienen, nichts geändert', r.status === 'nicht_erschienen', JSON.stringify(r));
+  r = await PT.erschienen({ bid: '8104' });
+  ok('3e. leere Meldung (No-Show) → nicht erschienen', r.status === 'nicht_erschienen', JSON.stringify(r));
   r = await PT.erschienen({ bid: '8101', abgeschlossen: true, werte: true, trocken: true });
   ok('3f. unbekannte/Trocken: keine Personendaten', JSON.stringify(r).indexOf('4915') < 0);
 
@@ -82,6 +82,11 @@ function sign(body) { const z = String(Date.now()); const sig = crypto.createHma
   ok('4c. No-Show: Danke geht raus (wie bisher)', s4.length === 1 && s4[0].sid === 'HXafter', JSON.stringify(s4));
   const so = await send(nr1, T0 + 2 * D + 5 * 60e3);
   ok('4d. Erschienen bekommt 2 Tage später das Angebot', so.length === 1 && so[0].sid === 'HXoffer', JSON.stringify(so));
+
+  r = await PT.erschienen({ bid: '8103', mywellness: true, jetzt: T0 + 2 * H });
+  ok('3g. nur MyWellness-Beleg genügt (A-0647 Teil 3)', r.status === 'erschienen_vermerkt', JSON.stringify(r));
+  r = await PT.erschienen({ bid: '8104', abgeschlossen: true, jetzt: T0 + 2 * H });
+  ok('3h. nur „abgeschlossen“ genügt (A-0647 Teil 3)', r.status === 'erschienen_vermerkt', JSON.stringify(r));
 
   // 5. Anlegen mit schon bekannten Erschienen-Daten (Termin in Zukunft): Danke nicht geplant
   const t = await PT.verbuche(Object.assign(rep('4915122220105', '8105'), { abgeschlossen: true, werte: true, trocken: true }));
