@@ -136,10 +136,10 @@ function lastOut() { return out[out.length - 1]; }
   ls = await Store.load(lead.id);
   ok('B4. Check-in um den Termin: erschienen (Zustand + Pipeline)', ls.facts.showedAt && (await LF.getLead(lead.id)).status === 'erschienen');
   ls = await stateAfter(lead.id, TRIAL + 3 * HOUR + 5 * MIN);   // 21:05 -> Ruhezeit
-  ok('B5. „Wie war\'s?" nach 21 Uhr: verschoben, nicht gesendet', lastOut().sid === 'HX2' && ls.runs.lead.defer.after > TRIAL + 3 * HOUR);
+  ok('B5. A-0647: Erschienener bekommt um 21:05 KEIN „Falls es nicht geklappt hat“ (nichts gesendet, nichts verschoben)', lastOut().sid === 'HX2' && !(ls.runs.lead.defer && ls.runs.lead.defer.after), JSON.stringify(lastOut()));
   const fri9 = berlin(2026, 10, 9, 9, 5);
   ls = await stateAfter(lead.id, fri9);
-  ok('B6. Freitag 09:05: Nachfrage gesendet', lastOut().sid === 'HXa', JSON.stringify(lastOut()));
+  ok('B6. A-0647: auch Freitag 09:05 kein Danke für Erschienene', lastOut().sid === 'HX2', JSON.stringify(lastOut()));
   // Vertrag! -> gewonnen, Lead-Journey endet
   await Hooks.onContract({ cid: '8801', type: 'CONTRACT_CREATED' }, { timestamp: new Date(fri9 + HOUR).toISOString() });
   ls = await Store.load(lead.id);
