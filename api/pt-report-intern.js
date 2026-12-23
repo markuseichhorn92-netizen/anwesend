@@ -27,6 +27,7 @@ module.exports = async function handler(req, res, rawIn) {
     let r = null;
     if (b.art === 'nachfass') r = await require('../lib/ptNachfass').verbuche({ phone: b.phone, vorname: b.vorname, email: b.email, customerId: b.customerId, trialAt: Number(b.at), bid: b.bid, trocken: b.trocken === true });
     else if (b.art === 'absage') r = await require('../lib/ptNachfass').absage({ bid: b.bid, trocken: b.trocken === true });
+    else if (b.art === 'verpasst') r = await require('../lib/ptNachfass').verpasst({ bid: b.bid, trocken: b.trocken === true });
     else if (b.art === 'ergebnis' && (r = await require('../lib/ptDirekt').pruefen({ phone: b.phone, vorname: b.vorname, nachname: b.nachname, geburt: b.geburt, email: b.email, customerId: b.customerId, bid: b.bid, start: Number(b.start), end: Number(b.end), trocken: b.trocken === true }))) { /* A-0517 Direktversand (WA_PT_ERGEBNISSE_DIREKT) */ }
     else if (b.art === 'ergebnis') r = await require('../lib/ptErgebnisDienst').pruefen({ phone: b.phone, vorname: b.vorname, nachname: b.nachname, geburt: b.geburt, email: b.email, customerId: b.customerId, bid: b.bid, start: Number(b.start), end: Number(b.end), trocken: b.trocken === true });
     else return json(res, 400, { ok: false, grund: 'art' });
