@@ -95,8 +95,9 @@ const VOLL = { ziele: ['kraft', 'ruecken', 'quatsch'], zielFrei: 'Wieder wandern
   // ── Speichern (verschlüsselt) ──
   process.env.ANAMNESE = '1'; process.env.ANAMNESE_MW = '1'; process.env.MW_BESCHWERDE_URL = 'http://mw.test/beschwerde';
   process.env.ANAMNESE_ML_FELD = '1'; process.env.ANAMNESE_ML_FELD_ID = '4711';
-  const MW = [], MLR = [];
+  const MW = [], MLR = [], MLGET = { fehler: false, felder: [{ additionalInformationFieldId: 11, value: 'Allergie X' }, { additionalInformationFieldId: 4711, value: 'alt' }] };
   const fakeFetch = async (url, opt) => {
+    if (String(url).startsWith('magicline:GET')) return MLGET.fehler ? { ok: false, status: 500 } : { ok: true, status: 200, json: { additionalInformationFieldAssignments: MLGET.felder } };
     if (String(url).startsWith('magicline:')) { MLR.push({ url, body: JSON.parse(opt.body) }); return { ok: true, status: 200 }; }
     MW.push(JSON.parse(opt.body)); return { status: 200, json: async () => ({ ok: true }) };
   };
@@ -114,7 +115,7 @@ const VOLL = { ziele: ['kraft', 'ruecken', 'quatsch'], zielFrei: 'Wieder wandern
   ok('Einwilligung nachgewiesen (anamnese_link, ja)', CONSENTS.some((c) => c.typ === 'anamnese_link' && c.granted === true && c.id === 'c900000001'));
   ok('MyWellness: nur Beschwerden (Knie re + Rücken), Vermerk mit Datum + Ampel + Trainer-Link', MW.length === 2 && MW.every((x) => x.aktion === 'setzen' && /^Laut Anamnesebogen vom 21\.12\.2026 🟡 – Details: https:\/\/.+team-anamnese\.html\?b=[a-zA-Z0-9]{16}\. Keine ärztliche Angabe\.$/.test(x.vermerk)));
   ok('MyWellness: nie Medikamente/Herz/Schwangerschaft', MW.every((x) => !/Blutdruck|Medikament|Herz|schwanger/i.test(JSON.stringify(x))));
-  ok('Magicline: nur Ampel + Datum + Trainer-Link', MLR.length === 1 && /^🟡 Anamnese 21\.12\. · https:\/\/.+team-anamnese\.html\?b=[a-zA-Z0-9]{16}$/.test(MLR[0].body[0].value) && MLR[0].body[0].additionalInformationFieldId === 4711);
+  ok('Magicline: nur Ampel + Datum + Trainer-Link', MLR.length === 1 && /^🟡 Anamnese 21\.12\. · https:\/\/.+team-anamnese\.html\?b=[a-zA-Z0-9]{16}$/.test(MLR[0].body.find((x) => x.additionalInformationFieldId === 4711).value) && MLR[0].body.some((x) => x.additionalInformationFieldId === 11));
   ok('Magicline: keine Krankheitsangabe im Feld', !/Knie|Rücken|Medikament|Blutdruck/.test(MLR[0].body[0].value));
   ok('gelb → keine Team-Meldung', ALERTS.length === 0);
 
@@ -151,7 +152,7 @@ const VOLL = { ziele: ['kraft', 'ruecken', 'quatsch'], zielFrei: 'Wieder wandern
   // ── Löschen (Widerruf) ──
   MW.length = 0; MLR.length = 0;
   const lo = await A.loeschen('c900000001', { fetchFn: fakeFetch }, 'Kunde');
-  ok('löschen: MyWellness-Vermerke entfernt, Magicline-Feld geleert', lo.ok && lo.geloescht && lo.mw === 2 && MW.every((x) => x.aktion === 'entfernen') && MLR.length === 1 && MLR[0].body[0].value === '');
+  ok('löschen: MyWellness-Vermerke entfernt, Magicline-Feld geleert', lo.ok && lo.geloescht && lo.mw === 2 && MW.every((x) => x.aktion === 'entfernen') && MLR.length === 1 && MLR[0].body.find((x) => x.additionalInformationFieldId === 4711).value === '' && MLR[0].body.some((x) => x.additionalInformationFieldId === 11));
   ok('löschen: Bogen + Token + Listeneintrag weg', !(await KV.get('an:bogen:c900000001')) && !(await KV.get('an:t:' + liste[0].t)) && (await A.tagesliste(0, Infinity)).every((x) => x.t !== liste[0].t));
   ok('löschen: Widerruf nachgewiesen', CONSENTS.some((c) => c.id === 'c900000001' && c.granted === false));
 
@@ -166,6 +167,15 @@ const VOLL = { ziele: ['kraft', 'ruecken', 'quatsch'], zielFrei: 'Wieder wandern
   process.env.ANAMNESE_ML_FELD = '1';
   process.env.ANAMNESE_ML_NUR = '123';
   ok('Magicline nur Testkunde', (await ML.setzen('999', 'x', fakeFetch)).grund === 'nicht_testkunde');
+  // A-0610: PUT ersetzt ALLE Zusatzfelder → bestehende werden mitgesendet, unser Feld ersetzt; Lesefehler = nichts schreiben
+  MLR.length = 0; MLGET.fehler = false;
+  const rml = await ML.setzen('123', '🟡 Anamnese 21.12. · https://x', fakeFetch);
+  ok('Magicline: bestehende Zusatzfelder bleiben, unser Feld ersetzt', rml.ok && MLR.length === 1 && MLR[0].body.length === 2 && MLR[0].body.some((x) => x.additionalInformationFieldId === 11 && x.value === 'Allergie X') && MLR[0].body.filter((x) => x.additionalInformationFieldId === 4711).length === 1 && MLR[0].body.find((x) => x.additionalInformationFieldId === 4711).value.startsWith('🟡'));
+  MLR.length = 0; MLGET.fehler = true;
+  const rml2 = await ML.setzen('123', 'x', fakeFetch);
+  ok('Magicline: Lesen fehlgeschlagen → nichts geschrieben', !rml2.ok && rml2.grund === 'lesen' && MLR.length === 0);
+  MLGET.fehler = false; MLGET.felder = [{ foo: 1 }]; MLR.length = 0;
+  ok('Magicline: unbekanntes Format → nichts geschrieben', (await ML.setzen('123', 'x', fakeFetch)).grund === 'unbekanntes_format' && MLR.length === 0);
   delete process.env.ANAMNESE_ML_FELD;
   ok('Magicline-Schalter aus → nichts', !ML.on() && (await ML.setzen('123', 'x', fakeFetch)).grund === 'aus');
 
