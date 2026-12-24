@@ -107,6 +107,10 @@ module.exports = async function handler(req, res) {
       try { await require('../lib/keinWhatsapp').loesche(msg.from); } catch (e) {}
       // A-0570: 24-h-Fenster sofort merken – die festen Abläufe unten beenden die Bearbeitung teils vor onInbound.
       try { await require('../lib/journeys/window').touch(msg.from); } catch (e) {}
+      // A-0670: Trainer schreibt „App“ → Anmelde-Link zur Trainer-App (nur Nummern aus der Trainer-Liste). Schalter WA_TRAINER_APP=1; sonst nichts.
+      if (process.env.WA_TRAINER_APP === '1') {
+        try { const ta = await require('../lib/trainerApp').turn(msg); if (ta && ta.handled) { handled++; continue; } } catch (e) {}
+      }
       // A-0667: Trainer fragen zu Kunden (nur lesen, feste Antworten). Schalter WA_TRAINER_FRAGEN=1; sonst nichts. Vor dem Fragebogen-Link.
       if (process.env.WA_TRAINER_FRAGEN === '1') {
         try { const tf = await require('../lib/trainerFragen').turn(msg); if (tf && tf.handled) { handled++; continue; } } catch (e) {}
