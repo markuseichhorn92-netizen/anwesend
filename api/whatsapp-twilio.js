@@ -107,6 +107,10 @@ module.exports = async function handler(req, res) {
       try { await require('../lib/keinWhatsapp').loesche(msg.from); } catch (e) {}
       // A-0570: 24-h-Fenster sofort merken – die festen Abläufe unten beenden die Bearbeitung teils vor onInbound.
       try { await require('../lib/journeys/window').touch(msg.from); } catch (e) {}
+      // A-0657: Trainer (nur Nummern aus der Trainer-Liste) bekommt den Fragebogen-Link seines Termins. Schalter WA_TRAINER_LINK=1; sonst nichts.
+      if (process.env.WA_TRAINER_LINK === '1') {
+        try { const tl = await require('../lib/trainerLink').turn(msg); if (tl && tl.handled) { handled++; continue; } } catch (e) {}
+      }
       // A-0357: Code aus dem Website-Chat (LENA-XXXX) → Gespräch übernehmen, Text ersetzen. Nur mit WEBCHAT_HANDOVER=1.
       try {
         const wh = await WebchatHandover.process(msg, { rateLimit: M.rateLimit });
