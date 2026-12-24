@@ -14,7 +14,7 @@ assert(/ab Vertragsabschluss/.test(ablauf.text), 'Preis ab Vertragsabschluss');
 assert(/Laufzeit beginnt neu/.test(ablauf.text), 'Laufzeit beginnt neu');
 assert(/im Studio an der Theke/.test(ablauf.text) && /nicht per Chat/.test(ablauf.text), 'Wechsel an der Theke');
 assert(/Aktionspreis geht nicht mit/.test(ablauf.text), 'Aktionspreis geht nicht mit');
-assert(/Fristen/.test(offen.text) && /Kündigung des alten Vertrags/.test(offen.text) && /Team an der Theke/.test(offen.text), 'Rest ans Team');
+assert(/Fristen/.test(offen.text) && /Kündigung oder Ende des alten Vertrags/.test(offen.text) && /Team an der Theke/.test(offen.text), 'Rest ans Team');
 assert(!/ab wann der neue Preis gilt/.test(offen.text), 'Punkt ist beantwortet, nicht mehr offen');
 assert(!/kündigen und neu abschließen/.test(JSON.stringify(W)), 'Wendung löst den Sicherheitsfilter häufiger aus (Test A-0687)');
 const f = U.FAKTEN.filter((x) => /^Tarifwechsel:/.test(x));
