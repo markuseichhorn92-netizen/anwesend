@@ -68,6 +68,23 @@ async function f(von, text, extra) { const g = []; const r = await TF.turn(Objec
     (async()=>{const g=[];let l;for(let i=0;i<3;i++){l=await TF.turn({from:${JSON.stringify(NR_P)},text:'Beiträge Nr 2451'},{jetzt:${JETZT},suche:async()=>[{id:'101',name:'Max Muster',nr:'2451'}],senden:async(t,x)=>g.push(x),MD:{run:async()=>({ok:true,beitragskonto:{ausgeglichen:true}})},A:{},bogen:async()=>null});}
     process.stdout.write(l.grund);})()`], { encoding: 'utf8' });
   ok('Rate-Limit je Stunde greift', r.stdout.trim() === 'limit');
+  // ── A-0669: Namenserkennung robuster ──
+  const DIR = [{ id: '201', name: 'Sebastian Rumpf', nr: '5001' }, { id: '202', name: 'Kathrin Weidner', nr: '5002' }, { id: '203', name: 'Kathrin Maier', nr: '5003' }];
+  async function g2(text, dir) { const gesendet = []; const gefragt = []; const r = await TF.turn({ from: NR_P, text }, { jetzt: JETZT + 1000 * (++zaehl), suche: async (k) => { const q = (k.name || [String(k.nr)]).map((w) => w.toLowerCase()); gefragt.push(q.join(' ')); return (dir || DIR).filter((d) => q.every((w) => d.name.toLowerCase().split(' ').some((h) => h.startsWith(w)))); }, senden: async (to, t) => gesendet.push(t), MD, A, bogen: async () => BOGEN }); return { r, t: gesendet.join('\n'), gefragt }; }
+  let zaehl = 0;
+  process.env.TRAINER_FRAGEN_MAX_STUNDE = '1000';
+  s = await g2('Was kannst du mir zum Kunden Sebastian Rumpf sagen'); ok('A-0669 Satz 1: genau ein Kunde', s.r.handled && s.r.grund === 'antwort' && /Sebastian R\./.test(s.t));
+  s = await g2('Zur Kundin Kathrin weidner'); ok('A-0669 Satz 2: klein geschriebener Nachname', s.r.handled && s.r.grund === 'antwort' && /Kathrin W\./.test(s.t));
+  s = await g2('zur kundin kathrin weidner'); ok('A-0669 ganz klein nach „Kundin“', s.r.grund === 'antwort' && /Kathrin W\./.test(s.t));
+  s = await g2('Was weißt du zu Rumpf'); ok('A-0669 nur Nachname', s.r.grund === 'antwort');
+  s = await g2('Zum Kunden Kathrin'); ok('A-0669 mehrdeutig → nachfragen ' + s.r.grund, s.r.grund === 'auswahl' && /1\) Kathrin/.test(s.t));
+  s = await g2('Zur Kundin Kathrin Mayer sagen'); ok('A-0669 Nachname leicht falsch → Einzelwörter, Rückfrage statt Raten', ['auswahl', 'kein_treffer'].includes(s.r.grund) && !/Beiträge|Vertrag/.test(s.t));
+  s = await g2('Was kannst du mir zum Kunden Unbekannt Niemand sagen'); ok('A-0669 unbekannt → kein Treffer', s.r.grund === 'kein_treffer');
+  const k1 = TF.kundeAus('Was kannst du mir zum Kunden Sebastian Rumpf sagen'); ok('kundeAus: Füllwörter und Verb raus', k1.name.join(' ') === 'Sebastian Rumpf');
+  const k2 = TF.kundeAus('Zur Kundin Kathrin weidner'); ok('kundeAus: klein geschriebener Nachname nachrangig', k2.name.join(' ') === 'Kathrin Weidner' && k2.sicher.join(' ') === 'Kathrin');
+  ok('varianten: erst alle, dann sichere, dann einzeln', JSON.stringify(TF.varianten(k2)) === JSON.stringify([['Kathrin', 'Weidner'], ['Kathrin'], ['Weidner']]));
+  ok('Gegenfälle: normale Chat-Sätze keine Trainerfrage', ['Wie sind eure Öffnungszeiten', 'Was kostet die Mitgliedschaft', 'Hallo, ich möchte ein Probetraining buchen', 'Danke dir', 'Kann ich meinen Vertrag kündigen', 'Zum Kunden gehen wir später'].every((x) => TF.erkenne(x) === null));
+  ok('Gegenfall: kleine Wörter ohne Anker kein Name', TF.kundeAus('was kannst du mir zu weidner sagen') === null);
   fs.unlinkSync(tmp);
   echt(pass ? 'ALLE GRÜN' : 'FEHLER'); process.exit(pass ? 0 : 1);
 })().catch((e) => { echt('FEHLER', e); process.exit(1); });
