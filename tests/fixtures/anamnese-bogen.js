@@ -135,7 +135,7 @@
   }
   function formular() {
     $('intro').textContent = 'Hallo' + (zustand.vorname ? ' ' + zustand.vorname : '') + ', damit dein Trainer' + (zustand.termin ? ' am ' + zustand.termin : '') + ' gut vorbereitet ist.';
-    $('fehler').hidden = true; zeige('formular');
+    $('fehler').hidden = true; zeige('formular'); fortschritt();
   }
   function terminText(ms) {
     try { return new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(ms)) + ' Uhr'; } catch (e) { return ''; }
@@ -150,6 +150,27 @@
       f.textContent = fehlerText(r.grund); f.hidden = false; try { f.scrollIntoView({ block: 'center' }); } catch (x) {}
     });
   }
+
+  // A-0659 mobil: Fortschritt oben (Schritt X von 4), Tastatur verdeckt keine Felder
+  var ABSCHNITTE = ['Deine Ziele', 'Trainingserfahrung', 'Gesundheit (freiwillig)', 'Dein Alltag'];
+  function fortschritt() {
+    var fs = [1, 2, 3, 4].map(function (i) { return $('abschnitt' + i); }), grenze = window.innerHeight * 0.4, ix = 0;
+    fs.forEach(function (f, i) { if (f.getBoundingClientRect().top <= grenze) ix = i; });
+    var links = document.querySelectorAll('#schritte li');
+    for (var i = 0; i < links.length; i++) { links[i].className = i < ix ? 'fertig' : (i === ix ? 'aktiv' : ''); if (i === ix) links[i].setAttribute('aria-current', 'step'); else links[i].removeAttribute('aria-current'); }
+    $('balken').style.width = ((ix + 1) * 25) + '%'; $('schrittText').textContent = 'Schritt ' + (ix + 1) + ' von 4 · ' + ABSCHNITTE[ix];
+  }
+  var wartet = false;
+  function planen() { if (wartet) return; wartet = true; (window.requestAnimationFrame || setTimeout)(function () { wartet = false; fortschritt(); }); }
+  window.addEventListener('scroll', planen, { passive: true }); window.addEventListener('resize', planen);
+  document.addEventListener('focusin', function (e) {
+    var t = e.target; if (!t || !/^(INPUT|TEXTAREA)$/.test(t.tagName) || t.type === 'checkbox' || t.type === 'radio') return;
+    setTimeout(function () { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (x) {} }, 320);
+  });
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('#schritte a') : null; if (!a) return; e.preventDefault();
+    var z = $(a.getAttribute('href').slice(1)); if (z) { try { z.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (x) { z.scrollIntoView(); } }
+  });
 
   if (!m) { aufbauen(); grundSeite('unbekannt'); return; }
   aufbauen();
