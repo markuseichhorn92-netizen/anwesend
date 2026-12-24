@@ -31,6 +31,15 @@ module.exports = async function handler(req, res) {
   if (!same(req.headers['x-optin-secret'] || '', secret)) return J({ ok: false, error: 'unauthorized' }, 401);
   const M = require('../lib/members');
   const b = await readBody(req);
+  if (b.herkunft !== undefined) {   // A-0661: Herkunft des Probetraining-Interessenten (Schalter HERKUNFT_AN, Standard aus)
+    const H = require('../lib/herkunft');
+    if (!H.on()) return J({ ok: false, error: 'off' });
+    if (!(await M.rateLimit('herkunft', 300, 3600))) return J({ ok: false, error: 'rate' }, 429);
+    const h = b.herkunft || {};
+    const k = await H.annehmen(h);
+    if (k.ok && H.mlOn()) { try { const rec = await H.fuerKontakt({ email: h.email, phone: h.phone }); if (rec) await H.mlSchreiben(h.email, rec); } catch (e) { /* Zusatzfeld ist freiwillig */ } }
+    return J({ ok: k.ok, error: k.error }, k.ok ? 200 : (k.error === 'store_failed' ? 500 : 400));
+  }
   if (b.kontakt !== undefined) {
     if (!(await M.rateLimit('kontakt-zuerst', 300, 3600))) return J({ ok: false, error: 'rate' }, 429);
     const k = await require('../lib/kontaktZuerst').annehmen(b.kontakt);
