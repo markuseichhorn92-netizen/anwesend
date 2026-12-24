@@ -14,4 +14,10 @@ assert.strictEqual(f.length, 1);
 assert(/nicht möglich/.test(f[0]) && /klärt das Team/.test(f[0]));
 // Keine Behauptung zu den offenen Punkten
 [regel.text, f[0]].forEach((t) => assert(!/ab sofort|ab dem nächsten|beginnt neu|läuft neu/i.test(t)));
+// Selbstbedienung: Tarifwechsel-Frage ist keine Kündigung; echte Kündigungswünsche bleiben Kündigungen.
+const S = require('../lib/waSelfService');
+['Muss ich kündigen und neu abschließen, damit ich in einen günstigeren Tarif komme?', 'Ich will in einen günstigeren Tarif, muss ich dafür kündigen?', 'kann ich kündigen und einen neuen Vertrag mit anderem Tarif machen']
+  .forEach((t) => assert.strictEqual(S.detect(t), null, t));
+['Ich möchte kündigen', 'Ich will meinen Vertrag kündigen, bin umgezogen', 'Hiermit kündige ich', 'Schickt mir den Kündigungslink', 'Ich kündige weil der Tarif zu teuer ist, Link bitte', 'Wie kann ich kündigen?']
+  .forEach((t) => assert.strictEqual(S.detect(t), 'cancel', t));
 console.log('tarifwechsel-a0687: ok');
