@@ -66,6 +66,20 @@ const DATEN = { rateBundleTermId: 1, startDate: '2027-01-01', firstname: 'A', la
   antwort = async () => ({ ok: false, status: 502, json: null, text: '' }); r = await ruf(create, { body: { ...DATEN, abschlussId: ID(5) } }); ok('Störung ist unklar', r.j.stand === 'unklar' && (await frage(5)).stand === 'unklar');
   antwort = async () => { throw new Error('Zeit'); }; r = await ruf(create, { body: { ...DATEN, abschlussId: ID(6) } }); ok('Zeitlimit ist unklar', r.s === 500 && r.j.stand === 'unklar' && (await frage(6)).stand === 'unklar');
   r = await ruf(create, { body: DATEN }); ok('ohne Kennung: Fehlerantwort wie bisher', r.s === 500 && !('stand' in r.j) && /Fehler aufgetreten/.test(r.j.message));
+  // A-0737: Ablehnungsgrund festhalten, ohne Personendaten
+  const LOG = [], ce = console.error; console.error = (x) => LOG.push(String(x));
+  antwort = async () => ({ ok: false, status: 409, json: { errorCodes: ['CONFLICT'], message: 'Customer a@beispiel.de in Trier, iban DE89370400440532013000', traceId: '6b2ed40a00000000' }, text: 'x' });
+  const k1 = await ruf(create, { body: { ...DATEN, abschlussId: ID(20) } }), k0 = await ruf(create, { body: DATEN });
+  antwort = async () => ({ ok: false, status: 400, json: [{ errorCodes: ['VALIDATION_FAILED'], message: "Invalid value of field 'iban'" }], text: 'x' }); const k2 = await ruf(create, { body: { ...DATEN, abschlussId: ID(21) } });
+  antwort = async () => ({ ok: false, status: 400, json: { errorCodes: ['VOUCHER_VALIDATION_FAILED_INVALID_CODE'] }, text: 'x' }); const k3 = await ruf(create, { body: { ...DATEN, abschlussId: ID(22) } });
+  antwort = async () => ({ ok: false, status: 403, json: null, text: '<html>' }); const k4 = await ruf(create, { body: { ...DATEN, abschlussId: ID(23) } });
+  console.error = ce;
+  ok('Konflikt: klare Meldung', k1.j.stand === 'fehlgeschlagen' && /kein Vertrag/.test(k1.j.message) && /schon bei uns angemeldet/.test(k1.j.message), k1.j);
+  ok('bisherige Seite: Meldung unverändert', k0.j.message === 'Der Abschluss hat nicht geklappt. Bitte Eingaben prüfen oder später erneut versuchen.' && LOG.length === 4, LOG.length);
+  ok('IBAN, Code und leere Antwort', /Bankdaten/.test(k2.j.message) && /Der Code gilt hier nicht/.test(k3.j.message) && /prüf deine Angaben/.test(k4.j.message));
+  ok('Grund im Protokoll und im Speicher', /409/.test(LOG[0]) && /CONFLICT/.test(LOG[0]) && /CONFLICT/.test(mem.S.get('abschluss:' + ID(20))) && /"iban"/.test(LOG[1]), LOG);
+  ok('Telefonnummer wie auf der Seite', k1.j.message.includes(wert(kern, /TEL='([^']+)'/)));
+  ok('Protokoll ohne Personendaten', !/beispiel|DE89|Trier/.test(LOG.join()));
   mem.S.set('abschluss:' + ID(7), JSON.stringify({ stand: 'laeuft', zeit: Date.now() - 200000 })); ok('hängender Lauf wird unklar', (await frage(7)).stand === 'unklar');
   ok('gespeichert werden keine Personendaten', !/beispiel|DE89|Trier/.test(Array.from(mem.S.values()).join()));
   ok('falsche Kennung', !Sperre.gueltig('x') && !Sperre.gueltig(null) && (await ruf(create, { body: { abschlussId: 'x', nurStand: true } })).s === 400);
