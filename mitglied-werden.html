@@ -99,6 +99,20 @@
   .srow .sk{font-size:14px;font-weight:500;color:#6b7780}
   .srow .sv{font-size:14px;font-weight:700;color:#15171B;text-align:right}
   .srow .green{color:#0a8f5b;font-weight:800}
+  /* A-0731 Preisentwicklung bei Tarifen mit Beitragsanpassung */
+  .pdev{padding:14px 0 16px;border-bottom:1px solid #e2eaeb}
+  .pdev h3{margin:0 0 12px;font-size:14px;font-weight:500;color:#6b7780}
+  .pdev ol{list-style:none;margin:0;padding:0}
+  .pdev li{position:relative;display:flex;justify-content:space-between;gap:12px;padding:0 0 18px 24px}
+  .pdev li:last-child{padding-bottom:0}
+  .pdev li:before{content:'';position:absolute;left:0;top:5px;width:11px;height:11px;border-radius:50%;background:#0a4958}
+  .pdev li:first-child:before{background:#f1f6f7;box-shadow:inset 0 0 0 3px #0a4958}
+  .pdev li:not(:last-child):after{content:'';position:absolute;left:5px;top:19px;bottom:-2px;width:1px;background:#9fb9bf}
+  .pdev b{display:block;font-size:15px;font-weight:800;color:#15171B;white-space:nowrap}
+  .pdev small{display:block;margin-top:3px;font-size:13px;font-weight:500;color:#5a636a;line-height:1.4}
+  .pdev .pr{text-align:right}
+  .plan .pv,.srow .eur{white-space:nowrap}
+  .pdev p{margin:14px 0 0;font-size:12px;font-weight:500;color:#5a636a;line-height:1.5}
 
   .consents{margin-top:22px;display:flex;flex-direction:column;gap:14px}
   .agree{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
@@ -201,6 +215,34 @@
   var F={ country:'DE', code:VOUCHER, startDate:new Date().toISOString().slice(0,10) };
 
   function termText(t){ var u=(t.termValue>1?pluralDE[t.termUnit]:unitDE[t.termUnit])||t.termUnit; return t.termValue+' '+u; }
+  // Laufzeit nur anhängen, wenn sie nicht schon im Tarifnamen steht („… – 104 Wochen“).
+  function rateLabel(t){ var tt=termText(t); return SEL.name.indexOf(tt)>=0?SEL.name:SEL.name+' · '+tt; }
+
+  // ---- Preisentwicklung (A-0731): nur Tarife, für die Magicline eine Beitragsanpassung liefert ----
+  function dateDE(s){ return s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4); }
+  function perUnit(t){ return ' / '+(unitDE[t.paymentFrequencyUnit]||'Woche'); }
+  function perMonth(t,p){ return t.paymentFrequencyUnit==='WEEK'?'rund '+eur(p*52/12)+' im Monat':''; }
+  function afterText(s){ return s.afterValue+' '+(s.afterUnit==='WEEK'?(s.afterValue>1?'Wochen':'Woche'):(s.afterValue>1?'Monaten':'Monat')); }
+  function hasRules(t){ var r=t.priceRules; return !!(r&&(r.steps.length||r.hints.length)); }
+  function hintText(t){ return t.priceRules.hints.map(esc).join(' '); }
+  // Rückgabe '' = Tarif ohne Staffel, Aufrufer zeigt die gewohnte Beitragszeile.
+  function priceDevelopment(t,base,dev,voucher){
+    if(!hasRules(t)) return '';
+    var li=function(title,sub,p){ var m=perMonth(t,p); return '<li><div><b>'+title+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</div><div class="pr"><b>'+eur(p)+perUnit(t)+'</b>'+(m?'<small>'+m+'</small>':'')+'</div></li>'; };
+    var steps=t.priceRules.steps, items='', note='';
+    if(dev){
+      items=dev.map(function(p,i){ return i===0?li('Zum Start','bis '+dateDE(p.to),p.price):li('Ab '+dateDE(p.from),'',p.price); }).join('');
+      note='Der Startpreis gilt mindestens '+afterText(steps[0]).replace('Monaten','Monate')+', immer bis einschließlich Sonntag.';
+    } else if(steps.length&&!voucher){
+      items=li('Zum Start','die ersten '+afterText(steps[0]).replace('Monaten','Monate'),base)+steps.map(function(s){ return li('Danach','nach '+afterText(s),s.price); }).join('');
+    } else { items=li('Zum Start','',base); note=(voucher?'Laut Tarif ohne Gutschein: ':'')+hintText(t); }
+    if(t.paymentFrequencyUnit==='WEEK') note+=(note?' ':'')+'Monatswerte sind umgerechnet: 52 Wochen auf 12 Monate.';
+    return '<div class="pdev"><h3>So entwickelt sich dein Beitrag</h3><ol>'+items+'</ol>'+(note?'<p>'+note+'</p>':'')+'</div>';
+  }
+  function phaseSums(dev){
+    return (dev||[]).map(function(p,i){ return '<div class="srow"><span class="sk">'+(i===0?'Startphase':'Danach')+' ('+p.days+' Tage)</span><span class="sv eur">'+eur(p.sum)+'</span></div>'; }).join('');
+  }
+
   function voucherVal(){ return String(F.code||'').trim(); }
   window.__f=function(id,v){ F[id]=v; };
 
@@ -221,6 +263,13 @@
       '<div class="track"><div class="fill" style="width:'+Math.round(STEP/5*100)+'%"></div></div>';
   }
 
+  // Der Preis nach der Startphase steht schon bei der Tarifwahl, nicht erst in der Zusammenfassung.
+  function laterPrice(t){
+    if(!hasRules(t)) return '';
+    if(!t.priceRules.steps.length) return '<div class="prow"><span class="pvv">'+hintText(t)+'</span></div>';
+    return t.priceRules.steps.map(function(s){ return '<div class="prow"><span class="pk">Beitrag nach '+afterText(s)+'</span><span class="pvv">'+eur(s.price)+perUnit(t)+'</span></div>'; }).join('');
+  }
+
   function planCard(){
     if(!SEL) return '<div class="sub" style="margin-top:18px">Tarif wird geladen …</div>';
     var t=(SEL.terms||[])[0]||{};
@@ -234,8 +283,8 @@
     var bonus='';
     return picker+
       '<div class="plan"><div class="planhd"><div><div class="pn">'+esc(SEL.name)+'</div><div class="pt">Laufzeit '+termText(t)+'</div></div>'+
-      '<div class="pp"><div class="pv">'+eur(t.price)+'</div><div class="pu">pro '+(unitDE[t.paymentFrequencyUnit]||'Woche')+'</div></div></div>'+
-      '<div class="planbody"><div class="prow"><span class="pk">Aufnahmegebühr</span><span class="pvv">'+fee+'</span></div>'+bonus+'</div></div>';
+      '<div class="pp"><div class="pv">'+eur(t.price)+'</div><div class="pu">pro '+(unitDE[t.paymentFrequencyUnit]||'Woche')+(hasRules(t)?' zum Start':'')+'</div></div></div>'+
+      '<div class="planbody">'+laterPrice(t)+'<div class="prow"><span class="pk">Aufnahmegebühr</span><span class="pvv">'+fee+'</span></div>'+bonus+'</div></div>';
   }
 
   function inclList(){
@@ -296,13 +345,14 @@
     var price='';
     if(PRICE===null) price='<div class="pricebox" style="padding:16px 20px;color:#8a929a;font-size:13px">Preis wird berechnet …</div>';
     else if(PRICE===false){
-      price='<div class="pricebox"><div class="srow"><span class="sk">Tarif</span><span class="sv">'+esc(SEL.name)+' · '+termText(t)+'</span></div>'+
-        '<div class="srow"><span class="sk">Beitrag</span><span class="sv">'+eur(t.price)+' / '+(unitDE[t.paymentFrequencyUnit]||'Woche')+'</span></div>'+
-        ''+'</div>';
+      price='<div class="pricebox"><div class="srow"><span class="sk">Tarif</span><span class="sv">'+esc(rateLabel(t))+'</span></div>'+
+        (priceDevelopment(t,t.price,null,!!voucherVal())||'<div class="srow"><span class="sk">Beitrag</span><span class="sv">'+eur(t.price)+perUnit(t)+'</span></div>')+
+        '</div>';
     } else {
       var base=PRICE.discountedBasePrice!=null?PRICE.discountedBasePrice:PRICE.basePrice;
-      var rows='<div class="srow"><span class="sk">Tarif</span><span class="sv">'+esc(SEL.name)+' · '+termText(t)+'</span></div>'+
-        '<div class="srow"><span class="sk">Beitrag</span><span class="sv">'+eur(base)+' / '+(unitDE[t.paymentFrequencyUnit]||'Woche')+'</span></div>';
+      var rows='<div class="srow"><span class="sk">Tarif</span><span class="sv">'+esc(rateLabel(t))+'</span></div>'+
+        (priceDevelopment(t,base,PRICE.development,PRICE.discountedBasePrice!=null)||'<div class="srow"><span class="sk">Beitrag</span><span class="sv">'+eur(base)+perUnit(t)+'</span></div>')+
+        phaseSums(PRICE.development);
       (PRICE.flatFees||[]).forEach(function(f){ rows+='<div class="srow"><span class="sk">'+esc(f.name)+' (einmalig)</span><span class="sv">'+eur(f.discountedPrice!=null?f.discountedPrice:f.price)+'</span></div>'; });
       if(PRICE.contractVolume&&PRICE.contractVolume.totalContractVolume!=null) rows+='<div class="srow"><span class="sk" style="font-weight:800;color:#15171B">Gesamt-Vertragsvolumen</span><span class="sv" style="font-size:16px;color:'+TEAL+'">'+eur(PRICE.contractVolume.totalContractVolume)+'</span></div>';
       price='<div class="pricebox">'+rows+'</div>';
