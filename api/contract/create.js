@@ -111,9 +111,15 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const r = await C.createContract(b);
+    // A-0739: Umlaute im Kontoinhaber lehnt Magicline ab. Fremde Schrift ohne ein lateinisches Zeichen bleibt, wie sie ist.
+    const halter = id ? Ablehnung.sepaName(b.accountHolder || ((b.firstname || '') + ' ' + (b.lastname || ''))) : '';
+    const r = await C.createContract(/[A-Za-z]/.test(halter) ? Object.assign({}, b, { accountHolder: halter }) : b);
     // Ab 500 ist offen, ob Magicline den Vertrag noch angelegt hat. Darunter ist es eine klare Ablehnung.
     const g = id && !r.ok ? Ablehnung.grund(r) : null;   // A-0737: Grund festhalten, ohne Personendaten
+    if (g && r.status < 500) {   // A-0739: Merkmale statt Werte, dazu ob Mail + Geburtsdatum schon zu einem aktiven Mitglied gehören
+      g.angaben = Ablehnung.merkmale(b);
+      try { const m = await Promise.race([M.findAllByEmailDob(b.email, b.dateOfBirth), new Promise((s) => { setTimeout(() => s(undefined), 5000).unref(); })]); g.angaben.schonMitglied = m === undefined ? 'unbekannt' : m.some((c) => c.status === 'MEMBER'); } catch (e) { g.angaben.schonMitglied = 'unbekannt'; }
+    }
     if (g) console.error('[abschluss] Magicline-Fehler ' + JSON.stringify(g));
     if (id) await Sperre.merken(id, r.ok ? 'fertig' : r.status >= 500 ? 'unklar' : 'fehlgeschlagen', r.ok ? pickCustomerNumber(r.json) : null, g);
     if (r.ok) {
