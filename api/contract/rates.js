@@ -7,6 +7,7 @@
  */
 
 const C = require('../../lib/connect');
+const { readRules } = require('../../lib/preisstaffel');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -30,6 +31,7 @@ module.exports = async function handler(req, res) {
         defaultContractStartDate: t.defaultContractStartDate,
         flatFees: (t.flatFees || []).map((f) => ({ name: f.name, price: f.price })),
         contractVolume: t.contractVolumeInformation || null,
+        priceRules: readRules(t),   // A-0731: Beitragsanpassung, z. B. „nach 4 Wochen 9,00 €“
       })),
       textBlocks: (b.contractTextBlocks || []).map((tb) => ({
         id: tb.id,
