@@ -1,4 +1,5 @@
 'use strict';
+require('./_uhr')('2026-12-24T05:00:00Z');   // feste Kalenderdaten im Test (A-0700)
 // A-0509 Teil 2: Kraftwerte nach dem Probetraining (lib/ptErgebnisDienst, lib/ptErgebnisse, api/pt-ergebnis).
 // Nur erfundene Platzhalterwerte und Nummern; Ersatz-Speicher; MyWellness, WhatsApp und Twilio sind ersetzt – es geht nichts nach außen.
 const path = require('path');

@@ -7,6 +7,7 @@ const ROOT = path.resolve(__dirname, '..');
 const inject = (rel, exports) => { const p = path.resolve(ROOT, rel); require.cache[p] = { id: p, filename: p, loaded: true, exports }; };
 
 process.env.MAGICLINE_WEBHOOK_KEY = 'testsecret';
+process.env.ML_WEBHOOK_AKTIONEN = 'CUSTOMER_PAYMENT_REJECTED,CONTRACT_REVERSED,STUDIO_OPENING_HOURS_UPDATED,EMPLOYEE_UPDATED';   // A-0700: hier die Aktionen selbst prüfen
 
 // In-Memory-Store: Strings, Sets, Lists.
 const KV = new Map(), SETS = new Map(), LISTS = new Map();

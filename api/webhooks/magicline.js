@@ -28,6 +28,7 @@ const W = require('../../lib/welcome');
 const NM = require('../../lib/newMembers');
 const MlEvents = require('../../lib/mlEvents');
 const WhLog = require('../../lib/mlWebhookLog');
+const Doppelt = require('../../lib/mlWebhookDoppelt');   // A-0700 Doppelschutz über den Inhalt (zwei Magicline-Verbindungen)
 const TerminSofort = require('../../lib/terminSofort');   // A-0546 Sofort-Bestätigung (Warteschlange)
 // Lena Event Bus: Idempotenz (Replay-Schutz je Event) + Automationen – liegt UM die
 // bestehende Verarbeitung, ersetzt sie nicht. Ohne KV: kein Dedup, alles wie bisher.
@@ -54,6 +55,16 @@ function keyOk(k) {
       return a.length === b.length && crypto.timingSafeEqual(a, b);
     } catch (e) { return false; }
   });
+}
+// A-0700: Diese Typen liefert nur die ältere Verbindung. Sie werden erfasst und im 7-Tage-Protokoll
+// gezählt, lösen aber NICHTS aus (keine Mail, keine Journey, keine Timeline). Einzelne Typen lassen
+// sich über ML_WEBHOOK_AKTIONEN (kommagetrennt) wieder mit ihrer Aktion einschalten.
+const NUR_ERFASSEN = new Set([
+  'CUSTOMER_PAYMENT_REJECTED', 'CUSTOMER_PAYMENT_CAPTURED', 'CONTRACT_REVERSED', 'CUSTOMER_DELETED',
+  'EMPLOYEE_CREATED', 'EMPLOYEE_UPDATED', 'STUDIO_OPENING_HOURS_UPDATED', 'CUSTOMER_CHECKIN_STUDIOS_UPDATED', 'DEVICE_COMMAND_ACKNOWLEDGED',
+]);
+function nurErfassen(type) {
+  return NUR_ERFASSEN.has(type) && String(process.env.ML_WEBHOOK_AKTIONEN || '').split(',').map((s) => s.trim()).indexOf(type) < 0;
 }
 const MAX_EVENTS = 50;   // Sicherheitskappe
 
@@ -319,20 +330,35 @@ async function handleWebhook(req, res, opts) {
   const summary = [];
   const ids = [];   // nur fürs Protokoll – dort ausschließlich als Kurzhash
   const hType = headerTypeOf(req);
+  const weg = SECRETS.findIndex((s) => s === key) > 0 ? 'alt' : 'neu';   // welche Verbindung (erster Schlüssel = neue)
 
   for (const e of events) {
     const type = typeOf(e, hType);
     if (e && e.entityId != null) ids.push(e.entityId);
     let action = 'ignored';
+    // Doppelschutz über den Inhalt, VOR allem anderen. Speicher gestört -> nichts verarbeiten und
+    // 503 antworten: Magicline stellt erneut zu, schon Erledigtes wird dann als Duplikat erkannt.
+    const einmal = await Doppelt.claim(e, type);
+    if (!einmal.ok) {
+      if (summary.length) { try { await WhLog.record(body, summary, ids, { weg: weg }); } catch (e0) {} }
+      res.statusCode = 503; return res.end(JSON.stringify({ ok: false, error: 'store_unavailable' }));
+    }
     try { await MlEvents.bumpStat(type || 'UNKNOWN'); } catch (e0) {}
     // Replay-Schutz: dasselbe Event (Id bzw. Typ+Entität+Zeitstempel) läuft nur einmal
     // durch die Verarbeitung – schützt vor doppelten Mails und doppelten Feed-Einträgen.
     let rec = null;
     try { rec = await FinnEvents.ingest(e, type); } catch (e1) { rec = null; }
-    if (rec && rec.dup) {
+    if (einmal.dup && rec) rec.dup = true;
+    if (einmal.dup || (rec && rec.dup)) {
       action = 'duplicate';
-      try { await FinnEvents.finish(rec, action); } catch (e1) {}
+      if (rec) { try { await FinnEvents.finish(rec, action); } catch (e1) {} }
       summary.push({ type: type || null, action: action });
+      continue;
+    }
+    if (nurErfassen(type)) {
+      action = 'erfasst';
+      if (rec) { try { await FinnEvents.finish(rec, action); } catch (e1) {} }
+      summary.push({ type: type, action: action });
       continue;
     }
     try {
@@ -352,6 +378,11 @@ async function handleWebhook(req, res, opts) {
         // kein Open-API-Aufruf, höchstens 1,5 s). Bestätigt wird auf dem Host nach eigener Prüfung bei Magicline.
         if (type === 'APPOINTMENT_BOOKING_CREATED') { try { const p = payloadOf(e); await TerminSofort.enqueue(e.entityId != null ? e.entityId : (p.bookingId || p.id)); } catch (eq) {} }
         action = (await onAppointmentUpsert(e)) ? 'appt_upsert' : 'appt_skip';
+        // A-0700: dieselbe Änderung über beide Verbindungen -> Feed ist aufgefrischt, keine zweite Folgeaktion.
+        if (type === 'APPOINTMENT_BOOKING_UPDATED' && action === 'appt_upsert') {
+          const bid = e.entityId != null ? e.entityId : (payloadOf(e).bookingId || payloadOf(e).id);
+          if (!(await Doppelt.terminGeaendert(bid, await MlEvents.getAppointment(bid)))) { action = 'duplicate'; if (rec) rec.dup = true; }
+        }
       }
       else if (type === 'APPOINTMENT_BOOKING_CANCELLED') {
         const p = payloadOf(e); const bid = e.entityId || p.bookingId || p.id || e.objectId;
@@ -388,13 +419,13 @@ async function handleWebhook(req, res, opts) {
     // Protokoll + Automationen (Timeline, Retention-Signale). Fehler dort ändern nichts am Ergebnis.
     if (rec) {
       try { await FinnEvents.finish(rec, action); } catch (e3) {}
-      if (!rec.corrupt && action !== 'error') { try { await FinnEvents.emit(rec, e); } catch (e4) {} }
+      if (!rec.corrupt && !rec.dup && action !== 'error') { try { await FinnEvents.emit(rec, e); } catch (e4) {} }
     }
     summary.push({ type: type || null, action: action });
   }
 
   // EINE datensparsame Protokollzeile je Meldung (Container-Log + 7 Tage KV), siehe lib/mlWebhookLog.
-  try { await WhLog.record(body, summary, ids); } catch (e) {}
+  try { await WhLog.record(body, summary, ids, { weg: weg }); } catch (e) {}
 
   res.statusCode = 200;
   return res.end(JSON.stringify({ ok: true, handled: summary.length, summary: summary }));
