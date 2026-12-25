@@ -1,0 +1,76 @@
+'use strict';
+require('./_ohne-kv');
+// A-0734: neuer Online-Abschluss. Schalter, Auslieferung, Doppelschutz, Texte und Felder wie auf der bisherigen Seite. Ohne Netz.
+const fs = require('fs'), path = require('path'), { Readable } = require('stream');
+const ROOT = path.resolve(__dirname, '..'), lies = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+let pass = 0, fail = 0;
+const ok = (n, c, x) => { if (c) pass++; else { fail++; console.error('  ✗ ' + n + (x === undefined ? '' : ' – ' + JSON.stringify(x))); } };
+const mem = require('./_memredis').create();
+const attrappe = (f, exp) => { const p = require.resolve(path.join(ROOT, f)); require.cache[p] = { id: p, filename: p, loaded: true, exports: exp }; };
+attrappe('lib/store.js', mem.store);
+let limit = true; const LIM = [];
+attrappe('lib/members.js', { rateLimit: async (k) => { LIM.push(k.split(':')[0]); return limit; }, findByEmailDob: async () => null });
+attrappe('lib/mail.js', { hasMail: false, sendMailRaw: async () => { throw new Error('nie'); } });
+let antwort = async () => ({ ok: true, status: 200, json: { customerNumber: '1-7' }, text: '' }); const ANGELEGT = [];
+attrappe('lib/connect.js', { createContract: async (d) => { ANGELEGT.push(d); return antwort(); } });
+const create = require('../api/contract/create'), seite = require('../api/mitglied-werden'), Sperre = require('../lib/abschluss/sperre');
+const { entscheide, modus } = require('../lib/abschluss/schalter'), Bauen = require('../lib/abschluss/bauen');
+const ruf = (h, o) => new Promise((resolve) => {
+  const req = o.body ? Readable.from([JSON.stringify(o.body)]) : Readable.from([]); req.method = o.method || (o.body ? 'POST' : 'GET'); req.url = o.url || '/'; req.headers = o.headers || {};
+  const kopf = {}; h(req, { setHeader: (k, v) => { kopf[k.toLowerCase()] = v; }, set statusCode(v) { this.s = v; }, get statusCode() { return this.s; }, end(t) { let j = null; try { j = JSON.parse(t); } catch (e) {} resolve({ s: this.s, kopf, t, j }); } });
+});
+const ID = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const DATEN = { rateBundleTermId: 1, startDate: '2027-01-01', firstname: 'A', lastname: 'B', email: 'a@beispiel.de', dateOfBirth: '1990-01-01', street: 'S', houseNumber: '1', zipCode: '54290', city: 'Trier', iban: 'DE89370400440532013000' };
+
+(async () => {
+  // Schalter
+  ok('fehlt/unbekannt = alt', modus({}) === 'alt' && modus({ ABSCHLUSS_LOOK: 'xyz' }) === 'alt' && modus({ ABSCHLUSS_LOOK: ' Neu ' }) === 'neu');
+  const e = (url, look, cookie) => entscheide({ url, headers: { cookie } }, { ABSCHLUSS_LOOK: look });
+  ok('alt: Link und Cookie wirkungslos', e('/mitglied-werden?look=markus', 'alt', 'fi_abschluss=neu').seite === 'alt' && !e('/mitglied-werden?look=markus', 'alt').cookie);
+  ok('markus: ohne Cookie alt', e('/mitglied-werden', 'markus').seite === 'alt' && e('/mitglied-werden', 'markus', 'xfi_abschluss=neu').seite === 'alt');
+  ok('markus: mit Cookie neu', e('/mitglied-werden', 'markus', 'a=b; fi_abschluss=neu').seite === 'neu');
+  ok('markus: Link behält ref/voucher', e('/mitglied-werden?ref=A&look=markus&voucher=x%20y', 'markus').weiter === '/mitglied-werden?ref=A&voucher=x+y');
+  ok('Weiterleitung bleibt auf der eigenen Seite', e('//evil.example/mitglied-werden?look=markus', 'markus').weiter === '/mitglied-werden');
+  ok('neu: alle neu, ohne Test-Hinweis', JSON.stringify(e('/mitglied-werden', 'neu')) === '{"seite":"neu","test":false}');
+
+  // Auslieferung
+  delete process.env.ABSCHLUSS_LOOK; const alt = lies('mitglied-werden.html');
+  let r = await ruf(seite, { url: '/mitglied-werden' }); ok('Standard: bisherige Seite unverändert', r.s === 200 && r.t === alt && /no-cache/.test(r.kopf['cache-control']));
+  process.env.ABSCHLUSS_LOOK = 'neu'; r = await ruf(seite, { url: '/mitglied-werden' }); const neu = r.t; delete process.env.ABSCHLUSS_LOOK;
+  ok('neue Seite vollständig', r.s === 200 && !/\{\{[A-Z]+\}\}/.test(neu) && neu.includes('window.K=') && !neu.includes('Testansicht'));
+  const chat = (h) => (h.match(/<script>\/\* A-0592 [\s\S]*?<\/script>/) || [])[0], mess = (h) => (h.match(/<script defer src="\/_m\/m\.js"[^>]*>/) || [])[0];
+  ok('Lena-Chat und Messung wortgleich', !!chat(alt) && chat(alt) === chat(neu) && !!mess(alt) && mess(alt) === mess(neu));
+  ok('Adresse läuft über den Schalter', JSON.parse(lies('vercel.json')).rewrites.some((x) => x.source === '/mitglied-werden' && x.destination === '/api/mitglied-werden'));
+  ok('Zeitlimit länger als das Magicline-Limit (45 s)', JSON.parse(lies('vercel.json')).functions['api/contract/create.js'].maxDuration > 45);
+
+  // Gleiche Texte und Felder wie bisher
+  const kern = lies('lib/abschluss/kern.js'), wert = (s, re) => (s.match(re) || [])[1];
+  ok('Vertragshinweis gleich', wert(alt, /LEGAL='([^']+)'/) && wert(alt, /LEGAL='([^']+)'/) === wert(kern, /LEGAL='([^']+)'/));
+  ok('Leistungen gleich', wert(alt, /INCLUDED=(\[[^\]]+\])/) && wert(alt, /INCLUDED=(\[[^\]]+\])/) === wert(kern, /INCLUDED=(\[[^\]]+\])/));
+  for (const t of ['Ich erteile das SEPA-Lastschriftmandat zum Einzug der Beiträge.', 'ein SEPA-Lastschriftmandat zum Einzug der fälligen Beiträge.', 'Ich möchte Infos zu Angeboten & Kursen per E-Mail erhalten (optional).', 'Zahlungspflichtig Mitglied werden', 'Mit Klick schließt du einen kostenpflichtigen Vertrag ab.', 'Gesamt-Vertragsvolumen', 'immer bis einschließlich Sonntag.']) ok('Text gleich: ' + t.slice(0, 40), alt.includes(t) && kern.includes(t));
+  for (const k of ['paymentChoice', 'referralCode', 'voucherCode', 'marketing', 'accountHolder', 'rateBundleTermId', 'gender', 'countryCode', 'phone', 'confirmedTextBlockIds']) ok('Feld: ' + k, new RegExp(k).test(alt) && new RegExp('[ .]' + k + '[:=]').test(kern));
+  ok('IBAN wird nie gespeichert', /if\(k!=='iban'&&k\.indexOf\('conf_'\)!==0\)/.test(kern));
+
+  // Doppelschutz
+  r = await ruf(create, { body: DATEN }); ok('ohne Kennung wie bisher', r.j.ok && r.j.customerNumber === '1-7' && ANGELEGT.length === 1 && mem.keys().length === 0);
+  const zwei = await Promise.all([ruf(create, { body: { ...DATEN, abschlussId: ID(1) } }), ruf(create, { body: { ...DATEN, abschlussId: ID(1) } })]);
+  ok('gleichzeitig zweimal = 1 Vertrag', ANGELEGT.length === 2 && zwei.filter((x) => x.j.ok).length === 1, zwei.map((x) => x.j));
+  r = await ruf(create, { body: { ...DATEN, abschlussId: ID(1) } }); ok('später nochmal: fertig statt neuer Vertrag', ANGELEGT.length === 2 && !r.j.ok && r.j.stand === 'fertig' && r.j.customerNumber === '1-7');
+  const frage = async (n, x) => (await ruf(create, { body: { abschlussId: ID(n), nurStand: true, ...x } })).j;
+  ok('Standabfrage', (await frage(1)).stand === 'fertig' && (await frage(2)).stand === 'unbekannt' && ANGELEGT.length === 2);
+  ok('Standabfrage zählt nicht als Abschluss', LIM.filter((x) => x === 'contract-stand').length === 2 && LIM.filter((x) => x === 'contract-create').length === 4);
+  const v = await frage(3, { verwerfen: true }); r = await ruf(create, { body: { ...DATEN, abschlussId: ID(3) } });
+  ok('verworfene Kennung: verspätete Anfrage legt nichts an', v.verworfen === true && ANGELEGT.length === 2 && r.j.stand === 'fehlgeschlagen');
+  ok('Verwerfen ändert fertige Verträge nicht', (await frage(1, { verwerfen: true })).stand === 'fertig');
+  antwort = async () => ({ ok: false, status: 400, json: null, text: 'nein' }); r = await ruf(create, { body: { ...DATEN, abschlussId: ID(4) } }); ok('Ablehnung ist eindeutig', r.j.stand === 'fehlgeschlagen' && (await frage(4)).stand === 'fehlgeschlagen');
+  antwort = async () => ({ ok: false, status: 502, json: null, text: '' }); r = await ruf(create, { body: { ...DATEN, abschlussId: ID(5) } }); ok('Störung ist unklar', r.j.stand === 'unklar' && (await frage(5)).stand === 'unklar');
+  antwort = async () => { throw new Error('Zeit'); }; r = await ruf(create, { body: { ...DATEN, abschlussId: ID(6) } }); ok('Zeitlimit ist unklar', r.s === 500 && r.j.stand === 'unklar' && (await frage(6)).stand === 'unklar');
+  r = await ruf(create, { body: DATEN }); ok('ohne Kennung: Fehlerantwort wie bisher', r.s === 500 && !('stand' in r.j) && /Fehler aufgetreten/.test(r.j.message));
+  mem.S.set('abschluss:' + ID(7), JSON.stringify({ stand: 'laeuft', zeit: Date.now() - 200000 })); ok('hängender Lauf wird unklar', (await frage(7)).stand === 'unklar');
+  ok('gespeichert werden keine Personendaten', !/beispiel|DE89|Trier/.test(Array.from(mem.S.values()).join()));
+  ok('falsche Kennung', !Sperre.gueltig('x') && !Sperre.gueltig(null) && (await ruf(create, { body: { abschlussId: 'x', nurStand: true } })).s === 400);
+  const n = ANGELEGT.length; limit = false; r = await ruf(create, { body: { ...DATEN, abschlussId: ID(8) } }); ok('Drossel greift vor dem Belegen', r.s === 429 && ANGELEGT.length === n && !mem.S.has('abschluss:' + ID(8)));
+  ok('Test-Hinweis nur in der Testansicht', Bauen.neu(true).includes('echter Vertrag'));
+
+  console.log('abschluss-a0734: ' + pass + ' ok, ' + fail + ' Fehler'); process.exit(fail ? 1 : 0);
+})().catch((x) => { console.error(x); process.exit(1); });

@@ -7,6 +7,7 @@
  *         street,houseNumber,zipCode,city, confirmedTextBlockIds[], referralCode, marketing }
  * Legt Kunde + Vertrag in Magicline an (POST /connect/v1/rate-bundle).
  * Bei referralCode wird der Werber verknüpft (member-gets-member).
+ * A-0734, nur neue Seite: abschlussId (zufällige Kennung) verhindert doppelte Verträge, nurStand:true fragt nur den Stand ab.
  */
 
 const C = require('../../lib/connect');
@@ -14,6 +15,7 @@ const M = require('../../lib/members');
 const { sendMailRaw, hasMail } = require('../../lib/mail');
 const { renderEmail, BASE } = require('../../lib/emailTemplate');
 const { memberLink } = require('../../lib/magic');
+const Sperre = require('../../lib/abschluss/sperre');
 
 function readBody(req) {
   return new Promise((resolve) => {
@@ -74,12 +76,19 @@ module.exports = async function handler(req, res) {
   // Missbrauchsschutz: unauthentifizierter Schreib-Endpunkt (legt echte Verträge an
   // + versendet Mail). IP-Drossel; ohne KV-Store no-op (blockiert keine echten Nutzer).
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'ip';
+  const b = await readBody(req);
+  const id = Sperre.gueltig(b.abschlussId) ? b.abschlussId : null;
+  if (b.nurStand) {   // A-0734: legt nie etwas an
+    if (!id || !(await M.rateLimit('contract-stand:' + ip, 120, 900))) { res.statusCode = id ? 429 : 400; return res.end(JSON.stringify({ ok: false })); }
+    // verwerfen: Kennung ist nie angekommen. Sie wird verbraucht, damit eine verspätete Anfrage nichts mehr anlegt.
+    const weg = !!b.verwerfen && (await Sperre.belegen(id, 'fehlgeschlagen'));
+    res.statusCode = 200;
+    return res.end(JSON.stringify(Object.assign({ ok: true, verworfen: weg || undefined }, await Sperre.stand(id))));
+  }
   if (!(await M.rateLimit('contract-create:' + ip, 8, 900))) {
     res.statusCode = 429;
     return res.end(JSON.stringify({ ok: false, message: 'Zu viele Anfragen. Bitte in ein paar Minuten erneut versuchen.' }));
   }
-
-  const b = await readBody(req);
 
   for (const f of REQUIRED) {
     if (!b[f] || !String(b[f]).trim()) {
@@ -95,8 +104,15 @@ module.exports = async function handler(req, res) {
     res.statusCode = 400; return res.end(JSON.stringify({ ok: false, error: 'missing_iban', message: 'Bitte IBAN angeben.' }));
   }
 
+  if (id && !(await Sperre.belegen(id))) {
+    res.statusCode = 200;
+    return res.end(JSON.stringify(Object.assign({ ok: false, doppelt: true }, await Sperre.stand(id))));
+  }
+
   try {
     const r = await C.createContract(b);
+    // Ab 500 ist offen, ob Magicline den Vertrag noch angelegt hat. Darunter ist es eine klare Ablehnung.
+    if (id) await Sperre.merken(id, r.ok ? 'fertig' : r.status >= 500 ? 'unklar' : 'fehlgeschlagen', r.ok ? pickCustomerNumber(r.json) : null);
     if (r.ok) {
       const customerNumber = pickCustomerNumber(r.json);
       await sendWelcomeMail(b, customerNumber);
@@ -112,11 +128,14 @@ module.exports = async function handler(req, res) {
     res.statusCode = 200;
     return res.end(JSON.stringify({
       ok: false,
+      stand: id ? (r.status >= 500 ? 'unklar' : 'fehlgeschlagen') : undefined,
       message: 'Der Abschluss hat nicht geklappt. Bitte Eingaben prüfen oder später erneut versuchen.',
       detail: String(r.text || '').slice(0, 400),
     }));
   } catch (e) {
+    // Zeitlimit oder Netzfehler zu Magicline: unklar, außer der Vertrag ist schon als fertig vermerkt.
+    let st; if (id) { st = await Sperre.stand(id); if (st.stand === 'laeuft') { await Sperre.merken(id, 'unklar'); st = { stand: 'unklar' }; } }
     res.statusCode = 500;
-    return res.end(JSON.stringify({ ok: false, message: 'Es ist ein Fehler aufgetreten. Bitte später erneut.' }));
+    return res.end(JSON.stringify({ ok: false, stand: st && st.stand, message: 'Es ist ein Fehler aufgetreten. Bitte später erneut.' }));
   }
 };
