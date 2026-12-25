@@ -114,7 +114,7 @@ module.exports = async function handler(req, res) {
     const r = await C.createContract(b);
     // Ab 500 ist offen, ob Magicline den Vertrag noch angelegt hat. Darunter ist es eine klare Ablehnung.
     const g = id && !r.ok ? Ablehnung.grund(r) : null;   // A-0737: Grund festhalten, ohne Personendaten
-    if (g) console.error('[abschluss] Magicline lehnt ab ' + JSON.stringify(g));
+    if (g) console.error('[abschluss] Magicline-Fehler ' + JSON.stringify(g));
     if (id) await Sperre.merken(id, r.ok ? 'fertig' : r.status >= 500 ? 'unklar' : 'fehlgeschlagen', r.ok ? pickCustomerNumber(r.json) : null, g);
     if (r.ok) {
       const customerNumber = pickCustomerNumber(r.json);
