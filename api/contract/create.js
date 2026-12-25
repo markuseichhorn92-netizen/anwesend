@@ -16,6 +16,7 @@ const { sendMailRaw, hasMail } = require('../../lib/mail');
 const { renderEmail, BASE } = require('../../lib/emailTemplate');
 const { memberLink } = require('../../lib/magic');
 const Sperre = require('../../lib/abschluss/sperre');
+const Ablehnung = require('../../lib/abschluss/ablehnung');
 
 function readBody(req) {
   return new Promise((resolve) => {
@@ -112,7 +113,9 @@ module.exports = async function handler(req, res) {
   try {
     const r = await C.createContract(b);
     // Ab 500 ist offen, ob Magicline den Vertrag noch angelegt hat. Darunter ist es eine klare Ablehnung.
-    if (id) await Sperre.merken(id, r.ok ? 'fertig' : r.status >= 500 ? 'unklar' : 'fehlgeschlagen', r.ok ? pickCustomerNumber(r.json) : null);
+    const g = id && !r.ok ? Ablehnung.grund(r) : null;   // A-0737: Grund festhalten, ohne Personendaten
+    if (g) console.error('[abschluss] Magicline lehnt ab ' + JSON.stringify(g));
+    if (id) await Sperre.merken(id, r.ok ? 'fertig' : r.status >= 500 ? 'unklar' : 'fehlgeschlagen', r.ok ? pickCustomerNumber(r.json) : null, g);
     if (r.ok) {
       const customerNumber = pickCustomerNumber(r.json);
       await sendWelcomeMail(b, customerNumber);
@@ -129,7 +132,7 @@ module.exports = async function handler(req, res) {
     return res.end(JSON.stringify({
       ok: false,
       stand: id ? (r.status >= 500 ? 'unklar' : 'fehlgeschlagen') : undefined,
-      message: 'Der Abschluss hat nicht geklappt. Bitte Eingaben prüfen oder später erneut versuchen.',
+      message: g && r.status < 500 ? Ablehnung.meldung(g) : 'Der Abschluss hat nicht geklappt. Bitte Eingaben prüfen oder später erneut versuchen.',
       detail: String(r.text || '').slice(0, 400),
     }));
   } catch (e) {
