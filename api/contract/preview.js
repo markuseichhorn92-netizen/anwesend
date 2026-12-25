@@ -7,6 +7,7 @@
  */
 
 const C = require('../../lib/connect');
+const { development } = require('../../lib/preisstaffel');
 
 function readBody(req) {
   return new Promise((resolve) => {
@@ -14,6 +15,17 @@ function readBody(req) {
     req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch (e) { resolve({}); } });
     req.on('error', () => resolve({}));
   });
+}
+
+// A-0731: Phasen mit Datum und Teilbetrag. Mit Gutschein auf den Beitrag kennen wir die Folgepreise nicht -> null.
+async function priceDevelopment(b, j) {
+  if (j.discountedBasePrice != null) return null;
+  try {
+    const terms = (await C.getRateBundles()).flatMap((x) => x.terms || []);
+    const term = terms.find((t) => String(t.id) === String(b.rateBundleTermId));
+    if (!term || term.price !== j.basePrice) return null;
+    return development(term, { startDate: b.startDate, flatFees: j.flatFeePreviews, total: (j.contractVolumeInformation || {}).totalContractVolume });
+  } catch (e) { return null; }   // die Vorschau selbst darf daran nie scheitern
 }
 
 module.exports = async function handler(req, res) {
@@ -47,6 +59,7 @@ module.exports = async function handler(req, res) {
       preUseCharge: j.preUseCharge,
       flatFees: (j.flatFeePreviews || []).map((f) => ({ name: f.name, price: f.price, discountedPrice: f.discountedPrice })),
       contractVolume: j.contractVolumeInformation || null,
+      development: await priceDevelopment(b, j),
       voucherType: j.voucherType,
       voucherSuccessMessage: j.voucherSuccessMessage,
       voucherErrorMessage: j.voucherErrorMessage,
