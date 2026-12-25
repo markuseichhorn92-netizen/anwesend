@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0546 Termin-Sofortbestätigung: Webhook reiht bei APPOINTMENT_BOOKING_CREATED nur die Buchungsnummer ein
 // (bkq:list), Storno nimmt sie wieder heraus. Kein Open-API-Aufruf aus dem Einreihen, Schalter TERMIN_SOFORT.
 // In-Memory-KV (_memredis + LREM), Magicline-Wrapper zählt Aufrufe. Nichts geht nach außen.

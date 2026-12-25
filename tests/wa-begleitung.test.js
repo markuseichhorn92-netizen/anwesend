@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0382: Begleitperson zum Probetraining. Alles gegen Attrappen – es wird NICHTS in Magicline angelegt.
 // Geprüft: Schalter, Pflichtangaben, Mindestalter 18, eigene Nummer, Einverständnis, Dubletten (Merkschlüssel +
 // Magicline Name+Nummer), Trockenlauf, Buchung im selben Termin, Fehlerfall -> Team-Aufgabe, Werkzeug-Weg mit

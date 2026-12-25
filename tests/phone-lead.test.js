@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Rufnummer -> Kunde. Der Weg, ueber den ein Anrufer seinen bereits gebuchten
 // Termin wiederfindet.
 //

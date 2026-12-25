@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0596 Ende-zu-Ende: WhatsApp-Gespräch über den echten Twilio-Webhook – Probetraining buchen, Frage nach der Begleitung, „Ja“ → EINE Antwort
 // mit persönlichem Link (ohne Modell), danach die zurückgestellte Werbe-Frage; „Nein danke“; spontane Ansage; Schalter aus = alter Weg.
 // NICHTS geht an Magicline oder an die Begleitung (Attrappen).

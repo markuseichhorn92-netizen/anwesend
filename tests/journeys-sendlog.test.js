@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Lena Journeys – Versandprotokoll: echter Versand und Fehler landen im Protokoll
 // (ohne Text, Nummer maskiert), der Probelauf nicht; Zustellstand aus jr:out;
 // Testversand erscheint, ohne Kennzahlen zu verfälschen; Löschung einer Person

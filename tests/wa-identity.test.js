@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // WhatsApp: Mitglied an der Nummer erkennen (lib/waIdentity) und Gesundheitsdaten nur nach
 // „Ja" (lib/waHealth). Eindeutige Nummer + laufender Vertrag → Antwort ohne Link; die
 // Telefon-Hotline bleibt streng (kein wa:verify); geteilte Nummer → Geburtsdatum (Server

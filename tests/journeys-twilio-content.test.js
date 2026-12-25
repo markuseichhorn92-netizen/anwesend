@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Lena Journeys – Vorlagen bei Twilio einreichen (Content API, nachgebaut):
 // Metas Regeln vor dem Einreichen, Anlegen + Einreichen ohne Doppelte, Stand
 // abgleichen, nur freigegebene Vorlagen werden gesendet, Neu einreichen nach

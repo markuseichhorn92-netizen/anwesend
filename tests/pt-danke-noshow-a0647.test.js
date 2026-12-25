@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0647: Danke („Falls es heute nicht geklappt hat …“) nur für No-Shows. Erschienen = Magicline „abgeschlossen“ + (Werte oder Check-in) bzw. Check-in (showedAt).
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');

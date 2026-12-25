@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Lena-Lead-Agent auf WhatsApp (Lena Journeys) – ganzes Gespräch über den echten
 // Twilio-Webhook mit vorgegebenen Modellantworten:
 // Erstkontakt -> Antwort in Sekunden (keine feste Begrüßung), Qualifizierung gespeichert,

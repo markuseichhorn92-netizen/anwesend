@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0700: Zwei Magicline-Verbindungen melden dasselbe Ereignis (verschiedene uuid) -> genau EINE Aktion.
 // Läuft gegen den Redis-Nachbau; mit A0700_ECHT=1 gegen einen echten (Test-)Speicher aus KV_REST_API_URL.
 const path = require('path');

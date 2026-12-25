@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Team-Antwort per WhatsApp (lib/studioReply.applyOwnerReply) mit 24-h-Fenster:
 // offen -> Freitext · zu -> Vorlage (sonst Mail) · unbekannt -> Vorlage, wenn vorhanden.
 // Vorher meldete der Anbieter Freitext außerhalb des Fensters als „ok" und die Vorlage kam nie dran.

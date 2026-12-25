@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0547: Willkommens-/Zugangsmail bei CONTRACT_CREATED nur für NEUE Mitglieder; Team-Knopf setzt den
 // Dedup-Merker; Webhook-Wiederholung bleibt einmalig. Nur erfundene Daten, kein Netz, kein Versand.
 const path = require('path');

@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0470 Antwort-Knöpfe (Markus 18.12.2026: „wenn Lena passende Antwortvorschläge mitliefert, ist es dem Kunden einfacher … und
 // kann sich Lena schon mal auf die Antwortmöglichkeiten vorbereiten … wenn der Kunde trotzdem mit einer eigenen Nachricht antwortet,
 // dann geht es halt den normalen Lauf“). Geprüft: Erkennung (Rückfrage/Info/Eingabe), Ergänzen ohne Marker (Standard + Modell),

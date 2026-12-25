@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0480 Nach dem Link: Menü + Folge-Knöpfe, Bericht-Link 7 Tage mehrfach (Markus 19.12.2026 ~09:10: „Sie hat jetzt den Link
 // geschickt, aber am Ende nicht nochmal das Menü präsentiert … Menü und Antwort-Knöpfe fehlen. Und der Link soll länger gültig
 // sein, nicht nur einmal“). Geprüft: Regressionsfall 19.12. 09:06 (Bericht-Link als fester Ablauf ohne Knöpfe), Regel für alle

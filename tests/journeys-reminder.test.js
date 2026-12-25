@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0337 Paket 2: Termin-Erinnerung am Vortag (Journey „reminder"). Standard AUS, nur mit
 // Vorlage fi_appt_24h (UTILITY, Einwilligung „service"), ohne Terminart im Text, kurzfristig
 // Gebuchtes wird nicht erinnert, abgesagte Termine auch nicht.

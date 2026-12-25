@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0373 Kunden-Sprachnachrichten: Weiche schickt die Abschrift als Body + WaVoice=1, Original bleibt als Medium.
 // Alles mit Fakes – kein Twilio-/Netz-Aufruf.
 const path = require('path');

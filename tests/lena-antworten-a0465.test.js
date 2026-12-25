@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0465 (Markus 18.12.2026, Antworten auf die offenen Fragen aus A-0464) – alles mit Stubs, kein Netz, kein Versand:
 //  1) Stoffwechsel: Analyse 99 €, Coaching 199 € (Fakten, Wissen, Hilfe-Artikel, einmalige Artikel-Korrektur)
 //  2) Mehrere Konten unter einer Nummer: Mitgliedsnummer statt/zusätzlich zum Geburtsdatum

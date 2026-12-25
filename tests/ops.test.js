@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Ops-Überblick: anonyme Tageszähler (lib/opsStat) + Aggregator-Endpunkt (api/ops.js).
 // Nur Zahlen/Aggregate, keine Freitexte/IDs. In-Memory-KV (Strings/Sets).
 const path = require('path');

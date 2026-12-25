@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0377: Haken im Probetraining-Formular -> Einwilligung (service) + Nummer je E-Mail, Endpunkt geschützt.
 const path = require('path'); const assert = require('assert');
 const ROOT = path.resolve(__dirname, '..');

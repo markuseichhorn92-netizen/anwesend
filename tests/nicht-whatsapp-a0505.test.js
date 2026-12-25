@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0505 „Nicht-WhatsApp-Nummern merken": Twilio 63024 -> Vermerk (nur Hash), Journey-/Vorlagen-Versand überspringt die Nummer,
 // Ersatzweg E-Mail (A-0477) nur mit Adresse + Einwilligung, eingehende Nachricht löscht den Vermerk, 90 Tage Verfall,
 // Schalter AUS = wie vorher, freie Antworten unberührt. Nichts geht nach außen: fetch, Mail, WhatsApp sind ersetzt.

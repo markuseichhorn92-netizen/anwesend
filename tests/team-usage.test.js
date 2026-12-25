@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Team-Backend „Zuletzt benutzt" (lib/teamUsage) und Altdaten entfernter Funktionen:
 // Zeitstempel aus vorhandenen Daten, Bots zählen nicht als Team; Altdaten zählen/löschen
 // nur die festen Präfixe (todo:, shf:, nutri:usage:) – nichts anderes; nur Admin.

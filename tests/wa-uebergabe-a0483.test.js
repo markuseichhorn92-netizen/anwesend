@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0483 (Markus 19.12.2026, Jörg-Verlauf): Nach einer Weiterleitung ans Team bleibt Lena aktiv und freundlich;
 // stumm ist sie nur nach echter Übernahme (takeover). Fälle sind aus einem echten WhatsApp-Verlauf abgeleitet
 // (alle Namen, Nummern und Kennungen entfernt).

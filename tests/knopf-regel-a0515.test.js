@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0515 Knopf-Regel (Markus 19.12.2026: „Die Antwort-Button-Konsequenz, gerade mit dem Menü, musst du optimieren.“).
 // Geprüft: Schalter (aus/nur Markus/alle/Web), Klassen (Frage/Abschluss/Fehler/Eingabe/Team), einheitliche Beschriftung und Längen,
 // Regelprüfung, Entscheidung je Klasse (Fenster zu, Übergabe, laufender Ablauf, Fehler, Doppel-Schutz), Einbau in ownerReply/ownerChoice

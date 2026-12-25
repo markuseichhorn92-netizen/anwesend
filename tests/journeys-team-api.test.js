@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Team-Backend-Endpunkt der Lena Journeys: nur Admin (Übersicht, Schalter, Vorlagen,
 // Testversand), Mitglieds-Status mit member.read; Content-SID wird geprüft; Testversand
 // nur an JOURNEYS_TEST_NUMBERS; Antworten ohne Klarnummern.

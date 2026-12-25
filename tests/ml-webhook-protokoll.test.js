@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0543: offizielles Magicline-Format (payload-Umschlag) + datensparsames Protokoll.
 // Termin-Buchungen -> studioweiter Feed, Stornos entfernen, Check-ins -> Präsenz-Feed,
 // Zahlungsablehnung -> Team-Benachrichtigung, Auth. In-Memory-KV (Sets/Lists).

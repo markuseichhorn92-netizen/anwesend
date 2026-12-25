@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Magicline-Kalender (Familien-Hub): Webhook speichert Mitarbeiter/Kategorie/Status/„Vorname N.",
 // GET /api/team/mitarbeiter-termine liefert nur Termine des Mitarbeiters (ab heute, ohne Stornos),
 // lädt Altbestand nach (max. 40 je Aufruf), > 31 Tage in Stücken, Bearer HUB_FEED_KEY, ?email= nur ID,

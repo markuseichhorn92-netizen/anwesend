@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Lead-Pipeline (lib/leadflow) – recordLead-Idempotenz & Anreicherung:
 // per Telefonnummer UND per Magicline-customerId (kein Dublettenanlegen bei
 // Webhook-Retries, Verknüpfung bestehender WhatsApp-Leads). In-Memory-KV mit ZSET.
