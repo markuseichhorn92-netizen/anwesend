@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0576: Eingänge ohne Geheimnis sind ZU; Team-WhatsApp achtet auf STOP; Geburtsdatum nicht beliebig oft ratbar; ehrliche Störungstexte.
 process.env.NODE_ENV = 'test'; ['WA_APP_SECRET', 'TWILIO_AUTH_TOKEN', 'TWILIO_SKIP_VALIDATION', 'WA_SIGNATUR_AUS', 'VERCEL_ENV', 'WA_MD_CODE'].forEach((k) => delete process.env[k]);
 const assert = require('node:assert'); const path = require('path'); const ROOT = path.resolve(__dirname, '..');

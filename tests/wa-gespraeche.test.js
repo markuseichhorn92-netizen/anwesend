@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0384: Testsuite „Gespräche" – Kontext je Chat, Rückfragen, Ablauf-Unterbrechung, WhatsApp-Format, Fit-Inn-Ton.
 // Modell-unabhängig: Das Modell ist geskriptet; geprüft wird, WAS ins Modell geht (Gesprächs-Zustand, Verlauf, Stilregeln)
 // und WAS beim Mitglied ankommt (Format, Knöpfe, Weitermachen-Angebot). Muster stammen aus den echten Chats vom 17.12.

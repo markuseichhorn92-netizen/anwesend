@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0594 Hunter: zweckgebundene Einwilligung „nachfassen“ (eigener Haken) + Knöpfe der Vorlage „Probetraining verpasst“.
 const path = require('path'); const assert = require('assert'); const fs = require('fs');
 const ROOT = path.resolve(__dirname, '..');

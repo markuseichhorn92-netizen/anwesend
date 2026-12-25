@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0576: Abmeldung über den echten Twilio-Webhook – VOR allen Abläufen, auch in ganzen Sätzen; Sperre dauerhaft und
 // nicht per Formular aufhebbar; Einwilligungen nur bei eindeutigem Ja.
 const path = require('path');

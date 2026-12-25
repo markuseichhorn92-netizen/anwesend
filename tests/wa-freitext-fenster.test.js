@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0553 Freitext nach Ablauf des 24-h-Fensters: Fensterprüfung, Türöffner, Warteschlange, Auslieferung bei Antwort/Knopf,
 // Verfall nach 72 h, Doppelversand-Schutz, STOP/Sperrliste, kein WhatsApp, Schalter aus. Alles mit Fakes – nichts geht ins Netz.
 const path = require('path');

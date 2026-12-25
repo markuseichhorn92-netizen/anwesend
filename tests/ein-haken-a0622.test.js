@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0622: EIN Haken im Probetraining-Formular setzt Kontakt (service), Angebote (angebote) und Nachfrage (nachfassen) mit Zeitstempel, Wortlaut und Fassung.
 const path = require('path'); const assert = require('assert');
 const ROOT = path.resolve(__dirname, '..');

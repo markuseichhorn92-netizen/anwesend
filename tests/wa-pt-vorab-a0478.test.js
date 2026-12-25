@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0478 Probetraining – Ziele + Gesundheit vorab (lib/waPtVorab.js): Schalter, Angebot, Ziele (Mehrfach + Freitext),
 // Einwilligung Art. 9 (ja/nein), Überspringen, Später/weiter, Warnzeichen → Arzt-Hinweis + Team-Info, MyWellness-Vermerk
 // (nur Beschwerden, Ersatz-Dienst), Löschen, Knopf-Längen, Einbau im Webhook/Lead-Agent, keine Gesundheitsdaten im Log.

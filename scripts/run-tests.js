@@ -11,7 +11,7 @@ const tests = fs.readdirSync(dir).filter((f) => f.endsWith('.test.js')).sort();
 
 let failed = [];
 for (const t of tests) {
-  const r = spawnSync(process.execPath, [path.join(dir, t)], {
+  const r = spawnSync(process.execPath, ['--require', path.join(dir, '_ohne-kv.js'), path.join(dir, t)], {   // A-0699: nie der echte Speicher
     stdio: 'inherit',
     env: Object.assign({}, process.env, { TEAM_PASSWORD: process.env.TEAM_PASSWORD || 'test-only' }),
     timeout: 120000,

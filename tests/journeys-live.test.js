@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Lena Journeys – Sofortversand: ein fälliger Schritt geht direkt nach dem Ereignis raus
 // (über waitUntil, ohne Durchlauf); Ruhezeit verschiebt; Durchlauf und Sofortversand
 // gleichzeitig → genau eine Nachricht (Sperre je Person); verlorener „gesendet"-Vermerk

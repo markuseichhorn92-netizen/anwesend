@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Magicline-Webhook-Dispatcher (api/webhooks/magicline.js) + Live-Feed (lib/mlEvents.js):
 // Termin-Buchungen -> studioweiter Feed, Stornos entfernen, Check-ins -> Präsenz-Feed,
 // Zahlungsablehnung -> Team-Benachrichtigung, Auth. In-Memory-KV (Sets/Lists).

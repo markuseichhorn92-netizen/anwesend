@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0517 Teil 2: Ergebnisse nach dem Probetraining ohne vorherige Frage (lib/ptDirekt). Nur erfundene Werte und Nummern;
 // Ersatz-Speicher; MyWellness, WhatsApp, E-Mail sind ersetzt – es geht nichts nach außen.
 const path = require('path');

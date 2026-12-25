@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0556 „Neue Nachricht“ aus der App: Nummern, Emojis, Fenster offen/zu, Türöffner-Fehler, STOP, Doppelversand, Schalter aus.
 // Alles mit Fakes und erfundenen Nummern – nichts geht ins Netz.
 const path = require('path');

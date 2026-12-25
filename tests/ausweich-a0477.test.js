@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0477 Ausweichweg WhatsApp → SMS → E-Mail: SMS-Texte (1 Teil inkl. Link, GSM-7), SMS-Versand mit Absender „FitInn",
 // Monatsdeckel, Festnetz → E-Mail; WhatsApp-Fehlercode merkt SMS; Journeys bei ungültiger Nummer → E-Mail nur nach Regeln
 // (Mitglied/§ 7 Abs. 3, Abmeldelink, Sperren, Probelauf, nie Einladung); Login-Code per SMS als letzter Weg;

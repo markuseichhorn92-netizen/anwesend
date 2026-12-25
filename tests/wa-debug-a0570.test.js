@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0570 Fehlersuche WhatsApp: STOP kommt immer bis zur Abmeldung (auch mitten in den Vorab-Fragen / nach dem Kraftwerte-Link),
 // Kundennachricht während des Team-Versands bleibt erhalten, Warteschlange überschreibt nichts, wartender Text geht auch bei
 // einem festen Ablauf raus, Datei ohne Text landet beim Team. Alles mit Fakes – nichts geht ins Netz.

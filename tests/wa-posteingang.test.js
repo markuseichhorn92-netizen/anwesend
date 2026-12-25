@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0365 WhatsApp-Posteingang: Übernahme (Lena schweigt), strikte Antwort, Vorlagen, Fenster, Medien.
 // Alles mit Fakes – kein Twilio-/Netz-Aufruf.
 const path = require('path');

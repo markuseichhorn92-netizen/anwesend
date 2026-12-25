@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0381 WhatsApp-Sendeprotokoll: Direktsendungen (Twilio vom VPS) erscheinen als Verlauf je Nummer, mit Auslöser + Zustellstatus.
 // Alles mit Fakes – kein Netz.
 const path = require('path');
