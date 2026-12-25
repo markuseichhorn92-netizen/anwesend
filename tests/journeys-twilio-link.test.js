@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Lena Journeys – Vorlagen, die woanders angelegt wurden (Twilio-Konsole, Claude in
 // Chrome), sicher mit der App verknüpfen: Abgleich über Namen oder gleichen Text,
 // über mehrere Listenseiten, legt nie etwas an. Danach reicht „Fehlende einreichen"

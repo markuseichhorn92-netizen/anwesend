@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0494 Lena-Menü: Ernährungstipps (Markus 19.12.2026 ~11:51: „Was mir im Menü noch fehlt, sind Ernährungsberatung-Tipps“) + Nachtrag
 // („Hier fehlt als Beispiel auch noch mal der Menüpunkt“: JEDE Unterauswahl/feste Folgeantwort im Menü trägt „☰ Menü“).
 // Geprüft: Menü-Aufbau je Kundentyp (Mitglied 10 Plätze: Studio-Infos fasst Öffnungszeiten/Auslastung/Anfahrt zusammen), jeder

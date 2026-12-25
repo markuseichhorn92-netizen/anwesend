@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0525 (Markus 19.12.2026 19:07): Lena schrieb „Das gebe ich ans Team weiter, jemand meldet sich hier bei dir.“ und hängte „Ja, gern“ / „Nein, danke“
 // / „☰ Menü“ an – die Knöpfe gehörten zum ursprünglichen Entwurf, den die Über-Lena zur Übergabe umgeschrieben hatte. Nach einer Übergabe ans Team
 // gibt es laut Knopf-Regel (A-0515) keine Knöpfe. Geprüft: ownerReply (Marker-Knöpfe), ownerChoice (eigene Knöpfe), Regel aus = wie vorher.

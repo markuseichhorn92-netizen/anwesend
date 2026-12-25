@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0509 Teil 1: Nachbetreuung nach dem Probetraining auch bei Online-Buchung (lib/ptNachfass + api/pt-report-intern).
 // Prüft: reine Planung (nur ab jetzt, Einwilligung, STOP, kein WhatsApp, Mitglied), Lead mit Termin (kein Doppel, Absage),
 // Gleichlauf mit lib/journeys/defs.js, und den ganzen Weg bis zur Danke-Nachricht (Ersatz-Speicher, nichts geht nach außen).

@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0475 Lena-Menü im Interessenten-Weg (lib/journeys/leadchat.leadTurn): „Menü“ → Interessenten- bzw. Gast-Menü (mit gebuchtem
 // Probetraining), Menüpunkt → feste Antwort ohne Lead-Agent, „weiter“-Punkt → fester Satz an den Lead-Agenten, Menü-Knopf an
 // Antworten des Lead-Agenten, Schalter aus / andere Nummer → unverändert. Kein Netz.

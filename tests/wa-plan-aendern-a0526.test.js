@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0526 (Markus 19.12.2026 19:44): „Ich will in meinem Trainingsplan keine Cardioübungen haben. Mach die bitte raus.“ → Lena gab wieder „ans Team“.
 // Zwei Ursachen: (1) die Echte-KI-Deutung lief VOR der Planänderungs-Erkennung und machte aus dem Satz den Knopf „Ja, gern“ der alten Team-Frage;
 // (2) die Wortliste kannte weder „Kardio“ noch zusammengesetzte Wörter (Cardioübungen, Kardiogeräte, Laufbandübung) noch „löschen“.

@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0382 Ende-zu-Ende im Teststapel: ganzes WhatsApp-Gespräch über den echten Twilio-Webhook mit vorgegebenen
 // Modellantworten – Probetraining buchen, Lena fragt nach Begleitung, Ja, Daten, Einverständnis, Bestätigung,
 // Anmeldung im selben Termin. NICHTS geht an Magicline oder an die Begleitung (Attrappen, sent-Liste geprüft).

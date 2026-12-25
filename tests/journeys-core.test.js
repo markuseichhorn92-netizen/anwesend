@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Lena Journeys – reine Bausteine: Nummernform, Ruhezeiten (Sommerzeit, Feiertage RLP),
 // Check-in-Kennzahlen + Einstufung (inkl. Wochenserie wie lib/social.checkinVitals),
 // Vorlagen-Texte, KV-Speicher-Fallback für sortierte Mengen und Hashes.

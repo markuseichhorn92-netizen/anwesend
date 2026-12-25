@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0583 (Folge A-0566, Markus 22.12.2026 „Progression bauen“, Weg A): Lena steigert den Plan auf Wunsch – nur nach ausdrücklichem Ja.
 // Teil 1 Regeln (lib/planSteigern), Teil 2 Erkennen, Teil 3 ganzer Weg durch handleInbound (Attrappen): gut und böse.
 // Kein Netz, kein Schreiben in MyWellness, nichts gesendet.

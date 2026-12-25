@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0596 Begleitperson per persönlichem Link. Alles gegen Attrappen: nichts in Magicline, keine echte Nachricht.
 // Schalter, Signatur, genau EIN Link + EINE Nachricht (WhatsApp nur Fenster/Vorlage, sonst E-Mail), STOP, Pflichtfelder, unter 18, eigene Nummer,
 // einmal nutzbar, Ablauf, Termin vorbei/abgesagt, Dublette, Slot „mit Trainer“ belegt → gemeinsamer Trainer, ganz voll → Team-Notiz,

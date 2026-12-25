@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0644: Schalter QUIET_AUS hebt Uhrzeit-/Sonntags-/Feiertagssperren auf; Tageskappen bleiben.
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');

@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0424 WhatsApp-Bereich: Eskalation mit Grund + Zeit bleibt stehen, bis ein Mensch antwortet,
 // „Zurück an Lena“ oder abgeschlossen wird – Lenas eigene Antwort („ich hole einen Kollegen“) beendet sie NICHT.
 // Liste liefert escalation, waitingSince, lastSt, autoRecent. Alles mit Fakes.

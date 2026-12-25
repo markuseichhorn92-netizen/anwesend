@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 require('./_uhr')('2026-12-24T05:00:00Z');   // feste Kalenderdaten im Test (A-0700)
 // A-0512: Ergebnisse = Kraft UND/ODER Körperanalyse nach dem Probetraining + schöne Ergebnis-Seite.
 // Erfundene Platzhalterwerte/Nummern; Ersatz-Speicher; MyWellness/WhatsApp/Twilio ersetzt – nichts geht nach außen.

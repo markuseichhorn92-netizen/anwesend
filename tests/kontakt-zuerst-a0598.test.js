@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0598 „Kontakt zuerst“: Kontakt aus Schritt 1 speichern, Einwilligung mit Wortlaut, Stand gebucht/u18, Zähler.
 const path = require('path'); const assert = require('assert');
 const ROOT = path.resolve(__dirname, '..');

@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Lena Journeys – Sende-Regeln und Abläufe im simulierten Zeitverlauf:
 // Hauptschalter, Einwilligung, Probelauf/Testnummern, Fenster -> Freitext vs. Vorlage,
 // Ruhezeiten, Kappen, Sperren, STOP; Lead-Journey (Erinnerungen, Nachfassen, gewonnen,

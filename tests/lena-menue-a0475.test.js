@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0475 Lena-Menü (Markus 19.12.2026: „immer eine Art Menü mitschicken“ – „Standardantworten, da kann nicht viel schiefgehen“ –
 // Nachtrag: eigene Menüs für Probetrainings-Gäste, Mitglieder in Pause und mit laufender Kündigung). Geprüft: Schalter (aus/nur
 // Markus/alle/Web), Stichwort, Titel-Längen, Menü-Knopf an Antworten (1/2/3/Liste, Takt, nie fest/Team/Fenster zu/Bestätigung),

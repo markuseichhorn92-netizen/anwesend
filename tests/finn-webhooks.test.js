@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Lena Event Bus um den Magicline-Webhook: gültiges Event -> Bestandsaktion + Timeline,
 // Duplikat -> keine zweite Aktion, ohne Zeitmerkmal KEIN Dedup, unbekannt -> ignored/unknown,
 // korrupt -> 200 ohne Absturz, health=1 behält stats/feed und bekommt einen finn-Block.

@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // Lena-Zugang zum Team-Backend (A-0355): fester Schlüssel LENA_TEAM_TOKEN als Rolle 'lena'.
 // Falscher/leerer/zu kurzer Schlüssel = 401, gesperrte Endpunkte = 401, Schreiben landet im
 // Audit (ohne Schlüssel), normale Sitzungen unverändert.

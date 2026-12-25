@@ -1,4 +1,5 @@
 'use strict';
+require('./_ohne-kv');   // A-0699: nie der echte Speicher
 // A-0395: Ablauf im WhatsApp-Eingang (handleInbound): Dokument-Wunsch -> PDF als WhatsApp-Dokument,
 // „per Mail" -> Mail, Vertragskopie ohne Bestätigung -> Mail, WA_DOC=0 -> alter Selbst-Service-Link.
 process.env.MAGICLINE_MODE = 'mock';
