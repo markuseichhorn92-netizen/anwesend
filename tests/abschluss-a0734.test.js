@@ -8,8 +8,8 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.error('  ✗ ' +
 const mem = require('./_memredis').create();
 const attrappe = (f, exp) => { const p = require.resolve(path.join(ROOT, f)); require.cache[p] = { id: p, filename: p, loaded: true, exports: exp }; };
 attrappe('lib/store.js', mem.store);
-let limit = true; const LIM = [];
-attrappe('lib/members.js', { rateLimit: async (k) => { LIM.push(k.split(':')[0]); return limit; }, findByEmailDob: async () => null });
+let TREFFER = []; let limit = true; const LIM = [];
+attrappe('lib/members.js', { rateLimit: async (k) => { LIM.push(k.split(':')[0]); return limit; }, findByEmailDob: async () => null, findAllByEmailDob: async () => TREFFER });
 attrappe('lib/mail.js', { hasMail: false, sendMailRaw: async () => { throw new Error('nie'); } });
 let antwort = async () => ({ ok: true, status: 200, json: { customerNumber: '1-7' }, text: '' }); const ANGELEGT = [];
 attrappe('lib/connect.js', { createContract: async (d) => { ANGELEGT.push(d); return antwort(); } });
@@ -80,6 +80,23 @@ const DATEN = { rateBundleTermId: 1, startDate: '2027-01-01', firstname: 'A', la
   ok('Grund im Protokoll und im Speicher', /409/.test(LOG[0]) && /CONFLICT/.test(LOG[0]) && /CONFLICT/.test(mem.S.get('abschluss:' + ID(20))) && /"iban"/.test(LOG[1]), LOG);
   ok('Telefonnummer wie auf der Seite', k1.j.message.includes(wert(kern, /TEL='([^']+)'/)));
   ok('Protokoll ohne Personendaten', !/beispiel|DE89|Trier/.test(LOG.join()));
+
+  // A-0739: Kontoinhaber ohne Umlaute, Magiclines Text geschwärzt, Merkmale statt Werte
+  const A = require('../lib/abschluss/ablehnung'), ERLAUBT = /^[A-Za-z0-9/\-?:().,' +]+$/;
+  ok('Kontoinhaber lesbar umgeschrieben', A.sepaName(' Jürgen  Groß ') === 'Juergen Gross' && A.sepaName('Mu\u0308ller & Söhne') === 'Mueller + Soehne' && A.sepaName('René O’Neil-Łuć') === "Rene O'Neil-Luc" && A.sepaName('Max Muster') === 'Max Muster');
+  ok('nur erlaubte Zeichen', ['A_B', 'Ñandú Çelik', 'Ærø Đặng', 'a"b;c'].every((x) => ERLAUBT.test(A.sepaName(x))));
+  antwort = async () => ({ ok: true, status: 200, json: { customerNumber: '1-8' }, text: '' });
+  await ruf(create, { body: { ...DATEN, accountHolder: 'Jörg Weiß', abschlussId: ID(30) } }); ok('neue Seite: umgeschrieben, Name selbst bleibt', ANGELEGT.at(-1).accountHolder === 'Joerg Weiss' && ANGELEGT.at(-1).firstname === 'A');
+  await ruf(create, { body: { ...DATEN, firstname: 'Jörg', lastname: 'Weiß', abschlussId: ID(31) } }); ok('leerer Kontoinhaber folgt dem Namen', ANGELEGT.at(-1).accountHolder === 'Joerg Weiss' && ANGELEGT.at(-1).lastname === 'Weiß');
+  await ruf(create, { body: { ...DATEN, accountHolder: 'Jörg Weiß' } }); ok('bisherige Seite: unverändert übergeben', ANGELEGT.at(-1).accountHolder === 'Jörg Weiß');
+  LOG.length = 0; console.error = (x) => LOG.push(String(x)); TREFFER = [{ status: 'PROSPECT' }, { status: 'MEMBER' }];
+  const nein = (message) => async () => ({ ok: false, status: 400, json: { errorCodes: ['VALIDATION_FAILED'], message, traceId: '6b2edab200000000' }, text: 'x' });
+  antwort = nein('The name of account holder contains invalid characters.'); const m1 = await ruf(create, { body: { ...DATEN, phone: '0151 23456789', abschlussId: ID(32) } });
+  antwort = nein("Customer Erika Beispielfrau (a@beispiel.de, DE89370400440532013000) already exists in 'Trier', Hauptstr. 12"); TREFFER = []; await ruf(create, { body: { ...DATEN, phone: '+49 151 23456789', abschlussId: ID(33) } });
+  console.error = ce;
+  ok('Kontoinhaber erkannt', /"accountHolder"/.test(LOG[0]) && /Bankdaten/.test(m1.j.message) && /name of account holder contains invalid characters/.test(LOG[0]), LOG[0]);
+  ok('Merkmale', /"schonMitglied":true/.test(LOG[0]) && /ohne Vorwahl, 12 Ziffern/.test(LOG[0]) && /"schonMitglied":false/.test(LOG[1]) && /mit Vorwahl, 13 Ziffern/.test(LOG[1]), LOG);
+  ok('Text geschwärzt', /already exists/.test(LOG[1]) && !/Erika|Beispiel|DE89|Trier|Haupt|23456789|1990/i.test(LOG.join() + Array.from(mem.S.values()).join()), LOG[1]);
   mem.S.set('abschluss:' + ID(7), JSON.stringify({ stand: 'laeuft', zeit: Date.now() - 200000 })); ok('hängender Lauf wird unklar', (await frage(7)).stand === 'unklar');
   ok('gespeichert werden keine Personendaten', !/beispiel|DE89|Trier/.test(Array.from(mem.S.values()).join()));
   ok('falsche Kennung', !Sperre.gueltig('x') && !Sperre.gueltig(null) && (await ruf(create, { body: { abschlussId: 'x', nurStand: true } })).s === 400);
