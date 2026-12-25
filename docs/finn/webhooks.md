@@ -30,6 +30,14 @@
 Befund: **Es gab keinen Replay-Schutz je Event** und keine Signaturprüfung
 (Magicline liefert keine HMAC-Signatur; das Secret im Pfad ist der Schutz).
 
+### Zwei Magicline-Verbindungen, nichts doppelt (A-0700)
+
+- Zusätzlich zur Verbindung JARVIS (Header `x-api-key`) liefert die ältere Verbindung an `/api/webhooks/ml/<Pfad-Wort>`. Das Pfad-Wort steht als zweiter Wert in `MAGICLINE_WEBHOOK_KEY`; der erste Wert ist immer die neue Verbindung.
+- **Achtung:** `MAGICLINE_WEBHOOK_KEY` war auch Ersatz-Schlüssel für Kennungen (`JOURNEYS_HASH_KEY`, `ML_WEBHOOK_LOG_SALT`). Beide stehen deshalb fest in der Umgebung; beim Ändern des Webhook-Schlüssels nicht mitändern.
+- Doppelschutz `lib/mlWebhookDoppelt.js`: Typ + entityId + Inhalts-Kennung + Ereigniszeit statt uuid, 48 h, atomar über die Listen-Reihenfolge. Check-in/-out 20 Minuten, Verträge/Kunden/Termine einmalig in 48 h. Zweite Meldung: 200 `duplicate`, keine Aktion. Speicher gestört: 503, Magicline stellt erneut zu.
+- Nur erfasst (keine Aktion): `NUR_ERFASSEN` in `api/webhooks/magicline.js`; je Typ einschaltbar über `ML_WEBHOOK_AKTIONEN`.
+- `?health=1` → `protokoll.duplikate`, `protokoll.proWeg` (`neu`/`alt`).
+
 ## 2. FINN Event Bus (`lib/finn/events.js`)
 
 Der Bus liegt **vor** der bestehenden Verarbeitung und wrappt sie:

@@ -19,6 +19,7 @@ function create() {
       case 'GET': return S.has(k) ? S.get(k) : null;
       case 'MGET': return c.slice(1).map((x) => (S.has(String(x)) ? S.get(String(x)) : null));
       case 'SET': { const nx = rest.slice(1).map((x) => x.toUpperCase()).indexOf('NX') >= 0; if (nx && S.has(k)) return null; S.set(k, String(c[2])); return 'OK'; }
+      case 'GETSET': { const v = S.has(k) ? S.get(k) : null; S.set(k, String(c[2])); return v; }   // A-0700
       case 'EXISTS': return c.slice(1).filter((x) => has(String(x))).length;   // A-0471
       case 'DEL': { let n = 0; c.slice(1).forEach((x) => { x = String(x); if (has(x)) n++; S.delete(x); SETS.delete(x); LISTS.delete(x); Z.delete(x); H.delete(x); }); return n; }
       case 'INCR': { const n = (parseInt(S.get(k), 10) || 0) + 1; S.set(k, String(n)); return n; }

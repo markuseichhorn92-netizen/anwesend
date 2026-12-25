@@ -1,4 +1,5 @@
 'use strict';
+require('./_uhr')('2026-12-24T08:00:00Z');   // feste Kalenderdaten im Test (A-0700)
 // A-0657 Trainer-Magic-Link (lib/trainerLink.js, api/trainer-link.js): Erkennung nur über die Liste, Kunden nie ein Link, Termin-Zuordnung (nachfragen statt raten),
 // Link nur für EINEN Termin, Ablauf, Aufruf-Limit, Widerruf, Protokoll ohne Gesundheitswerte, Schalter AUS. Nur Testdaten, kein Netz.
 const path = require('path');
