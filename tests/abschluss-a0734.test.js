@@ -117,5 +117,7 @@ const DATEN = { rateBundleTermId: 1, startDate: '2027-01-01', firstname: 'A', la
   const n = ANGELEGT.length; limit = false; r = await ruf(create, { body: { ...DATEN, abschlussId: ID(8) } }); ok('Drossel greift vor dem Belegen', r.s === 429 && ANGELEGT.length === n && !mem.S.has('abschluss:' + ID(8)));
   ok('Test-Hinweis nur in der Testansicht', Bauen.neu(true).includes('echter Vertrag'));
 
+  { const h = Bauen.neu(false); ok('A-0743 Tastatur: Leiste wird bei fokussiertem Feld ausgeblendet', /classList\.add\('tippt'\)/.test(h) && /classList\.remove\('tippt'\)/.test(h) && /\.tippt \.leiste\{[^}]*visibility:hidden/.test(h) && /scroll-margin-bottom/.test(h) && /scrollIntoView\(\{block:'center'/.test(h)); }
+
   console.log('abschluss-a0734: ' + pass + ' ok, ' + fail + ' Fehler'); process.exit(fail ? 1 : 0);
 })().catch((x) => { console.error(x); process.exit(1); });
