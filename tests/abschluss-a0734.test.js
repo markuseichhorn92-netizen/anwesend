@@ -98,7 +98,7 @@ const DATEN = { rateBundleTermId: 1, startDate: '2027-01-01', firstname: 'A', la
   ok('Merkmale', /"schonMitglied":true/.test(LOG[0]) && /ohne Vorwahl, 12 Ziffern/.test(LOG[0]) && /"schonMitglied":false/.test(LOG[1]) && /mit Vorwahl, 13 Ziffern/.test(LOG[1]), LOG);
   ok('Text geschwärzt', /already exists/.test(LOG[1]) && !/Erika|Beispiel|DE89|Trier|Haupt|23456789|1990/i.test(LOG.join() + Array.from(mem.S.values()).join()), LOG[1]);
   // A-0741: schon Mitglied -> freundlicher Hinweis, nur wenn Magicline kein Feld nennt und schonMitglied true ist
-  const SM = 'Du bist schon Mitglied bei uns. Für einen Tarifwechsel oder zweiten Vertrag komm bitte kurz an die Theke oder ruf uns an: 0651 603 443 42.';
+  const SM = 'Du bist schon Mitglied bei uns. Für einen Tarifwechsel oder zweiten Vertrag komm bitte kurz an die Theke oder ruf uns an: 0651 308524.';
   const ce2 = console.error; console.error = () => {};
   TREFFER = [{ status: 'MEMBER' }]; antwort = nein('Validation failed'); const s1 = await ruf(create, { body: { ...DATEN, abschlussId: ID(40) } });
   TREFFER = []; const s2 = await ruf(create, { body: { ...DATEN, abschlussId: ID(41) } });
