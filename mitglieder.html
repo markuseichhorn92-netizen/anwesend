@@ -737,6 +737,7 @@
 })();
 </script>
 <script src="/assets/native.js?v=8" defer></script>
+<script src="/assets/oeffnung-sonder.js?v=1" defer></script>
 <!-- Besucher-Messung (A-0451): cookielos, gleiche Domain, nur anonyme Ereignisse -->
 <script defer src="/_m/m.js" data-website-id="741f44d3-e98d-4737-9234-334cba697da8"></script>
 </head>
@@ -3010,7 +3011,8 @@
   function loadHours(){
     if(DATA.hours!==null) return; DATA.hours=false;
     fetch('/api/hours',{cache:'no-store'}).then(function(r){ return r.ok?r.json():null; }).then(function(h){
-      if(!h||!h.available||!Array.isArray(h.openingHours)||!h.openingHours.length){ DATA.hours=false; return; }
+      DATA.special=(h&&Array.isArray(h.specialDays))?h.specialDays:[];   // A-0749 Sonderzeiten (Dashboard-Konfiguration)
+      if(!h||!h.available||!Array.isArray(h.openingHours)||!h.openingHours.length){ DATA.hours=false; if(DATA.special.length&&S.screen==='home') render(); return; }
       var iv=[[],[],[],[],[],[],[]];   // Mo=0 … So=6
       h.openingHours.forEach(function(e){ var a=HRS_DOW[e.dayOfWeekFrom], b=HRS_DOW[e.dayOfWeekTo]; if(a==null||b==null) return; var f=hmMin(e.timeFrom), t=hmMin(e.timeTo); for(var d=a;;d=(d+1)%7){ iv[d].push([f,t]); if(d===b) break; } });
       for(var d=0;d<7;d++) iv[d].sort(function(x,y){ return x[0]-y[0]; });
@@ -3021,18 +3023,28 @@
   function hoursCard(){
     var now=new Date(); var d=(now.getDay()+6)%7; var hm=now.getHours()*60+now.getMinutes();   // d: Mo=0 … So=6
     var DAYL=['Mo','Di','Mi','Do','Fr','Sa','So'];
-    var H=DATA.hours, open=false, rowsHtml='';
+    var H=DATA.hours, open=false, rowsHtml='', sonderHtml='', sonderHeute=null;
+    // A-0749: Sonderzeiten haben Vorrang vor den regulären Zeiten; nach dem letzten Sondertag fällt alles von selbst zurück
+    try {
+      var OS=window.OeffnungSonder, jb=OS&&OS.berlin(now), kom=(OS&&DATA.special&&DATA.special.length)?OS.kommende(DATA.special,jb,6,21):[];
+      if(kom.length){
+        sonderHeute=OS.offenHeute(DATA.special,jb);
+        sonderHtml='<div style="margin:2px 0 10px;padding:2px 12px;background:#FFF6E9;border-radius:13px">'+kom.map(function(s){ var z=OS.zeile(s,jb); var w=z.heute?'800':'700'; return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #f2e8d8"><span style="font-size:13px;font-weight:'+w+';color:var(--text)">'+z.label+'</span><span style="font-size:13px;font-weight:'+w+';color:var(--text);white-space:nowrap;font-variant-numeric:tabular-nums">'+z.zeit+'</span></div>'; }).join('').replace('border-top:1px solid #f2e8d8','border-top:0')+'</div><div style="font-size:12px;font-weight:700;color:var(--text-muted);padding:2px 0 0">Sonst:</div>';
+      }
+    } catch(e){ sonderHtml=''; sonderHeute=null; }
     var hrow=function(day,time,active){ var col=active?'var(--text)':'var(--text-muted)'; var w=active?'800':'600'; return '<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--border)"><span style="font-size:14px;font-weight:'+w+';color:'+col+'">'+day+'</span><span style="font-size:14px;font-weight:'+w+';color:'+col+';font-variant-numeric:tabular-nums">'+time+'</span></div>'; };
     if(H&&H.iv){
       var iv=H.iv;
       (iv[d]||[]).forEach(function(p){ if(hm>=p[0]&&hm<p[1]) open=true; });
+      if(sonderHeute!==null) open=sonderHeute;
       var txt=[]; for(var i=0;i<7;i++){ txt[i]=iv[i].length?iv[i].map(function(p){ return fmtHM(p[0])+' – '+fmtHM(p[1]); }).join(' · '):'Geschlossen'; }
       var groups=[]; for(var i=0;i<7;i++){ var last=groups[groups.length-1]; if(last&&last.txt===txt[i]) last.end=i; else groups.push({start:i,end:i,txt:txt[i]}); }
-      rowsHtml=groups.map(function(g){ var lbl=g.start===g.end?DAYL[g.start]:(DAYL[g.start]+' – '+DAYL[g.end]); return hrow(lbl,g.txt,(d>=g.start&&d<=g.end)); }).join('');
+      rowsHtml=groups.map(function(g){ var lbl=g.start===g.end?DAYL[g.start]:(DAYL[g.start]+' – '+DAYL[g.end]); return hrow(lbl,g.txt,(sonderHeute===null&&d>=g.start&&d<=g.end)); }).join('');
     } else {
       // Fallback (feste Zeiten), bis /api/hours verfügbar ist
       var wd=(d<=4);
       open= wd ? (hm>=360&&hm<1380) : (hm>=480&&hm<1320);
+      if(sonderHeute!==null) open=sonderHeute;
       rowsHtml=hrow('Mo – Fr','06:00 – 23:00',wd)+hrow('Samstag','08:00 – 22:00',d===5)+hrow('Sonntag','08:00 – 22:00',d===6);
     }
     var pill = open
@@ -3040,7 +3052,7 @@
       : '<span style="display:flex;align-items:center;gap:6px;background:#FCEBEA;padding:5px 11px;border-radius:20px"><span style="width:8px;height:8px;border-radius:50%;background:#b53a2c"></span><span style="font-size:12px;font-weight:800;color:#b53a2c">Geschlossen</span></span>';
     return '<div class="card" style="border-radius:20px;box-shadow:0 12px 34px rgba(4,33,40,.10);padding:20px;margin-bottom:14px">'+
       '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><div style="display:flex;align-items:center;gap:9px">'+svg('<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>',{c:TEAL,w:1.9,s:19})+'<span style="font-size:16px;font-weight:900;color:var(--text)">Öffnungszeiten</span></div>'+pill+'</div>'+
-      rowsHtml+
+      sonderHtml+rowsHtml+
       '<div style="display:flex;align-items:center;gap:8px;margin-top:14px;background:var(--surface-2);border-radius:13px;padding:12px 14px">'+svg('<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"></path><circle cx="12" cy="10" r="3"></circle>',{c:TEAL,w:1.9,s:18})+'<span style="font-size:13px;font-weight:600;color:var(--text-2)">Auf Hirtenberg 8 · 54296 Trier</span></div>'+
     '</div>';
   }

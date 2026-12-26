@@ -14,6 +14,7 @@
  */
 
 const { fetchHours, TTL_MS } = require('../lib/studioHours');
+const { ladeSonderzeiten } = require('../lib/sonderzeiten');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGIN || '*');
@@ -26,6 +27,8 @@ module.exports = async function handler(req, res) {
   const debug = url.get('debug') === '1';
 
   const out = await fetchHours({ raw: debug });
+  // A-0749: Sonderzeiten (Dashboard-Konfiguration) immer mitgeben – auch wenn Magicline gerade nicht antwortet
+  try { out.specialDays = await ladeSonderzeiten(); } catch (e) { out.specialDays = []; }
   if (out.available && !debug) {
     res.setHeader('Cache-Control', 'public, s-maxage=' + Math.floor(TTL_MS / 1000) + ', stale-while-revalidate=120');
   }
