@@ -124,7 +124,11 @@ module.exports = async function handler(req, res) {
     if (id) await Sperre.merken(id, r.ok ? 'fertig' : r.status >= 500 ? 'unklar' : 'fehlgeschlagen', r.ok ? pickCustomerNumber(r.json) : null, g);
     if (r.ok) {
       const customerNumber = pickCustomerNumber(r.json);
-      await sendWelcomeMail(b, customerNumber);
+      // A-0745: Mit Schalter WELCOME_VOLL kommt EINE volle Willkommens-Mail (Merker welcomed:<id>, gleicher wie beim Webhook) statt der kurzen Abschluss-Mail + Zugangs-Mail.
+      let voll = false, vollCid = null;
+      try { const W = require('../../lib/welcome'); voll = W.vollFuer(b.email); if (voll) vollCid = require('../../lib/phoneApi').customerIdFrom(r.json) || null; } catch (e) { voll = false; }
+      if (!voll) await sendWelcomeMail(b, customerNumber);
+      else if (vollCid) { try { await require('../../lib/welcome').welcomeForContract(String(vollCid)); } catch (e) {} }   // ohne Kunden-ID: der Webhook CONTRACT_CREATED sendet sie
       // A-0421: Freunde werben – Online-Vertrag mit Werber-Code merken (Team-Aufgabe „Prämie prüfen“, keine Gutschrift). Best effort.
       if (b.referralCode) { try { let cid = null; try { cid = require('../../lib/phoneApi').customerIdFrom(r.json); } catch (e) {} await require('../../lib/empfehlungLog').record('vertrag', { code: b.referralCode, customerId: cid, customerNumber: customerNumber }); } catch (e) { /* egal */ } }
       res.statusCode = 200;
