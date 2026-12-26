@@ -97,6 +97,20 @@ const DATEN = { rateBundleTermId: 1, startDate: '2027-01-01', firstname: 'A', la
   ok('Kontoinhaber erkannt', /"accountHolder"/.test(LOG[0]) && /Bankdaten/.test(m1.j.message) && /name of account holder contains invalid characters/.test(LOG[0]), LOG[0]);
   ok('Merkmale', /"schonMitglied":true/.test(LOG[0]) && /ohne Vorwahl, 12 Ziffern/.test(LOG[0]) && /"schonMitglied":false/.test(LOG[1]) && /mit Vorwahl, 13 Ziffern/.test(LOG[1]), LOG);
   ok('Text geschwärzt', /already exists/.test(LOG[1]) && !/Erika|Beispiel|DE89|Trier|Haupt|23456789|1990/i.test(LOG.join() + Array.from(mem.S.values()).join()), LOG[1]);
+  // A-0741: schon Mitglied -> freundlicher Hinweis, nur wenn Magicline kein Feld nennt und schonMitglied true ist
+  const SM = 'Du bist schon Mitglied bei uns. Für einen Tarifwechsel oder zweiten Vertrag komm bitte kurz an die Theke oder ruf uns an: 0651 603 443 42.';
+  const ce2 = console.error; console.error = () => {};
+  TREFFER = [{ status: 'MEMBER' }]; antwort = nein('Validation failed'); const s1 = await ruf(create, { body: { ...DATEN, abschlussId: ID(40) } });
+  TREFFER = []; const s2 = await ruf(create, { body: { ...DATEN, abschlussId: ID(41) } });
+  TREFFER = [{ status: 'MEMBER' }]; antwort = nein('The name of account holder contains invalid characters.'); const s3 = await ruf(create, { body: { ...DATEN, abschlussId: ID(42) } });
+  TREFFER = [{ status: 'MEMBER' }]; const s4 = await ruf(create, { body: DATEN });
+  TREFFER = [{ status: 'MEMBER' }]; antwort = async () => ({ ok: false, status: 409, json: { errorCodes: ['CONFLICT'] }, text: 'x' }); const s5 = await ruf(create, { body: { ...DATEN, abschlussId: ID(43) } });
+  console.error = ce2;
+  ok('schon Mitglied: freundlicher Hinweis', s1.j.message === SM && s1.j.stand === 'fehlgeschlagen', s1.j);
+  ok('nicht Mitglied: bisherige Meldung', /prüf deine Angaben/.test(s2.j.message) && s2.j.message !== SM, s2.j);
+  ok('Mitglied, aber Feld genannt: Bankdaten-Meldung', /Bankdaten/.test(s3.j.message), s3.j);
+  ok('bisherige Seite: Meldung unverändert', s4.j.message === 'Der Abschluss hat nicht geklappt. Bitte Eingaben prüfen oder später erneut versuchen.');
+  ok('Konflikt bleibt Konflikt-Meldung', /schon bei uns angemeldet/.test(s5.j.message) && s5.j.message !== SM, s5.j);
   mem.S.set('abschluss:' + ID(7), JSON.stringify({ stand: 'laeuft', zeit: Date.now() - 200000 })); ok('hängender Lauf wird unklar', (await frage(7)).stand === 'unklar');
   ok('gespeichert werden keine Personendaten', !/beispiel|DE89|Trier/.test(Array.from(mem.S.values()).join()));
   ok('falsche Kennung', !Sperre.gueltig('x') && !Sperre.gueltig(null) && (await ruf(create, { body: { abschlussId: 'x', nurStand: true } })).s === 400);
