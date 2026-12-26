@@ -121,7 +121,10 @@ module.exports = async function handler(req, res) {
       try { const m = await Promise.race([M.findAllByEmailDob(b.email, b.dateOfBirth), new Promise((s) => { setTimeout(() => s(undefined), 5000).unref(); })]); g.angaben.schonMitglied = m === undefined ? 'unbekannt' : m.some((c) => c.status === 'MEMBER'); } catch (e) { g.angaben.schonMitglied = 'unbekannt'; }
     }
     if (g) console.error('[abschluss] Magicline-Fehler ' + JSON.stringify(g));
-    if (id) await Sperre.merken(id, r.ok ? 'fertig' : r.status >= 500 ? 'unklar' : 'fehlgeschlagen', r.ok ? pickCustomerNumber(r.json) : null, g);
+    // A-0746: nur neue Seite. Einmal-Token fürs Vertrags-PDF und Anmeldelink zur Terminbuchung (ohne Personendaten gespeichert, höchstens 6 s Wartezeit).
+    let weiter = null;
+    if (id && r.ok) { try { const w = await Promise.race([require('../../lib/abschluss/danach').ausstellen(b, r.json, pickCustomerNumber(r.json)), new Promise((s) => { setTimeout(() => s(null), 6000).unref(); })]); if (w && (w.dl || w.termin)) weiter = w; } catch (e) { weiter = null; } }
+    if (id) await Sperre.merken(id, r.ok ? 'fertig' : r.status >= 500 ? 'unklar' : 'fehlgeschlagen', r.ok ? pickCustomerNumber(r.json) : null, g, weiter);
     if (r.ok) {
       const customerNumber = pickCustomerNumber(r.json);
       // A-0745: Mit Schalter WELCOME_VOLL kommt EINE volle Willkommens-Mail (Merker welcomed:<id>, gleicher wie beim Webhook) statt der kurzen Abschluss-Mail + Zugangs-Mail.
@@ -135,6 +138,7 @@ module.exports = async function handler(req, res) {
       return res.end(JSON.stringify({
         ok: true,
         customerNumber: customerNumber,
+        weiter: weiter || undefined,
         message: 'Willkommen im Fit-Inn Trier! Dein Vertrag ist abgeschlossen – du erhältst alle Unterlagen per E-Mail.',
       }));
     }
