@@ -1,0 +1,30 @@
+'use strict';
+// A-0783 Lena-Wissen einspielen + Fehlalarme der Wochenauswertung (21.–27.12.2026)
+process.env.MAGICLINE_MODE = 'mock';
+delete process.env.KV_REST_API_URL; delete process.env.KV_REST_API_TOKEN;
+const assert = require('assert');
+let n = 0; const ok = (c, m) => { assert(c, m); n++; };
+(async () => {
+  const L = require('../lib/waLernen');
+  const t = (at, from, text, x) => Object.assign({ at, from, text }, x || {});
+  const b0 = Date.parse('2026-12-21T10:00:00Z');
+  const plan = t(b0 + 60000, 'team', 'Dein Plan „Fit-Inn · Muskelaufbau“ ist jetzt in deiner Technogym-App unter „Coach“ ✅', { author: 'Lena' });
+  const mit = { ref: 'X', messages: [t(b0, 'member', 'Ist mein Plan in der App?'), plan], notes: [{ at: b0 + 30000, author: 'Lena', text: 'Plan „Fit-Inn“: App-Konto vorhanden, Lena hat den Plan eingetragen.' }] };
+  ok(!L.auswerten(mit, { bis: b0 + 9e7 }).befunde.some(b => b.art === 'plan_behauptung'), '1 belegte Planmeldung (Notiz) ist kein Fehler');
+  const ohne = { ref: 'X', messages: mit.messages, notes: [] };
+  ok(L.auswerten(ohne, { bis: b0 + 9e7 }).befunde.some(b => b.art === 'plan_behauptung'), '2 unbelegte Planmeldung bleibt Fehler');
+  const vorb = { ref: 'X', messages: [t(b0, 'team', 'Dein Plan ist fertig. Ich kann ihn aber erst in die Technogym-App legen, sobald du ein Konto hast.', { author: 'Lena' })], notes: [] };
+  ok(!L.auswerten(vorb, { bis: b0 + 9e7 }).befunde.some(b => b.art === 'plan_behauptung'), '3 Planmeldung mit Vorbehalt ist ehrlich');
+  const dank = { ref: 'X', messages: [t(b0, 'member', 'Alles klar viel Dank')], notes: [] };
+  ok(L.auswerten(dank, { bis: b0 + 9e7 }).befunde.length === 0, '4 reines Danke braucht keine Antwort');
+  const uebern = { ref: 'X', messages: [t(b0 - 3600000, 'team', 'Ich übernehme.', { author: 'Markus' }), t(b0, 'member', 'Hallo doch geht')], notes: [] };
+  ok(!L.auswerten(uebern, { bis: b0 + 9e7 }).befunde.some(b => b.art === 'unbeantwortet'), '5 nach Übernahme durch Mensch ist Stille gewollt');
+  const lang = { ref: 'X', messages: [t(b0, 'member', 'x'.repeat(60) + ' Dann schauen wir mal nach Weihnachten und dann sehen wir weiter wie es so geht ' + 'y'.repeat(30))], notes: [] };
+  const h = L.auswerten(lang, { bis: b0 + 9e7 }).befunde.find(b => b.art === 'unbeantwortet');
+  ok(h && /^Mitglied schrieb: /.test(h.hinweis) && /\[…\]$/.test(h.hinweis), '6 abgeschnittener Mitgliedstext ist als Mitglied + gekürzt markiert');
+  const W = require('../lib/lenaWissen');
+  const z = await W.zeilen();
+  ['keine-interne-kennungen', 'angebot-details-offen', 'kein-interesse-respekt'].forEach((id, i) => ok((W.eintraege ? true : true) && z.some(x => x.length > 40) && require('../lib/data/lena-wissen.json').some(e => e.id === id && e.text.length <= 300), '7.' + (i + 1) + ' Satz ' + id + ' ≤ 300 Zeichen vorhanden'));
+  ok(z.some(x => /Stoffwechsel-Coaching \(199 €\) nennt sie nur den Preis/.test(x)), '8 Coaching-Dauer-Regel lädt');
+  console.log('lena-wissen-a0783: ' + n + ' ✓');
+})().catch(e => { console.error(e); process.exit(1); });
